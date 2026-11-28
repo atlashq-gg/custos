@@ -12,6 +12,7 @@
 - The system prompt holds the text of each role of the user after the text of the guild. Its first part is the same for each guild and each user, so the cache of the model keeps it.
 - A conversation keeps its size in tokens. `MaxContextTokens` (default 100000) replaces `MaxConversationBytes`: Optio no longer removes the oldest queries. A follow-up of a full conversation gets `409` with the type `urn:custos:problem:conversation-full`.
 - Notices of the kind `notice` at `NoticePercent` (default 75). After each answer, a notice gives the use of the conversation. When the user asks, a notice gives the highest use of the limits of the user, one time in each hour.
+- Usage commands. `/optio usage` is for each member and shows percents only. `/optioadmin usage [user]` shows the tokens in the guild to a guild administrator. `/optioctl usage [guild_id] [user_id]` is for an operator. With no option, it shows all guilds and the 5 guilds with the most use.
 
 ## 0.1.0
 

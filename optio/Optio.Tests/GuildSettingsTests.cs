@@ -208,7 +208,11 @@ public sealed class GuildSettingsTests
         var command = typeof(AdminCommands).GetCustomAttribute<SlashCommandAttribute>()!;
         var handlers = typeof(AdminCommands)
             .Assembly.GetTypes()
-            .Where(t => t.DeclaringType != typeof(OperatorCommands))
+            .Where(t =>
+                t != typeof(OperatorCommands)
+                && t.DeclaringType != typeof(OperatorCommands)
+                && t != typeof(MemberCommands)
+            )
             .SelectMany(t => t.GetMethods())
             .Where(m =>
                 m.GetCustomAttribute<SubSlashCommandAttribute>() is not null
@@ -220,7 +224,7 @@ public sealed class GuildSettingsTests
         {
             Assert.That(command.Name, Is.EqualTo("optioadmin"));
             Assert.That(command.DefaultGuildPermissions, Is.EqualTo(Permissions.Administrator));
-            Assert.That(handlers, Has.Count.EqualTo(10));
+            Assert.That(handlers, Has.Count.EqualTo(11));
             foreach (var handler in handlers)
             {
                 // RequireUserPermissions<TContext> sets ChannelPermissions: an Administrator has
