@@ -25,6 +25,19 @@ internal sealed partial record ProducerEvent(
     public static string Filter(ulong guild) =>
         string.Create(CultureInfo.InvariantCulture, $"events.*.{guild}.>");
 
+    /// <summary>The source and the guild of an event subject, or null for another
+    /// subject.</summary>
+    public static (string Source, ulong Guild)? SubjectOf(string subject) =>
+        Subject().Match(subject) is { Success: true } match
+        && ulong.TryParse(
+            match.Groups["guild"].Value,
+            NumberStyles.None,
+            CultureInfo.InvariantCulture,
+            out var guild
+        )
+            ? (match.Groups["source"].Value, guild)
+            : null;
+
     /// <summary>
     /// Reads the CloudEvents document of a message and its subject
     /// <c>events.&lt;source&gt;.&lt;guild&gt;.&lt;type&gt;</c>. The source comes from the subject,
