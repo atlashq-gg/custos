@@ -93,7 +93,7 @@ internal static partial class QueryEndpoint
             http.Response.Headers.RetryAfter = Math.Ceiling(wait.TotalSeconds)
                 .ToString(CultureInfo.InvariantCulture);
         }
-        return Problem(outcome.Status, Title(outcome.Status), outcome.Problem ?? "");
+        return Problem(outcome.Status, Title(outcome.Status), outcome.Problem ?? "", outcome.Type);
     }
 
     /// <summary>The body of a query or an action, or null when it is not valid
@@ -168,8 +168,8 @@ internal static partial class QueryEndpoint
             _ => "Error",
         };
 
-    private static IResult Problem(int status, string title, string detail) =>
-        TypedResults.Problem(statusCode: status, title: title, detail: detail);
+    private static IResult Problem(int status, string title, string detail, string? type = null) =>
+        TypedResults.Problem(statusCode: status, title: title, detail: detail, type: type);
 
     [GeneratedRegex("^[A-Za-z0-9-]{8,64}$")]
     private static partial Regex Reference();

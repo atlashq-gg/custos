@@ -6,30 +6,33 @@ namespace Optio.Queries;
 /// <summary>
 /// The conversation of a client: the real messages of its earlier queries, the oldest first. Each
 /// exchange holds the question, the tool calls with their results, and the answer. A tool result
-/// stays a tool result, because it holds text from players.
+/// stays a tool result, because it holds text from players. <paramref name="Context"/> is the
+/// size of the conversation in tokens after its last request to the model
+/// (<see cref="ModelUsage.Context"/>).
 /// </summary>
-internal sealed record Conversation(List<Exchange> Exchanges)
+internal sealed record Conversation(List<Exchange> Exchanges, long Context = 0)
 {
+    /// <summary>The largest conversation as JSON: below the largest message of the broker, 1 MiB
+    /// by default. The context limit stops a conversation long before it.</summary>
+    public const int MaxBytes = 1_000_000;
+
     public IEnumerable<ModelMessage> Messages() =>
         Exchanges.SelectMany(e => e.Messages.Select(m => m.ToModel()));
 
-    /// <summary>The conversation with <paramref name="exchange"/> at the end, as JSON of at most
-    /// <paramref name="maxBytes"/>. It removes the oldest exchanges to fit. Null when the new
-    /// exchange alone is too large.</summary>
-    public static byte[]? Append(Conversation? conversation, Exchange exchange, int maxBytes)
+    /// <summary>The conversation with <paramref name="exchange"/> at the end, and the size
+    /// <paramref name="context"/>. Without a size, the conversation keeps its size.</summary>
+    public static Conversation Append(
+        Conversation? conversation,
+        Exchange exchange,
+        long? context
+    ) => new([.. conversation?.Exchanges ?? [], exchange], context ?? conversation?.Context ?? 0);
+
+    /// <summary>The conversation as JSON, or null when it is larger than
+    /// <see cref="MaxBytes"/>.</summary>
+    public byte[]? ToJson()
     {
-        List<Exchange> exchanges = [.. conversation?.Exchanges ?? [], exchange];
-        while (exchanges.Count > 0)
-        {
-            var json = JsonSerializer.SerializeToUtf8Bytes(
-                new Conversation(exchanges),
-                QueryMessage.Json
-            );
-            if (json.Length <= maxBytes)
-                return json;
-            exchanges.RemoveAt(0);
-        }
-        return null;
+        var json = JsonSerializer.SerializeToUtf8Bytes(this, QueryMessage.Json);
+        return json.Length <= MaxBytes ? json : null;
     }
 }
 

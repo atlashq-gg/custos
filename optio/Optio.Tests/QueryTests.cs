@@ -303,34 +303,162 @@ public sealed class QueryTests
     }
 
     [Test]
-    public async Task Model_gets_the_prompt_of_the_guild_from_the_database()
+    public async Task Model_gets_the_texts_of_the_guild_and_of_the_roles_of_the_member()
     {
-        using var factory = new OptioFactory(
-            stream: true,
-            broker: _broker.Url("optio"),
-            query: true
-        );
-        await factory.WaitForStreamAsync();
-        await using (var scope = factory.Services.CreateAsyncScope())
+        await using (var scope = _factory.Services.CreateAsyncScope())
         {
             await scope
                 .ServiceProvider.GetRequiredService<GuildSettingsStore>()
                 .UpdateAsync(
                     Guild,
-                    s => s with { Prompts = new() { Guild = "Answer in French." } },
+                    s =>
+                        s with
+                        {
+                            Prompts = new()
+                            {
+                                Guild = "Answer in French.",
+                                Roles = new Dictionary<ulong, string>
+                                {
+                                    [ReadRole] = "Answer about logistics.",
+                                    [OtherRole] = "Answer about the front.",
+                                },
+                            },
+                        },
                     Owner,
                     default
                 );
         }
 
-        await factory
-            .CreateMemberClient(Reader, "session-guild")
-            .PostAsJsonAsync(QueryPath, Query("query-0018"));
-        await factory.Model.Called.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        await Client("session-guild").PostAsJsonAsync(QueryPath, Query("query-0018"));
+        await _factory.Model.Called.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        var member = _factory.Model.Requests.Single().System.Member;
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(
+                member,
+                Does.EndWith(
+                    "<guild_instructions>\nAnswer in French.\n</guild_instructions>\n\nThe "
+                        + "administrators of the guild give these instructions for the roles of "
+                        + "the user:\n<role_instructions role_id=\"500000000000000001\">\n"
+                        + "Answer about logistics.\n</role_instructions>"
+                )
+            );
+            Assert.That(member, Does.Not.Contain("the front"));
+        }
+    }
+
+    [Test]
+    public async Task Full_conversation_gets_409_after_its_notices_and_a_new_one_starts()
+    {
+        const string sid = "session-full";
+        using var stream = await OpenStreamAsync(sid);
+        var client = Client(sid);
+        _factory.Model.Turns.Enqueue(FakeModel.Answer("40 rifles.") with { Usage = Usage(80_000) });
+        _factory.Model.Turns.Enqueue(
+            FakeModel.Answer("12 rifles.") with
+            {
+                Usage = Usage(100_000),
+            }
+        );
+
+        await client.PostAsJsonAsync(QueryPath, Query("query-0040"));
+        await WaitForStateAsync("query-0040", QueryStates.Closed, sid);
+        await client.PostAsJsonAsync(QueryPath, Query("query-0041", "And in the depot?"));
+        await WaitForStateAsync("query-0041", QueryStates.Closed, sid);
+        var notices = await ReadNoticesAsync(stream);
+        var full = await client.PostAsJsonAsync(QueryPath, Query("query-0042", "And more?"));
+        var problem = await full.Content.ReadFromJsonAsync<JsonElement>();
+        var fresh = await client.PostAsJsonAsync(
+            QueryPath,
+            new
+            {
+                reference = "query-0043",
+                text = "Start again.",
+                new_conversation = true,
+            }
+        );
+
+        using (Assert.EnterMultipleScope())
+        {
+            foreach (var notice in notices)
+                SpecSchemas.AssertMessage(notice);
+            Assert.That(
+                notices.Select(n => n.GetProperty("text").GetString()),
+                Is.EqualTo(
+                    new[] { "Conversation 80% full.", "Conversation full. Type /new <text>." }
+                )
+            );
+            Assert.That(
+                notices.Select(n => n.GetProperty("reference").GetString()),
+                Is.All.EqualTo("conversation")
+            );
+            Assert.That(full.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
+            Assert.That(
+                problem.GetProperty("type").GetString(),
+                Is.EqualTo("urn:custos:problem:conversation-full")
+            );
+            Assert.That(
+                problem.GetProperty("detail").GetString(),
+                Is.EqualTo("This conversation is full. Type /new <text>.")
+            );
+            Assert.That(fresh.StatusCode, Is.EqualTo(HttpStatusCode.Accepted));
+        }
+    }
+
+    [Test]
+    public async Task Member_at_the_notice_level_gets_the_quota_notice_one_time()
+    {
+        const string sid = "session-quota-notice";
+        await using (var scope = _factory.Services.CreateAsyncScope())
+        {
+            await scope
+                .ServiceProvider.GetRequiredService<GuildSettingsStore>()
+                .UpdateAsync(
+                    Guild,
+                    s =>
+                        s with
+                        {
+                            Limits = new()
+                            {
+                                Roles = new Dictionary<ulong, long> { [ReadRole] = 1000 },
+                            },
+                        },
+                    Owner,
+                    default
+                );
+            var db = scope.ServiceProvider.GetRequiredService<OptioDbContext>();
+            db.QueryUsage.Add(
+                new QueryUsageRow
+                {
+                    At = _factory.Time.GetUtcNow().AddMinutes(-30),
+                    GuildId = (long)Guild,
+                    UserId = (long)Reader,
+                    ClientKey = Key(sid),
+                    QueryReference = "query-0044",
+                    Model = "model-1",
+                    InputTokens = 800,
+                    OutputTokens = 0,
+                    CacheReadTokens = 0,
+                    CacheWriteTokens = 0,
+                }
+            );
+            await db.SaveChangesAsync();
+        }
+        using var stream = await OpenStreamAsync(sid);
+        var client = Client(sid);
+
+        await client.PostAsJsonAsync(QueryPath, Query("query-0045"));
+        await WaitForStateAsync("query-0045", QueryStates.Closed, sid);
+        await client.PostAsJsonAsync(QueryPath, Query("query-0046"));
+        await WaitForStateAsync("query-0046", QueryStates.Closed, sid);
+        var notices = await ReadNoticesAsync(stream);
 
         Assert.That(
-            factory.Model.Requests.Single().System,
-            Does.EndWith("<guild_instructions>\nAnswer in French.\n</guild_instructions>")
+            notices.Select(n =>
+                (n.GetProperty("reference").GetString(), n.GetProperty("text").GetString())
+            ),
+            Is.EqualTo(new[] { ("quota", "Quota 80%. Resets in 30 min.") })
         );
     }
 
@@ -728,9 +856,9 @@ public sealed class QueryTests
         return _factory.CreateMemberClient(Reader, sid);
     }
 
-    private async Task<SseReader> OpenStreamAsync()
+    private async Task<SseReader> OpenStreamAsync(string sid = Session)
     {
-        var response = await StreamClient()
+        var response = await StreamClient(sid)
             .SendAsync(
                 new HttpRequestMessage(HttpMethod.Get, StreamPath),
                 HttpCompletionOption.ResponseHeadersRead
@@ -742,6 +870,27 @@ public sealed class QueryTests
 
     /// <summary>The query messages of <paramref name="reference"/> until its closing
     /// message.</summary>
+    /// <summary>The notices of the stream until it is quiet for one second.</summary>
+    private static async Task<List<JsonElement>> ReadNoticesAsync(SseReader stream)
+    {
+        List<JsonElement> notices = [];
+        try
+        {
+            while (await stream.NextAsync(TimeSpan.FromSeconds(1)) is { } item)
+            {
+                if (item.Data is { } data && data.GetProperty("kind").GetString() == "notice")
+                    notices.Add(data);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // The stream is quiet.
+        }
+        return notices;
+    }
+
+    private static ModelUsage Usage(long input) => new("model-1", "msg_1", input, 0, 0, 0);
+
     private static async Task<List<JsonElement>> ReadQueryAsync(SseReader stream, string reference)
     {
         List<JsonElement> messages = [];

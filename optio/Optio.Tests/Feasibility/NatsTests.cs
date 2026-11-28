@@ -743,6 +743,7 @@ public sealed class NatsTests
             client.Key,
             false,
             new Exchange([new Queries.StoredMessage("user", "How many rifles?")]),
+            null,
             token
         );
         return await store.GetConversationAsync(client.Key, token) is null

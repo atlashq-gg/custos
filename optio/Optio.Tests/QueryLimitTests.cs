@@ -199,10 +199,65 @@ public sealed class QueryLimitTests
         }
     }
 
+    [Test]
+    public async Task Use_at_the_notice_level_gives_the_percent_and_the_time_below_it()
+    {
+        using var factory = Factory();
+        await SettingsAsync(factory, s => s with { Limits = RoleLimits((ReadRole, 100)) });
+        var now = factory.Time.GetUtcNow();
+        await RowsAsync(
+            factory,
+            Row(now.AddMinutes(-50), Reader, Guild, 40),
+            Row(now.AddMinutes(-20), Reader, Guild, 40)
+        );
+
+        var check = await LimitsAsync(factory, Reader);
+
+        // Without the oldest row the use is 40, below 75. That row leaves in 10 minutes.
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(check.Refusal, Is.Null);
+            Assert.That(check.Highest?.Percent, Is.EqualTo(80));
+            Assert.That(
+                check.Highest?.Reset,
+                Is.EqualTo(TimeSpan.FromMinutes(10)).Within(TimeSpan.FromSeconds(1))
+            );
+            Assert.That(check.Highest?.Text, Is.EqualTo("Quota 80%. Resets in 10 min."));
+        }
+    }
+
+    [Test]
+    public async Task Use_below_the_notice_level_gives_no_notice()
+    {
+        using var factory = Factory();
+        await SettingsAsync(factory, s => s with { Limits = RoleLimits((ReadRole, 100)) });
+        await RowsAsync(factory, Row(factory.Time.GetUtcNow(), Reader, Guild, 74));
+
+        var check = await LimitsAsync(factory, Reader);
+
+        Assert.That(check, Is.EqualTo(new LimitCheck(null, null)));
+    }
+
+    [Test]
+    public async Task Notice_gives_the_highest_use_of_the_limits()
+    {
+        using var factory = Factory(new() { ["Optio:GuildTokensPerHour"] = "1000" });
+        await SettingsAsync(factory, s => s with { Limits = RoleLimits((ReadRole, 100)) });
+        var now = factory.Time.GetUtcNow();
+        await RowsAsync(factory, Row(now, Reader, Guild, 80), Row(now, Owner, Guild, 820));
+
+        var check = await LimitsAsync(factory, Reader);
+
+        Assert.That(check.Highest?.Text, Is.EqualTo("Guild quota 90%. Resets in 60 min."));
+    }
+
     private static OptioFactory Factory(Dictionary<string, string>? settings = null) =>
         new(stream: true, query: true, settings: settings);
 
-    private static Task<QueryOutcome?> CheckAsync(OptioFactory factory, ulong user) =>
+    private static async Task<QueryOutcome?> CheckAsync(OptioFactory factory, ulong user) =>
+        (await LimitsAsync(factory, user)).Refusal;
+
+    private static Task<LimitCheck> LimitsAsync(OptioFactory factory, ulong user) =>
         factory
             .Services.GetRequiredService<QueryLimits>()
             .CheckAsync(new QueryClient(QueryClient.KeyOf("session-1"), Guild, user), default);

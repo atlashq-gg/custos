@@ -15,11 +15,16 @@ internal interface IModelClient
 /// <summary>A request to the model. With <paramref name="Answer"/>, the model gets the tools but
 /// cannot call one: it must answer.</summary>
 internal sealed record ModelRequest(
-    string System,
+    SystemPrompt System,
     IReadOnlyList<ModelTool> Tools,
     IReadOnlyList<ModelMessage> Messages,
     bool Answer = false
 );
+
+/// <summary>The system prompt in two parts. <paramref name="Shared"/> is the same for each guild
+/// and each member, so that the provider can keep it in its cache. <paramref name="Member"/>
+/// follows it: the guild and the texts of the guild and of the roles of the member.</summary>
+internal sealed record SystemPrompt(string Shared, string Member);
 
 /// <summary>A tool for the model: its name, its description, and the JSON Schema of its
 /// arguments. <paramref name="Status"/> is the text of the status line while the tool runs, for
@@ -81,7 +86,12 @@ internal sealed record ModelUsage(
     long Output,
     long CacheRead,
     long CacheWrite
-);
+)
+{
+    /// <summary>The size of the conversation after the turn: the whole input and the output. The
+    /// next request of the conversation sends it again.</summary>
+    public long Context => Input + CacheRead + CacheWrite + Output;
+}
 
 internal abstract record ModelMessage;
 

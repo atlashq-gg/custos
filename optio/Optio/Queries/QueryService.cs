@@ -1,5 +1,7 @@
 using System.Collections.Concurrent;
+using System.Globalization;
 using Microsoft.Extensions.Options;
+using Optio.Discord;
 using Optio.Events;
 using Optio.Harness;
 using Optio.Storage;
@@ -10,12 +12,14 @@ namespace Optio.Queries;
 /// <summary>A query of spec/06-query.md as Custos sends it.</summary>
 internal sealed record QueryRequest(string Reference, string Text, bool NewConversation);
 
-/// <summary>The outcome of a request: a status, and the state document or a problem.</summary>
+/// <summary>The outcome of a request: a status, and the state document or a problem. A problem
+/// can have a <paramref name="Type"/> of spec/06-query.md.</summary>
 internal sealed record QueryOutcome(
     int Status,
     QueryRecord? Record = null,
     string? Problem = null,
-    TimeSpan? RetryAfter = null
+    TimeSpan? RetryAfter = null,
+    string? Type = null
 );
 
 /// <summary>
@@ -38,6 +42,7 @@ internal sealed partial class QueryService(
     QueryStore store,
     QueryHarness harness,
     QueryLimits limits,
+    IMemberDirectory members,
     EventStream events,
     IServiceScopeFactory scopes,
     OptioMetrics metrics,
@@ -46,6 +51,12 @@ internal sealed partial class QueryService(
     ILogger<QueryService> logger
 ) : BackgroundService
 {
+    /// <summary>The problem type of a full conversation (spec/06-query.md).</summary>
+    public const string ConversationFull = "urn:custos:problem:conversation-full";
+
+    /// <summary>The reference of the notice of the conversation.</summary>
+    private const string ConversationReference = "conversation";
+
     /// <summary>The time for a closing message at a stop of Optio.</summary>
     private static readonly TimeSpan StopTime = TimeSpan.FromSeconds(5);
 
@@ -90,8 +101,22 @@ internal sealed partial class QueryService(
             var (record, _) = await store.GetAsync(client.Key, cancellationToken);
             if (record?.Reference == request.Reference)
                 return new QueryOutcome(StatusCodes.Status202Accepted, record);
-            if (await limits.CheckAsync(client, cancellationToken) is { } refusal)
+            var check = await limits.CheckAsync(client, cancellationToken);
+            if (check.Refusal is { } refusal)
                 return refusal;
+            if (
+                !request.NewConversation
+                && await store.GetConversationAsync(client.Key, cancellationToken)
+                    is { } conversation
+                && conversation.Context >= options.Value.MaxContextTokens
+            )
+            {
+                return new QueryOutcome(
+                    StatusCodes.Status409Conflict,
+                    Problem: "This conversation is full. Type /new <text>.",
+                    Type: ConversationFull
+                );
+            }
             if (!await store.ClaimUserAsync(client, cancellationToken))
                 return new QueryOutcome(
                     StatusCodes.Status409Conflict,
@@ -159,6 +184,18 @@ internal sealed partial class QueryService(
                 end,
                 null
             );
+            if (
+                check.Highest is { } quota
+                && await store.TryNoticeOnceAsync(client, QuotaUse.Reference, cancellationToken)
+            )
+            {
+                await store.PublishNoticeAsync(
+                    client,
+                    QuotaUse.Reference,
+                    quota.Text,
+                    cancellationToken
+                );
+            }
             return new QueryOutcome(StatusCodes.Status202Accepted, query);
         }
         finally
@@ -458,7 +495,7 @@ internal sealed partial class QueryService(
             query,
             user,
             history,
-            await GuildPromptAsync(client.Guild, token),
+            await MemberPromptsAsync(client, token),
             end,
             text =>
                 store.ChangeAsync(
@@ -510,13 +547,30 @@ internal sealed partial class QueryService(
             )
         )
         {
-            await store.AddExchangeAsync(
+            var context = await store.AddExchangeAsync(
                 client.Key,
                 query.NewConversation,
                 Exchange.Of(answer.Messages),
+                answer.Context,
                 token
             );
+            if (ConversationNotice(context) is { } notice)
+                await store.PublishNoticeAsync(client, ConversationReference, notice, token);
         }
+    }
+
+    /// <summary>The notice of a conversation at the notice level or more, else null.</summary>
+    private string? ConversationNotice(long? context)
+    {
+        var o = options.Value;
+        if (context is not { } tokens || tokens < o.MaxContextTokens * (o.NoticePercent / 100.0))
+            return null;
+        return tokens >= o.MaxContextTokens
+            ? "Conversation full. Type /new <text>."
+            : string.Create(
+                CultureInfo.InvariantCulture,
+                $"Conversation {tokens * 100 / o.MaxContextTokens}% full."
+            );
     }
 
     /// <summary>Runs the work of a query in the background, and closes it on a failure.</summary>
@@ -656,26 +710,45 @@ internal sealed partial class QueryService(
                 .. step.Messages,
                 StoredMessage.Of(QueryHarness.NotDone(step.Calls, reason)),
             ]),
+            step.Context,
             cancellationToken
         );
 
-    /// <summary>The prompt of the guild, or null for a guild without one.</summary>
-    private async Task<string?> GuildPromptAsync(ulong guild, CancellationToken cancellationToken)
+    /// <summary>The texts of the guild and of the roles that the member has now. Each part reads
+    /// them again.</summary>
+    private async Task<MemberPrompts> MemberPromptsAsync(
+        QueryClient client,
+        CancellationToken cancellationToken
+    )
     {
         await using var scope = scopes.CreateAsyncScope();
         var store = scope.ServiceProvider.GetRequiredService<GuildSettingsStore>();
+        GuildSettings settings;
         try
         {
-            return (await store.GetAsync(guild, cancellationToken)).Prompts.Guild;
+            settings = await store.GetAsync(client.Guild, cancellationToken);
         }
         catch (Exception e) when (!cancellationToken.IsCancellationRequested)
         {
             // The query does not run without the rules of the guild.
-            LogNoGuildSettings(logger, e, guild);
+            LogNoGuildSettings(logger, e, client.Guild);
             throw new QueryFailedException(
                 "The settings of your guild are not available. Try again later."
             );
         }
+        if (settings.Prompts.Roles.Count == 0)
+            return new MemberPrompts(settings.Prompts.Guild, settings.Prompts.Roles);
+
+        // The query also does not run without the rules of the roles of the member.
+        var member = await members.AccessAsync(client.Guild, client.User, cancellationToken);
+        if (member.State != MemberState.Member)
+            throw new QueryFailedException("Your roles are not available. Try again later.");
+        return new MemberPrompts(
+            settings.Prompts.Guild,
+            settings
+                .Prompts.Roles.Where(r => member.RoleIds.Contains(r.Key))
+                .ToDictionary(r => r.Key, r => r.Value)
+        );
     }
 
     /// <summary>Closes a query in the state <paramref name="from"/>. False when another change
