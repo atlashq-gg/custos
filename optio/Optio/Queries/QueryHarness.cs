@@ -15,22 +15,35 @@ internal sealed record PendingStep(
     List<StoredMessage> Messages,
     List<ToolCall> Calls,
     List<WriteCall> Writes,
-    List<string> Results
+    List<string> Results,
+    long? Context = null
 );
 
-/// <summary>The end of a part, with the messages of the query.</summary>
-internal abstract record PartResult(IReadOnlyList<ModelMessage> Messages);
+/// <summary>The end of a part, with the messages of the query, and the size of the conversation
+/// after the last request to the model (<see cref="ModelUsage.Context"/>), when the model gave
+/// it.</summary>
+internal abstract record PartResult(IReadOnlyList<ModelMessage> Messages, long? Context);
 
 /// <summary>The answer. The query ends.</summary>
-internal sealed record PartAnswer(string Answer, IReadOnlyList<ModelMessage> Messages)
-    : PartResult(Messages);
+internal sealed record PartAnswer(
+    string Answer,
+    IReadOnlyList<ModelMessage> Messages,
+    long? Context
+) : PartResult(Messages, Context);
 
 /// <summary>A question before a change. The query waits for the decision.</summary>
 internal sealed record PartQuestion(
     string Question,
     PendingStep Step,
     IReadOnlyList<ModelMessage> Messages
-) : PartResult(Messages);
+) : PartResult(Messages, Step.Context);
+
+/// <summary>The texts of the guild and of the roles of the member, for the system
+/// prompt.</summary>
+internal sealed record MemberPrompts(string? Guild, IReadOnlyDictionary<ulong, string> Roles)
+{
+    public static readonly MemberPrompts None = new(null, new Dictionary<ulong, string>());
+}
 
 /// <summary>The continuation of a query after a decision: its messages with the results of the
 /// step, and the texts of all its tool results.</summary>
@@ -70,7 +83,7 @@ internal sealed class QueryHarness(
         QueryRecord query,
         ToolUser user,
         IReadOnlyList<ModelMessage> history,
-        string? guildPrompt,
+        MemberPrompts prompts,
         DateTimeOffset end,
         Func<string, Task> status,
         CancellationToken cancellationToken,
@@ -89,13 +102,14 @@ internal sealed class QueryHarness(
         try
         {
             await using var session = await tools.OpenAsync(user, limit.Token);
-            var system = SystemPrompt(o, session.Services, query.Guild, guildPrompt);
+            var system = SystemPrompt(o, session.Services, query.Guild, prompts);
             List<ModelMessage> messages = resume is null
                 ? [.. history, new UserMessage(query.Question)]
                 : [.. history, .. resume.Messages];
             List<string> results = [.. resume?.Results ?? []];
             var first = history.Count;
             var calls = 0;
+            long? context = null;
             using var budgetTimer = new CancellationTokenSource(
                 Clamp(end - time.GetUtcNow()),
                 time
@@ -122,7 +136,10 @@ internal sealed class QueryHarness(
                     continue;
                 }
                 if (turn.Usage is { } used)
+                {
                     await usage.RecordAsync(query, used);
+                    context = used.Context;
+                }
 
                 switch (turn.Stop)
                 {
@@ -138,7 +155,7 @@ internal sealed class QueryHarness(
                     // A call in the last step does not run, so the conversation keeps no call
                     // without its result.
                     messages.Add(new AssistantMessage(turn with { ToolCalls = [] }));
-                    return new PartAnswer(Fit(turn.Text), messages[first..]);
+                    return new PartAnswer(Fit(turn.Text), messages[first..], context);
                 }
                 messages.Add(new AssistantMessage(turn));
                 calls += turn.ToolCalls.Count;
@@ -163,7 +180,8 @@ internal sealed class QueryHarness(
                             [.. own.Select(StoredMessage.Of)],
                             [.. turn.ToolCalls],
                             writes,
-                            results
+                            results,
+                            context
                         ),
                         own
                     );
@@ -252,49 +270,75 @@ internal sealed class QueryHarness(
         ]);
 
     /// <summary>
-    /// The system prompt: the prompt of the configuration, one section for each service with its
-    /// card, the text of the operator, the guild, and the form of the answer. The prompt of the
-    /// guild comes last and in its own block, so that the system prompt can state that its rules
-    /// come first.
+    /// The system prompt. The shared part: the prompt of the configuration, one section for each
+    /// service with its card, the text of the operator, and the form of the answer. The part of
+    /// the member: the guild, the text of the guild, and the text of each role of the member in
+    /// the order of the role IDs. These texts come last and in their own blocks, so that the
+    /// system prompt can state that its rules come first.
     /// </summary>
-    internal static string SystemPrompt(
+    internal static SystemPrompt SystemPrompt(
         OptioOptions options,
         IReadOnlyList<ServiceCard> services,
         ulong guild,
-        string? guildPrompt
+        MemberPrompts prompts
     )
     {
-        var text = new StringBuilder(options.SystemPrompt?.Trim());
-        text.Append("\n\n<services>");
+        var shared = new StringBuilder(options.SystemPrompt?.Trim());
+        shared.Append("\n\n<services>");
         foreach (var service in services)
         {
-            text.Append(
+            shared.Append(
                 CultureInfo.InvariantCulture,
                 $"\n<service name=\"{service.Name}\" title=\"{service.Title}\">\n"
             );
-            text.Append(
+            shared.Append(
                 service.Available
                     ? service.Card?.Trim() ?? "This service gives no description."
                     : "This service is not available now. Its tools are not in the list."
             );
-            text.Append("\n</service>");
+            shared.Append("\n</service>");
         }
-        text.Append("\n</services>");
+        shared.Append("\n</services>");
         if (!string.IsNullOrWhiteSpace(options.OperatorText))
-            text.Append("\n\n").Append(options.OperatorText.Trim());
-        text.Append(
-            CultureInfo.InvariantCulture,
-            $"\n\nThe guild of the user has the ID {guild}. Each tool reads this guild."
+            shared.Append("\n\n").Append(options.OperatorText.Trim());
+        shared.Append("\n\nWrite the answer as plain text with no markup.");
+
+        var member = new StringBuilder(
+            string.Create(
+                CultureInfo.InvariantCulture,
+                $"The guild of the user has the ID {guild}. Each tool reads this guild."
+            )
         );
-        text.Append("\n\nWrite the answer as plain text with no markup.");
-        if (!string.IsNullOrWhiteSpace(guildPrompt))
+        if (!string.IsNullOrWhiteSpace(prompts.Guild))
         {
-            text.Append("\n\nThe administrators of the guild give these instructions:\n")
+            member
+                .Append("\n\nThe administrators of the guild give these instructions:\n")
                 .Append("<guild_instructions>\n")
-                .Append(guildPrompt.Trim())
+                .Append(prompts.Guild.Trim())
                 .Append("\n</guild_instructions>");
         }
-        return text.ToString();
+        var roles = prompts
+            .Roles.Where(r => !string.IsNullOrWhiteSpace(r.Value))
+            .OrderBy(r => r.Key)
+            .ToList();
+        if (roles.Count > 0)
+        {
+            member.Append(
+                "\n\nThe administrators of the guild give these instructions for the roles of "
+                    + "the user:"
+            );
+            foreach (var (role, text) in roles)
+            {
+                member
+                    .Append(
+                        CultureInfo.InvariantCulture,
+                        $"\n<role_instructions role_id=\"{role}\">\n"
+                    )
+                    .Append(text.Trim())
+                    .Append("\n</role_instructions>");
+            }
+        }
+        return new SystemPrompt(shared.ToString(), member.ToString());
     }
 
     /// <summary>The answer for the stream message: not empty, and at most

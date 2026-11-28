@@ -9,6 +9,9 @@
 - Access and limits of a query. An administrator can always ask. Another member needs a query role of the guild. With no query role, only administrators can ask: add a role with `/optioadmin access add` so that members can ask. Optio gets the roles of a user without an open stream from Discord. The limits are tokens in a sliding hour, from the usage rows. There are three limits: the member in the guild, the user in all guilds, and the guild pool. Cache reads do not count. A refusal is `403` or `429` with `Retry-After`. The limits work with more than one instance and after a restart.
 - The query needs the database. Optio no longer has `MaxQueriesPerHour` and the count of queries in memory.
 - `/optioctl limit guild` and `/optioctl limit user` set the pool of a guild and the cap of a user in the new table `operator_limits`. Optio registers them only in the guild `OperatorGuildId`, for the roles `OperatorRoleIds`. `GuildTokensPerHour` and `UserTokensPerHour` give the defaults. Without them, there is no pool and no cap.
+- The system prompt holds the text of each role of the user after the text of the guild. Its first part is the same for each guild and each user, so the cache of the model keeps it.
+- A conversation keeps its size in tokens. `MaxContextTokens` (default 100000) replaces `MaxConversationBytes`: Optio no longer removes the oldest queries. A follow-up of a full conversation gets `409` with the type `urn:custos:problem:conversation-full`.
+- Notices of the kind `notice` at `NoticePercent` (default 75). After each answer, a notice gives the use of the conversation. When the user asks, a notice gives the highest use of the limits of the user, one time in each hour.
 
 ## 0.1.0
 

@@ -30,13 +30,22 @@ internal sealed class AnthropicModelClient(
             {
                 Model = o.ModelId,
                 MaxTokens = MaxTokens,
-                System = request.System,
+                // The shared part of the system prompt is the same for each guild and member.
+                System = new List<TextBlockParam>
+                {
+                    new()
+                    {
+                        Text = request.System.Shared,
+                        CacheControl = new CacheControlEphemeral(),
+                    },
+                    new() { Text = request.System.Member },
+                },
                 Tools = [.. request.Tools.Select(ToTool)],
                 // The messages can hold tool calls, so the request keeps the tools.
                 ToolChoice = request.Answer ? new ToolChoiceNone() : new ToolChoiceAuto(),
                 Messages = [.. request.Messages.Select(ToParam)],
                 OutputConfig = new OutputConfig { Effort = ToEffort(o.ModelEffort) },
-                // The system prompt and the tools are the same for each turn of a query.
+                // The prompt is the same for each turn of a query, so the conversation stays too.
                 CacheControl = new CacheControlEphemeral(),
             },
             cancellationToken: cancellationToken

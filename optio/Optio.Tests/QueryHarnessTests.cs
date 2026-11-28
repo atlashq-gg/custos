@@ -179,7 +179,7 @@ public sealed class QueryHarnessTests
     }
 
     [Test]
-    public void System_prompt_has_the_cards_the_operator_text_the_guild_and_the_guild_prompt_last()
+    public void System_prompt_shares_the_cards_and_ends_with_the_guild_and_the_roles()
     {
         var prompt = QueryHarness.SystemPrompt(
             Options,
@@ -188,22 +188,44 @@ public sealed class QueryHarnessTests
                 new ServiceCard("second", "Second", null, false),
             ],
             Record().Guild,
-            "  Be brief.  "
-        );
-
-        Assert.That(
-            prompt,
-            Is.EqualTo(
-                "You help the players of a guild.\n\n<services>\n"
-                    + "<service name=\"custos\" title=\"Custos\">\nCustos holds the stockpiles.\n"
-                    + "</service>\n<service name=\"second\" title=\"Second\">\nThis service is "
-                    + "not available now. Its tools are not in the list.\n</service>\n</services>"
-                    + "\n\nA label in Custos names a structure.\n\nThe guild of the user has the "
-                    + "ID 300000000000000001. Each tool reads this guild.\n\nWrite the answer as "
-                    + "plain text with no markup.\n\nThe administrators of the guild give these "
-                    + "instructions:\n<guild_instructions>\nBe brief.\n</guild_instructions>"
+            new MemberPrompts(
+                "  Be brief.  ",
+                new Dictionary<ulong, string>
+                {
+                    [FakeMembers.OtherRole] = "Answer about the front.",
+                    [FakeMembers.ReadRole] = " Answer about logistics. ",
+                    [7] = "  ",
+                }
             )
         );
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(
+                prompt.Shared,
+                Is.EqualTo(
+                    "You help the players of a guild.\n\n<services>\n"
+                        + "<service name=\"custos\" title=\"Custos\">\nCustos holds the "
+                        + "stockpiles.\n</service>\n<service name=\"second\" title=\"Second\">\n"
+                        + "This service is not available now. Its tools are not in the list.\n"
+                        + "</service>\n</services>\n\nA label in Custos names a structure.\n\n"
+                        + "Write the answer as plain text with no markup."
+                )
+            );
+            Assert.That(
+                prompt.Member,
+                Is.EqualTo(
+                    "The guild of the user has the ID 300000000000000001. Each tool reads this "
+                        + "guild.\n\nThe administrators of the guild give these instructions:\n"
+                        + "<guild_instructions>\nBe brief.\n</guild_instructions>\n\nThe "
+                        + "administrators of the guild give these instructions for the roles of "
+                        + "the user:\n<role_instructions role_id=\"500000000000000001\">\nAnswer "
+                        + "about logistics.\n</role_instructions>\n<role_instructions "
+                        + "role_id=\"500000000000000002\">\nAnswer about the front.\n"
+                        + "</role_instructions>"
+                )
+            );
+        }
     }
 
     [Test]
@@ -241,7 +263,7 @@ public sealed class QueryHarnessTests
                 Record(),
                 new ToolUser("token", FakeMembers.Guild, FakeMembers.Reader),
                 [],
-                null,
+                MemberPrompts.None,
                 _time.GetUtcNow() + TimeSpan.FromSeconds(60),
                 text =>
                 {

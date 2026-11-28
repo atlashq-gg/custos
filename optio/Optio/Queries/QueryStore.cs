@@ -47,7 +47,7 @@ internal sealed partial class QueryStore(
         {
             History = 1,
             MaxAge = options.FollowUpWindow,
-            MaxValueSize = options.MaxConversationBytes,
+            MaxValueSize = Conversation.MaxBytes,
             Storage = NatsKVStorageType.File,
         };
 
@@ -219,21 +219,67 @@ internal sealed partial class QueryStore(
 
     /// <summary>Publishes the message of a record to the stream. A failure only goes to the log:
     /// the record holds the state, and a stream that opens sends it.</summary>
-    public async Task PublishAsync(QueryRecord record, CancellationToken cancellationToken)
+    public Task PublishAsync(QueryRecord record, CancellationToken cancellationToken) =>
+        PublishAsync(
+            new QueryClient(record.Client, record.Guild, record.User).Subject,
+            record.Message().ToStream(),
+            record.Reference,
+            cancellationToken
+        );
+
+    /// <summary>Publishes a message of the kind <c>notice</c> (spec/05-stream.md) to the streams
+    /// of one client. A message with the same <paramref name="reference"/> replaces it. A failure
+    /// only goes to the log.</summary>
+    public Task PublishNoticeAsync(
+        QueryClient client,
+        string reference,
+        string text,
+        CancellationToken cancellationToken
+    ) =>
+        PublishAsync(
+            client.Subject,
+            JsonSerializer.SerializeToUtf8Bytes(
+                new
+                {
+                    kind = "notice",
+                    text,
+                    reference,
+                    source = QueryMessage.Source,
+                },
+                QueryMessage.Json
+            ),
+            reference,
+            cancellationToken
+        );
+
+    /// <summary>True for the first call for <paramref name="client"/> and
+    /// <paramref name="reference"/> in <see cref="RecordAge"/>: the key of the notice then expires
+    /// with no change. The bucket decides, so one instance wins.</summary>
+    public async Task<bool> TryNoticeOnceAsync(
+        QueryClient client,
+        string reference,
+        CancellationToken cancellationToken
+    )
     {
-        var subject = new QueryClient(record.Client, record.Guild, record.User).Subject;
+        var key = string.Create(
+            CultureInfo.InvariantCulture,
+            $"notice.{client.Guild}.{client.User}.{reference}"
+        );
         try
         {
-            var ack = await _js.PublishAsync(
-                subject,
-                record.Message().ToStream(),
+            var (queries, _) = await StoresAsync(cancellationToken);
+            var created = await queries.TryCreateAsync(
+                key,
+                "1"u8.ToArray(),
                 cancellationToken: cancellationToken
             );
-            ack.EnsureSuccess();
+            return created.Success;
         }
         catch (Exception e) when (!cancellationToken.IsCancellationRequested)
         {
-            LogPublishFailed(logger, e, record.Reference);
+            // The query runs. The user gets the notice at a later query.
+            LogPublishFailed(logger, e, reference);
+            return false;
         }
     }
 
@@ -252,21 +298,29 @@ internal sealed partial class QueryStore(
             : null;
     }
 
-    /// <summary>Adds the exchange of a query to the conversation of its client. A new
-    /// conversation starts empty.</summary>
-    public async Task AddExchangeAsync(
+    /// <summary>Adds the exchange of a query to the conversation of its client, with the size of
+    /// the conversation after it (<paramref name="context"/>). A new conversation starts empty.
+    /// Gives the size that the conversation has now, or null when it is too large to
+    /// keep.</summary>
+    public async Task<long?> AddExchangeAsync(
         string client,
         bool newConversation,
         Exchange exchange,
+        long? context,
         CancellationToken cancellationToken
     )
     {
         var (_, conversations) = await StoresAsync(cancellationToken);
         var old = newConversation ? null : await GetConversationAsync(client, cancellationToken);
-        if (Conversation.Append(old, exchange, options.Value.MaxConversationBytes) is { } value)
+        var conversation = Conversation.Append(old, exchange, context);
+        if (conversation.ToJson() is { } value)
+        {
             await conversations.PutAsync(client, value, cancellationToken: cancellationToken);
-        else
-            await conversations.TryDeleteAsync(client, cancellationToken: cancellationToken);
+            return conversation.Context;
+        }
+        LogConversationTooLarge(logger, client);
+        await conversations.TryDeleteAsync(client, cancellationToken: cancellationToken);
+        return null;
     }
 
     private static string ClientKey(string client) => $"client.{client}";
@@ -298,9 +352,33 @@ internal sealed partial class QueryStore(
         }
     }
 
+    private async Task PublishAsync(
+        string subject,
+        byte[] data,
+        string reference,
+        CancellationToken cancellationToken
+    )
+    {
+        try
+        {
+            var ack = await _js.PublishAsync(subject, data, cancellationToken: cancellationToken);
+            ack.EnsureSuccess();
+        }
+        catch (Exception e) when (!cancellationToken.IsCancellationRequested)
+        {
+            LogPublishFailed(logger, e, reference);
+        }
+    }
+
     [LoggerMessage(
         Level = LogLevel.Warning,
-        Message = "The message of the query {Reference} did not go to the stream"
+        Message = "The conversation of client {Client} is too large to keep"
+    )]
+    private static partial void LogConversationTooLarge(ILogger logger, string client);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "The message {Reference} did not go to the stream"
     )]
     private static partial void LogPublishFailed(
         ILogger logger,
