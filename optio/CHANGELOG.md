@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Upgrade
+
+- Before the upgrade, add a query role in each guild with `/optioadmin access add`. With no query role, only the administrators of a guild can ask Optio a question.
+- The query needs the database (`ConnectionStrings:optio`).
+- Remove `MaxQueriesPerHour` and `MaxConversationBytes` from the configuration. Optio no longer reads them.
+- For limits of the operator, set `GuildTokensPerHour`, `UserTokensPerHour`, `OperatorGuildId`, and `OperatorRoleIds`. Without them, there is no guild pool, no user cap, and no `/optioctl`.
+
+### Changes
+
 - [deploy/nats/nats.conf](../deploy/nats/nats.conf): the user `optio` no longer has `$JS.API.STREAM.INFO.KV_OPTIO_QUERIES` and `$JS.API.CONSUMER.DELETE.KV_OPTIO_QUERIES.>`. Optio does not use them. A broker with the old file still works.
 - The settings of a guild are one versioned document, as in the Server. It holds the roles that can ask Optio a question, the text of the guild and of each role for the system prompt, and the tokens in one hour for each role and each member. The migration moves the prompt of each guild into the document. Two changes at the same time both stay.
 - `/optioadmin` has the commands `settings view`, `settings update [file]`, `prompt guild`, `prompt role`, `access add`, `access remove`, `limit role`, and `limit user`. They replace `/optioadmin settings`.
@@ -13,6 +22,7 @@
 - A conversation keeps its size in tokens. `MaxContextTokens` (default 100000) replaces `MaxConversationBytes`: Optio no longer removes the oldest queries. A follow-up of a full conversation gets `409` with the type `urn:custos:problem:conversation-full`.
 - Notices of the kind `notice` at `NoticePercent` (default 75). After each answer, a notice gives the use of the conversation. When the user asks, a notice gives the highest use of the limits of the user, one time in each hour.
 - Usage commands. `/optio usage` is for each member and shows percents only. `/optioadmin usage [user]` shows the tokens in the guild to a guild administrator. `/optioctl usage [guild_id] [user_id]` is for an operator. With no option, it shows all guilds and the 5 guilds with the most use.
+- Metrics: `optio.stream.users`, the users with an open stream by guild, and `optio.events.published`, each event one time by guild and source.
 
 ## 0.1.0
 

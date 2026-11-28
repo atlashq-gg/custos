@@ -68,6 +68,8 @@ Each service needs its own Discord application. The Server registers its command
 
 Add the bot of Optio to each guild that uses the stream, with the scopes `bot` and `applications.commands`. A stream of a guild without the bot gets one error message. With its database, Optio registers the command `/optioadmin` when it starts. An administrator of the guild changes the settings of Optio with `/optioadmin` ([optio/README.md](../optio/README.md#settings-of-a-guild)). With `OperatorGuildId`, Optio also registers `/optioctl` in that guild, for the limits of the operator ([optio/README.md](../optio/README.md#access-and-limits)).
 
+Only the administrators of a guild can ask Optio a question until an administrator adds a query role with `/optioadmin access add role:@R`. Each member sees the own use with `/optio usage`.
+
 ## 4. Prepare NATS
 
 The broker carries the events of the Server to Optio, and holds the state of the queries. The operator defines only the broker users and their permissions. Optio makes the stream and the buckets when it starts ([optio/docs/producers.md](../optio/docs/producers.md#broker)).
@@ -95,8 +97,9 @@ The parts of the Compose file:
 - `Resource` of the Server: the public URL of the MCP endpoint. It is the audience of each token of the Server, also of a token that Optio gets by exchange. Thus it is the public URL even when Optio calls the Server on the internal network.
 - `UploadApiUrl`: the internal URL of the upload API of the Server. The upload API needs no public route.
 - `SystemPrompt` and `McpServices`: the query. A prompt of more lines is easier in its own file: [optio/docs/system-prompt.example.txt](../optio/docs/system-prompt.example.txt) is an example. `Url` is the internal URL of the MCP endpoint of the Server. Optio gets the token for it by exchange, with the audience `Resource`. Without `Optio__ClaudeApiKey`, `SystemPrompt`, or `McpServices`, Optio answers no query, and the discovery document does not list `query` in `features_supported`.
+- Limits: without a value, Optio has no limit of tokens. Example values for a small system: `GuildTokensPerHour` 2000000 for the pool of each guild, and `UserTokensPerHour` 300000 for the cap of each user in all guilds. Measure the use of the system first with `/optioctl usage`, then select the values. An operator changes the value of one guild or one user with `/optioctl limit`. `OperatorGuildId` and `OperatorRoleIds` name the guild and the roles of the operators ([optio/README.md](../optio/README.md#access-and-limits)).
 - `secrets`: Compose gets each secret from a variable of the file `.env` next to the Compose file, and mounts it as `/run/secrets/<name>`. Each service reads each file of `/run/secrets` as a configuration key, and `__` in a file name is `:`. Without `Discord__Token`, the Server has no Discord connection. Without `Optio__DiscordToken`, Optio has no stream.
-- `ConnectionStrings__*`: the passwords come from the file `.env` too. Without `ConnectionStrings__events`, the Server publishes no events, and Optio has no stream. Without `ConnectionStrings__optio`, Optio has no settings of a guild and no `/optioadmin`. A service starts without the broker, and connects again by itself.
+- `ConnectionStrings__*`: the passwords come from the file `.env` too. Without `ConnectionStrings__events`, the Server publishes no events, and Optio has no stream. Without `ConnectionStrings__optio`, Optio has no settings of a guild, no commands, and no query. A service starts without the broker, and connects again by itself.
 - `ASPNETCORE_FORWARDEDHEADERS_ENABLED`: each service applies `X-Forwarded-Proto` and `X-Forwarded-For` of the proxy. A service then trusts these headers from each client that reaches its port, so only the proxy must reach it.
 - Telemetry: add `OTEL_EXPORTER_OTLP_ENDPOINT` to the environment of a service to export its traces, metrics, and logs. Without it, a service exports nothing. The service names are `Custos` for the Server and `Optio`. `OTEL_SERVICE_NAME` replaces a name.
 - `networks`: an existing network that PostgreSQL is on. `docker network ls` shows its name. If PostgreSQL runs on another host, remove that network, and use the host name in `Host=`.
@@ -137,7 +140,7 @@ curl https://records.example.com/.well-known/oauth-protected-resource
 
 ## Operation
 
-- Run one instance of each service. The rate limits, the limit of queries in each hour, the cache of the war API, the Discord gateways, and the count of open streams are in the memory of the process.
+- Run one instance of each service. The rate limits, the cache of the war API, the Discord gateways, and the count of open streams are in the memory of the process. The token limits of Optio are in its database.
 - Each image of a service has a `HEALTHCHECK` with the flag `--healthcheck`, because the images have no shell and no `curl`. The check uses `/health/alive`. Check `/health/ready` from the proxy or from a monitor.
 - Back up the databases of the Server and of Optio before you update an image. Each service applies new migrations when it starts.
 - The broker keeps the events of the replay window, 15 minutes by default, and removes each event at its age. Optio sets the age limit of the stream at each start, from `ReplayWindowMinutes`. Optio keeps no events. After a restart of Optio, a client that connects again with its position gets the events that it missed.

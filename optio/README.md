@@ -249,6 +249,8 @@ The connection string of the broker is `ConnectionStrings:events` (`ConnectionSt
 | `optio.events` | The events that the reader of each open stream got, by `outcome`: `sent`, `denied` (the policy does not permit it), `no_bot` (the bot is not in the guild), or `invalid` (not valid, or an unknown policy version). |
 | `optio.events.age` | The age of each event when Optio sends it, by `source`. A high age in normal operation shows that a client or Optio is slow. |
 | `optio.streams` | The open streams. |
+| `optio.stream.users` | The users with one open stream or more, by `guild`. |
+| `optio.events.published` | The events on the broker, by `guild` and `source`. It counts each event one time, not for each stream. Each instance of Optio counts each event. |
 | `optio.queries` | The queries that closed, by `cause` of [spec/06-query.md](../spec/06-query.md), for example `answer`, `failed`, or `interrupted`. |
 | `optio.tool.calls` | The tool calls of the queries, by `service`, `tool`, and `outcome`: `ok`, `error` (the tool gave an error), or `failed` (no result from the service). |
 | `optio.model.tokens` | The tokens of the requests to the model, by `guild` and `type`: `input`, `output`, `cache_read`, or `cache_write`. |
