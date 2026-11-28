@@ -1,10 +1,13 @@
 using System.Diagnostics;
 using System.Text;
 using System.Threading.Channels;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using NATS.Client.Core;
 using NATS.Client.JetStream;
 using NATS.Client.JetStream.Models;
 using NATS.Client.KeyValueStore;
+using Optio.Queries;
 using Optio.Tests.Infrastructure;
 
 namespace Optio.Tests.Feasibility;
@@ -626,17 +629,28 @@ public sealed class NatsTests
     }
 
     /// <summary>The work of Optio on the broker: it makes the stream, changes it, reads its
-    /// information, and reads one event with an ordered consumer that it then removes.</summary>
+    /// information, and reads one event with an ordered consumer that it then removes. Then the
+    /// query store of Optio makes its buckets, and writes, reads, lists, and removes a record and
+    /// a conversation.</summary>
     private static async Task<string> OptioWorkAsync(NatsBroker broker)
     {
         await using (var admin = broker.Connect("admin"))
         {
             var adminJs = new NatsJSContext(admin);
-            try
+            string[] streams =
+            [
+                NatsBroker.Stream,
+                "KV_" + QueryStore.QueriesBucket,
+                "KV_" + QueryStore.ConversationsBucket,
+            ];
+            foreach (var stream in streams)
             {
-                await adminJs.DeleteStreamAsync(NatsBroker.Stream);
+                try
+                {
+                    await adminJs.DeleteStreamAsync(stream);
+                }
+                catch (NatsJSApiException) { }
             }
-            catch (NatsJSApiException) { }
         }
 
         await using var optio = broker.Connect("optio");
@@ -654,6 +668,8 @@ public sealed class NatsTests
             var read = await ReadAsync(js, ["events.*.1.>"], stream.Info.State.LastSeq + 1, 1, 5);
             if (read.Count != 1)
                 return "no event";
+            if (await QueryWorkAsync(optio) is { } failed)
+                return failed;
         }
         catch (Exception e)
         {
@@ -670,6 +686,68 @@ public sealed class NatsTests
                 consumers++;
             return consumers == 0 ? "ok" : $"{consumers} consumer left";
         }
+    }
+
+    /// <summary>The work of the query store on its buckets. Null when each step succeeds.</summary>
+    private static async Task<string?> QueryWorkAsync(NatsConnection optio)
+    {
+        using var timeout = new CancellationTokenSource(Wait);
+        var token = timeout.Token;
+        var store = new QueryStore(
+            optio,
+            Options.Create(new OptioOptions()),
+            NullLogger<QueryStore>.Instance
+        );
+        var client = new QueryClient(QueryClient.KeyOf("session-1"), 1, 2);
+        var record = new QueryRecord(
+            "query-0001",
+            client.Key,
+            client.Guild,
+            client.User,
+            "How many rifles?",
+            false,
+            QueryStates.Working,
+            null,
+            null,
+            null,
+            "owner",
+            DateTimeOffset.UtcNow
+        );
+
+        if (!await store.ClaimUserAsync(client, token))
+            return "no claim";
+        if (await store.TryPutAsync(record, 0, token) is null)
+            return "no record";
+        if (
+            await store.ChangeAsync(
+                client.Key,
+                record.Reference,
+                r => r.Close(QueryStates.Answer, "40 rifles."),
+                token
+            )
+            is null
+        )
+        {
+            return "no change";
+        }
+        var records = 0;
+        await foreach (var _ in store.RecordsAsync(token))
+            records++;
+        if (records != 1)
+            return $"{records} records";
+        await store.ReleaseUserAsync(client, token);
+        if (!await store.ClaimUserAsync(client, token))
+            return "no claim after the release";
+
+        await store.AddExchangeAsync(
+            client.Key,
+            false,
+            new Exchange([new Queries.StoredMessage("user", "How many rifles?")]),
+            token
+        );
+        return await store.GetConversationAsync(client.Key, token) is null
+            ? "no conversation"
+            : null;
     }
 
     /// <summary>Reads <paramref name="count"/> messages with an ordered consumer from
