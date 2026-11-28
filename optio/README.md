@@ -110,12 +110,15 @@ Before a query starts, Optio examines the user in the guild of the token:
 - The use comes from the rows in the database, so it is the same in each instance and after a restart.
 - When the use of a limit is at `NoticePercent` or more, the query starts. The client also gets a notice (reference `quota`) for the highest of these limits. Examples: `Quota 80%. Resets in 10 min.` and `Guild quota 90%. Resets in 25 min.` The reset is the time until the use falls below `NoticePercent`. A user gets this notice one time in each hour, only when the user asks.
 
+A member sees the own use with `/optio usage` in Discord. The reply holds percents only. It shows the highest use of the member limit and the user cap, with the reset time at `NoticePercent` or more. It also shows the use of the guild pool. A member with no query role gets only that answer. Each reply is ephemeral.
+
 An operator sets the pool of a guild and the cap of a user with `/optioctl` in Discord. Optio registers it only in the guild `OperatorGuildId`, and only a member with a role in `OperatorRoleIds` can use it. Each reply is ephemeral.
 
 | Command | Result |
 |---|---|
 | `limit guild guild_id:G [tokens]` | Sets the pool of guild `G`. No value sets the default of the configuration. |
 | `limit user user_id:U [tokens]` | Sets the cap of user `U`. No value sets the default of the configuration. |
+| `usage [guild_id:G] [user_id:U]` | Shows the use of guild `G` against its pool, and of user `U` in all guilds against the cap. With no option, it shows the use of all guilds and the 5 guilds with the most use. |
 
 Optio keeps the operator limits in the table `operator_limits`. Each change writes an audit line to the log.
 
@@ -170,6 +173,7 @@ An administrator of the guild changes the settings with `/optioadmin` in Discord
 | `access add role:@R`, `access remove role:@R` | Adds or removes a role in `Access.QueryRoleIds`. |
 | `limit role role:@R [tokens]` | Sets the limit of a role. No value removes it. |
 | `limit user user:@U [tokens]` | Sets the limit of a member. No value removes it. |
+| `usage [user:@U]` | Shows the use of the guild against its pool in tokens. With a member, also the use of that member in this guild and the source of the member limit. It does not show the cap of the member, because the cap counts the use in other guilds. |
 
 Each change writes an audit line to the log. When two changes of a guild come at the same time, Optio applies each of them.
 

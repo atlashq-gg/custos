@@ -100,6 +100,7 @@ public sealed class OperatorTests
         var command = typeof(OperatorCommands).GetCustomAttribute<SlashCommandAttribute>()!;
         var handlers = typeof(OperatorCommands)
             .GetNestedTypes()
+            .Append(typeof(OperatorCommands))
             .SelectMany(t => t.GetMethods())
             .Where(m => m.GetCustomAttribute<SubSlashCommandAttribute>() is not null)
             .ToList();
@@ -107,7 +108,7 @@ public sealed class OperatorTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(command.Name, Is.EqualTo("optioctl"));
-            Assert.That(handlers, Has.Count.EqualTo(2));
+            Assert.That(handlers, Has.Count.EqualTo(3));
             foreach (var handler in handlers)
             {
                 Assert.That(

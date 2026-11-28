@@ -4,6 +4,7 @@ using NetCord;
 using NetCord.Rest;
 using NetCord.Services;
 using NetCord.Services.ApplicationCommands;
+using Optio.Queries;
 using Optio.Storage;
 
 namespace Optio.Discord;
@@ -19,9 +20,37 @@ namespace Optio.Discord;
     Contexts = [InteractionContextType.Guild],
     IntegrationTypes = [ApplicationIntegrationType.GuildInstall]
 )]
-public sealed class OperatorCommands : ApplicationCommandModule<ApplicationCommandContext>
+public sealed class OperatorCommands(UsageReport report)
+    : ApplicationCommandModule<ApplicationCommandContext>
 {
     public const string Name = "optioctl";
+
+    [RequireOperator]
+    [SubSlashCommand("usage", "The use of Optio in the last hour: all guilds, a guild, a user")]
+    public async Task<InteractionMessageProperties> UsageAsync(
+        [SlashCommandParameter(Name = "guild_id", Description = "The ID of a guild")]
+            string? guildId = null,
+        [SlashCommandParameter(Name = "user_id", Description = "The ID of a user")]
+            string? userId = null
+    )
+    {
+        ulong? guild = guildId is null ? null : Id(guildId);
+        ulong? user = userId is null ? null : Id(userId);
+        if (guildId is not null && guild is null)
+            return SettingsReplies.Text($"{guildId} is not a Discord ID.");
+        if (userId is not null && user is null)
+            return SettingsReplies.Text($"{userId} is not a Discord ID.");
+        return SettingsReplies.Text(
+            await report.OperatorAsync(guild, user, CancellationToken.None)
+        );
+    }
+
+    /// <summary>A Discord ID from an option. A Discord integer option stops at 2^53, so the ID is
+    /// a string.</summary>
+    internal static ulong? Id(string text) =>
+        ulong.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var id)
+            ? id
+            : null;
 
     [SubSlashCommand("limit", "The tokens in one hour for a guild or a user")]
     public sealed class LimitCommands(OperatorLimitStore store)
@@ -59,10 +88,7 @@ public sealed class OperatorCommands : ApplicationCommandModule<ApplicationComma
             long? tokens
         )
         {
-            // A Discord integer option stops at 2^53, so the ID is a string.
-            if (
-                !ulong.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out var target)
-            )
+            if (Id(id) is not { } target)
                 return SettingsReplies.Text($"{id} is not a Discord ID.");
 
             await store.SetAsync(scope, target, tokens, Context.User.Id, CancellationToken.None);
