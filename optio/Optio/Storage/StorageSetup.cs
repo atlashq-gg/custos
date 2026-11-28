@@ -1,4 +1,5 @@
 using Optio.Endpoints;
+using Optio.Queries;
 
 namespace Optio.Storage;
 
@@ -31,6 +32,8 @@ internal static class StorageSetup
         );
         builder.Services.AddScoped<GuildSettingsStore>();
         builder.Services.AddScoped<OperatorLimitStore>();
+        builder.Services.AddSingleton<UsageWindow>();
+        builder.Services.AddScoped<UsageReport>();
         builder
             .Services.AddHealthChecks()
             .AddDbContextCheck<OptioDbContext>("database", tags: [Health.ReadyTag]);

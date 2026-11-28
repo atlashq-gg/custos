@@ -11,7 +11,8 @@ namespace Optio.Discord;
 /// <summary>
 /// The Discord gateway of the bot of Optio, with the intent <c>GUILD_MEMBERS</c>. The member
 /// directory reads its events. With the settings store, it also serves the commands of Optio
-/// and registers them at the first <c>READY</c>: <see cref="AdminCommands"/> in all guilds, and
+/// and registers them at the first <c>READY</c>: <see cref="AdminCommands"/> and
+/// <see cref="MemberCommands"/> in all guilds, and
 /// <see cref="OperatorCommands"/> only in the operator guild.
 /// </summary>
 internal sealed partial class DiscordGateway : IHostedService, IDisposable
@@ -46,6 +47,7 @@ internal sealed partial class DiscordGateway : IHostedService, IDisposable
             return;
 
         _commands.AddModule<AdminCommands>();
+        _commands.AddModule<MemberCommands>();
         _modals.AddModules(typeof(DiscordGateway).Assembly);
         if (options.Value.OperatorGuildId is { } operatorGuild)
         {

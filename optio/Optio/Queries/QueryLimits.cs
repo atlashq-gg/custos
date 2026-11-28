@@ -1,6 +1,4 @@
 using System.Globalization;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Options;
 using Optio.Discord;
 using Optio.Storage;
 
@@ -21,27 +19,23 @@ internal sealed record QuotaUse(int Percent, TimeSpan Reset, bool Guild)
         string.Create(
             CultureInfo.InvariantCulture,
             $"{(Guild ? "Guild quota" : "Quota")} {Percent}%. "
-                + $"Resets in {QueryLimits.Minutes(Reset)} min."
+                + $"Resets in {UsageWindow.Minutes(Reset)} min."
         );
 }
 
 /// <summary>
 /// The access and the token limits of a query: the query roles of the guild, the limit of the
-/// member, the cap of the user in all guilds, and the pool of the guild, each in a sliding hour.
-/// The use comes from the usage rows: input, output, and cache write tokens. Cache reads are
-/// free. Optio knows the tokens of a query only after the model answers, so it admits a query
-/// while the use is below each limit, and one query can go over a limit.
+/// member, the cap of the user in all guilds, and the pool of the guild, each in the sliding hour
+/// of <see cref="UsageWindow"/>. Optio knows the tokens of a query only after the model answers,
+/// so it admits a query while the use is below each limit, and one query can go over a limit.
 /// </summary>
 internal sealed partial class QueryLimits(
     IMemberDirectory members,
     IServiceScopeFactory scopes,
-    IOptions<OptioOptions> options,
-    TimeProvider time,
+    UsageWindow window,
     ILogger<QueryLimits> logger
 )
 {
-    public static readonly TimeSpan Window = TimeSpan.FromHours(1);
-
     private const string UserText = "Your hourly quota is used. Try again in {0} min.";
     private const string GuildText = "The guild quota is used. Try again in {0} min.";
 
@@ -76,10 +70,7 @@ internal sealed partial class QueryLimits(
             var settings = await services
                 .GetRequiredService<GuildSettingsStore>()
                 .GetAsync(client.Guild, cancellationToken);
-            if (
-                !member.IsAdministrator
-                && !member.RoleIds.Any(settings.Access.QueryRoleIds.Contains)
-            )
+            if (!MemberLimit.CanAsk(settings, member))
             {
                 return Refuse(
                     StatusCodes.Status403Forbidden,
@@ -90,51 +81,37 @@ internal sealed partial class QueryLimits(
             var operatorLimits = await services
                 .GetRequiredService<OperatorLimitStore>()
                 .GetAsync(client.Guild, client.User, cancellationToken);
-            var since = time.GetUtcNow() - Window;
-            var uses = services
-                .GetRequiredService<OptioDbContext>()
-                .QueryUsage.AsNoTracking()
-                .Where(u => u.At > since);
+            var rows = window.Rows(services.GetRequiredService<OptioDbContext>());
             (long? Limit, IQueryable<QueryUsageRow> Rows, bool Guild)[] limits =
             [
                 (
-                    MemberLimit(settings, member, client.User),
-                    uses.Where(u =>
+                    MemberLimit.Of(settings, member, client.User).Tokens,
+                    rows.Where(u =>
                         u.GuildId == (long)client.Guild && u.UserId == (long)client.User
                     ),
                     false
                 ),
-                (operatorLimits.UserCap, uses.Where(u => u.UserId == (long)client.User), false),
-                (operatorLimits.GuildPool, uses.Where(u => u.GuildId == (long)client.Guild), true),
+                (operatorLimits.UserCap, rows.Where(u => u.UserId == (long)client.User), false),
+                (operatorLimits.GuildPool, rows.Where(u => u.GuildId == (long)client.Guild), true),
             ];
 
-            var level = options.Value.NoticePercent / 100.0;
             (TimeSpan Wait, bool Guild)? longest = null;
             QuotaUse? highest = null;
-            foreach (var (limit, rows, guild) in limits)
+            foreach (var (limit, limitRows, guild) in limits)
             {
-                if (limit is not { } tokens)
+                if (limit is null)
                     continue;
-                var use = rows.Select(u => new Use
+                var use = await window.MeasureAsync(limitRows, limit, cancellationToken);
+                if (use.Reset is not { } reset)
+                    continue;
+                if (use.IsFull)
                 {
-                    At = u.At,
-                    Tokens = u.InputTokens + u.OutputTokens + u.CacheWriteTokens,
-                });
-                var used = await use.SumAsync(u => u.Tokens, cancellationToken);
-                if (used >= tokens)
-                {
-                    var wait = await WaitAsync(use, used, tokens, cancellationToken);
-                    if (longest is null || wait > longest.Value.Wait)
-                        longest = (wait, guild);
+                    if (longest is null || reset > longest.Value.Wait)
+                        longest = (reset, guild);
                 }
-                else if (used >= tokens * level)
+                else if (highest is null || use.Percent > highest.Percent)
                 {
-                    var percent = (int)(used * 100 / tokens);
-                    if (highest is null || percent > highest.Percent)
-                    {
-                        var reset = await WaitAsync(use, used, tokens * level, cancellationToken);
-                        highest = new QuotaUse(percent, reset, guild);
-                    }
+                    highest = new QuotaUse(use.Percent!.Value, reset, guild);
                 }
             }
             if (longest is not { } refusal)
@@ -145,7 +122,7 @@ internal sealed partial class QueryLimits(
                     Problem: string.Format(
                         CultureInfo.InvariantCulture,
                         refusal.Guild ? GuildText : UserText,
-                        Minutes(refusal.Wait)
+                        UsageWindow.Minutes(refusal.Wait)
                     ),
                     RetryAfter: refusal.Wait
                 ),
@@ -162,56 +139,8 @@ internal sealed partial class QueryLimits(
         }
     }
 
-    /// <summary>The limit of a member in the guild: none for an administrator, else the override
-    /// of the user, else the largest limit of the roles of the member, else none.</summary>
-    private static long? MemberLimit(GuildSettings settings, MemberAccess member, ulong user)
-    {
-        if (member.IsAdministrator)
-            return null;
-        if (settings.Limits.Users.TryGetValue(user, out var own))
-            return own;
-        return member
-            .RoleIds.Where(settings.Limits.Roles.ContainsKey)
-            .Select(role => (long?)settings.Limits.Roles[role])
-            .Max();
-    }
-
-    /// <summary>The wait until the use <paramref name="used"/> of <paramref name="uses"/> is
-    /// below <paramref name="level"/>. The use falls when the oldest rows leave the
-    /// window.</summary>
-    private async Task<TimeSpan> WaitAsync(
-        IQueryable<Use> uses,
-        long used,
-        double level,
-        CancellationToken cancellationToken
-    )
-    {
-        var now = time.GetUtcNow();
-        await foreach (
-            var use in uses.OrderBy(u => u.At)
-                .AsAsyncEnumerable()
-                .WithCancellation(cancellationToken)
-        )
-        {
-            used -= use.Tokens;
-            if (used < level)
-                return use.At + Window - now;
-        }
-        // Rows left the window after the sum.
-        return TimeSpan.Zero;
-    }
-
-    /// <summary>The minutes of a wait for a text: at least one.</summary>
-    internal static int Minutes(TimeSpan wait) => Math.Max(1, (int)Math.Ceiling(wait.TotalMinutes));
-
     private static LimitCheck Refuse(int status, string problem) =>
         new(new QueryOutcome(status, Problem: problem), null);
-
-    private sealed class Use
-    {
-        public DateTimeOffset At { get; init; }
-        public long Tokens { get; init; }
-    }
 
     [LoggerMessage(
         Level = LogLevel.Error,

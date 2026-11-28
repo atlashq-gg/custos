@@ -63,6 +63,28 @@ public sealed partial class OperatorLimitStore(
         );
     }
 
+    /// <summary>The limit of one guild or one user, from its row or from the default of the
+    /// configuration.</summary>
+    internal async Task<long?> GetAsync(
+        OperatorScope scope,
+        ulong targetId,
+        CancellationToken cancellationToken
+    )
+    {
+        var row = await db
+            .OperatorLimits.AsNoTracking()
+            .SingleOrDefaultAsync(
+                l => l.Scope == scope && l.TargetId == (long)targetId,
+                cancellationToken
+            );
+        return row?.TokensPerHour
+            ?? (
+                scope == OperatorScope.Guild
+                    ? options.Value.GuildTokensPerHour
+                    : options.Value.UserTokensPerHour
+            );
+    }
+
     /// <summary>Sets the limit of a guild or a user. Null removes it, so that the default of the
     /// configuration applies again.</summary>
     public async Task SetAsync(

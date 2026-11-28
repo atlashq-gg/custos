@@ -3,6 +3,7 @@ using NetCord;
 using NetCord.Rest;
 using NetCord.Services;
 using NetCord.Services.ApplicationCommands;
+using Optio.Queries;
 using Optio.Storage;
 
 namespace Optio.Discord;
@@ -19,8 +20,23 @@ namespace Optio.Discord;
     DefaultGuildPermissions = Permissions.Administrator,
     IntegrationTypes = [ApplicationIntegrationType.GuildInstall]
 )]
-public sealed class AdminCommands : ApplicationCommandModule<ApplicationCommandContext>
+public sealed class AdminCommands(UsageReport report)
+    : ApplicationCommandModule<ApplicationCommandContext>
 {
+    [RequireUserPermissions<ApplicationCommandContext>(Permissions.Administrator)]
+    [SubSlashCommand("usage", "The use of Optio in this guild in the last hour")]
+    public async Task<InteractionMessageProperties> UsageAsync(
+        [SlashCommandParameter(Name = "user", Description = "Also the use of this member")]
+            User? user = null
+    ) =>
+        SettingsReplies.Text(
+            await report.AdminAsync(
+                Context.Interaction.GuildId!.Value,
+                user?.Id,
+                CancellationToken.None
+            )
+        );
+
     [SubSlashCommand("settings", "The settings document of Optio for this guild")]
     public sealed class SettingsCommands(GuildSettingsStore store, SettingsAttachmentReader reader)
         : ApplicationCommandModule<ApplicationCommandContext>
