@@ -8,6 +8,8 @@ internal sealed class OptioMetrics
     public const string Events = "optio.events";
     public const string EventAge = "optio.events.age";
     public const string Streams = "optio.streams";
+    public const string StreamUsers = "optio.stream.users";
+    public const string EventsPublished = "optio.events.published";
     public const string Queries = "optio.queries";
     public const string ToolCalls = "optio.tool.calls";
     public const string ModelTokens = "optio.model.tokens";
@@ -22,6 +24,8 @@ internal sealed class OptioMetrics
     private readonly Counter<long> _events;
     private readonly Histogram<double> _eventAge;
     private readonly UpDownCounter<long> _streams;
+    private readonly UpDownCounter<long> _streamUsers;
+    private readonly Counter<long> _eventsPublished;
     private readonly Counter<long> _queries;
     private readonly Counter<long> _toolCalls;
     private readonly Counter<long> _modelTokens;
@@ -43,6 +47,17 @@ internal sealed class OptioMetrics
                 + "operation shows that a client or Optio is slow."
         );
         _streams = Meter.CreateUpDownCounter<long>(Streams, "{stream}", "The open streams.");
+        _streamUsers = Meter.CreateUpDownCounter<long>(
+            StreamUsers,
+            "{user}",
+            "The users with one open stream or more, by guild."
+        );
+        _eventsPublished = Meter.CreateCounter<long>(
+            EventsPublished,
+            "{event}",
+            "The events on the broker, by guild and source: one time for each event, not for each "
+                + "stream. Each instance of Optio counts each event."
+        );
         _queries = Meter.CreateCounter<long>(
             Queries,
             "{query}",
@@ -75,6 +90,13 @@ internal sealed class OptioMetrics
 
     public void StreamClosed() => _streams.Add(-1);
 
+    /// <summary>A user of <paramref name="guild"/> opened a first stream (+1), or closed the last
+    /// one (-1).</summary>
+    public void StreamUser(ulong guild, int change) => _streamUsers.Add(change, Guild(guild));
+
+    public void EventPublished(ulong guild, string source) =>
+        _eventsPublished.Add(1, Guild(guild), new(SourceTag, source));
+
     public void QueryClosed(string cause) =>
         _queries.Add(1, new KeyValuePair<string, object?>(CauseTag, cause));
 
@@ -88,13 +110,15 @@ internal sealed class OptioMetrics
 
     public void TokensUsed(ulong guild, Harness.ModelUsage usage)
     {
-        var id = new KeyValuePair<string, object?>(
-            GuildTag,
-            guild.ToString(System.Globalization.CultureInfo.InvariantCulture)
-        );
+        var id = Guild(guild);
         _modelTokens.Add(usage.Input, id, new(TypeTag, "input"));
         _modelTokens.Add(usage.Output, id, new(TypeTag, "output"));
         _modelTokens.Add(usage.CacheRead, id, new(TypeTag, "cache_read"));
         _modelTokens.Add(usage.CacheWrite, id, new(TypeTag, "cache_write"));
     }
+
+    /// <summary>The tag of a guild: its ID as a string. The number of guilds is small, so the
+    /// number of series stays small.</summary>
+    private static KeyValuePair<string, object?> Guild(ulong guild) =>
+        new(GuildTag, guild.ToString(System.Globalization.CultureInfo.InvariantCulture));
 }

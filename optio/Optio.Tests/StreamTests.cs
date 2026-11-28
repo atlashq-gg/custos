@@ -172,6 +172,48 @@ public sealed class StreamTests
     }
 
     [Test]
+    public async Task Each_event_counts_one_time_by_guild_without_a_stream()
+    {
+        using var published = new MetricCollector<long>(
+            _factory.Services.GetRequiredService<OptioMetrics>().Meter,
+            OptioMetrics.EventsPublished
+        );
+        // The counter starts after the stream. It counts the events after its start.
+        for (var i = 0; published.GetMeasurementSnapshot().Count == 0; i++)
+        {
+            Assert.That(i, Is.LessThan(50), "The counter did not start.");
+            await PublishAsync("before", roles: [ReadRole]);
+            await Task.Delay(100);
+        }
+        published.Clear();
+
+        var (one, _) = await OpenAsync();
+        var (two, _) = await OpenAsync();
+        using var _1 = one;
+        using var _2 = two;
+        await PublishAsync("in the guild", roles: [ReadRole]);
+        await PublishAsync("in the other guild", roles: [], guild: OtherGuild);
+        for (var i = 0; published.GetMeasurementSnapshot().Count < 2; i++)
+        {
+            Assert.That(i, Is.LessThan(50), "The events were not counted.");
+            await Task.Delay(100);
+        }
+
+        Assert.That(
+            published
+                .GetMeasurementSnapshot()
+                .Select(m => (m.Tags[OptioMetrics.GuildTag], m.Tags[OptioMetrics.SourceTag])),
+            Is.EquivalentTo(
+                new (object?, object?)[]
+                {
+                    (Guild.ToString(), "custos"),
+                    (OtherGuild.ToString(), "custos"),
+                }
+            )
+        );
+    }
+
+    [Test]
     public async Task Stream_with_a_last_event_id_gets_the_events_after_it()
     {
         string first;

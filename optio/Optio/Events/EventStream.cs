@@ -3,17 +3,20 @@ using Microsoft.Extensions.Options;
 using NATS.Client.Core;
 using NATS.Client.JetStream;
 using NATS.Client.JetStream.Models;
+using Optio.Telemetry;
 
 namespace Optio.Events;
 
 /// <summary>
 /// The stream of the events on the broker (optio/docs/producers.md). Optio owns it: it makes the
 /// stream when it starts, and sets its settings again. The broker keeps the events for the replay
-/// window, so Optio keeps no events. Each client stream gets its own reader.
+/// window, so Optio keeps no events. Each client stream gets its own reader. One more reader
+/// counts each new event one time for the metric <see cref="OptioMetrics.EventsPublished"/>.
 /// </summary>
 internal sealed partial class EventStream(
     NatsConnection connection,
     IOptions<OptioOptions> options,
+    OptioMetrics metrics,
     TimeProvider time,
     ILogger<EventStream> logger
 ) : BackgroundService
@@ -55,8 +58,8 @@ internal sealed partial class EventStream(
         };
     }
 
-    /// <summary>Makes the stream, or sets its settings again. While the broker is not available,
-    /// it tries again after a wait.</summary>
+    /// <summary>Makes the stream, or sets its settings again, then counts the new events. While
+    /// the broker is not available, it tries again after a wait.</summary>
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         var wait = MinWait;
@@ -64,15 +67,19 @@ internal sealed partial class EventStream(
         {
             try
             {
-                await MakeAsync(stoppingToken);
-                return;
+                if (!_made)
+                {
+                    await MakeAsync(stoppingToken);
+                    wait = MinWait;
+                }
+                await CountAsync(stoppingToken);
             }
             catch (Exception e) when (!stoppingToken.IsCancellationRequested)
             {
                 LogBrokerFailed(logger, e, wait.TotalSeconds);
-                await Task.Delay(wait, time, stoppingToken);
-                wait = TimeSpan.FromTicks(Math.Min(wait.Ticks * 2, MaxWait.Ticks));
             }
+            await Task.Delay(wait, time, stoppingToken);
+            wait = TimeSpan.FromTicks(Math.Min(wait.Ticks * 2, MaxWait.Ticks));
         }
     }
 
@@ -167,6 +174,31 @@ internal sealed partial class EventStream(
             CancellationToken.None
         );
         return events.Reader;
+    }
+
+    /// <summary>Counts each new event by guild and source, with an ordered consumer from the end
+    /// of the stream. It returns when the consumer ends.</summary>
+    private async Task CountAsync(CancellationToken cancellationToken)
+    {
+        var consumer = await _js.CreateOrderedConsumerAsync(
+            Name,
+            new NatsJSOrderedConsumerOpts
+            {
+                FilterSubjects = ["events.>"],
+                DeliverPolicy = ConsumerConfigDeliverPolicy.New,
+            },
+            cancellationToken
+        );
+        await foreach (
+            var msg in consumer.ConsumeAsync<NatsMemoryOwner<byte>>(
+                cancellationToken: cancellationToken
+            )
+        )
+        {
+            msg.Data.Dispose();
+            if (ProducerEvent.SubjectOf(msg.Subject) is { } subject)
+                metrics.EventPublished(subject.Guild, subject.Source);
+        }
     }
 
     private async Task<StreamInfo> MakeAsync(CancellationToken cancellationToken)
