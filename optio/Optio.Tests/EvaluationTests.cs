@@ -70,7 +70,7 @@ public sealed class EvaluationTests
         );
         options.OperatorText = set.OperatorText ?? options.OperatorText;
         var (services, tools) = set.Catalog();
-        var system = QueryHarness.SystemPrompt(options, services, Guild, guildPrompt: null);
+        var system = QueryHarness.SystemPrompt(options, services, Guild, MemberPrompts.None);
 
         var turn = await new AnthropicModelClient(Options.Create(options)).NextAsync(
             new ModelRequest(system, tools, [new UserMessage(question.Question)]),

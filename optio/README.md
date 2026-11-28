@@ -64,17 +64,17 @@ The query answers a question of the user in plain language, on the stream ([spec
 
 1. Custos sends `POST /api/v1/query` with a reference that it makes and the question. The client is the claim `sid` of the token, so a token with no `sid` gets `403`. Optio then examines the [access and the limits](#access-and-limits).
 2. Optio writes the record of the query to the bucket `OPTIO_QUERIES`, and responds `202`. Each change of state is a compare-and-set on the record, and the winner publishes the message of the change below `queries.<guild>.<user>.<client>` in the stream `OPTIO`. Thus the messages replay with the events, and only the streams of the client get them.
-3. The model gets the system prompt, a section for each MCP service with its card, `OperatorText`, the guild, and the tools of the services. Each tool name is `{service}_{tool}`. Code sets the argument `guild_id`. A tool that the service does not mark read-only is a write tool, and only a service with `WriteScope` gives its write tools.
+3. The model gets the system prompt, a section for each MCP service with its card, `OperatorText`, and the tools of the services. It also gets the guild, and the texts of the guild and of the roles of the user. Each tool name is `{service}_{tool}`. Code sets the argument `guild_id`. A tool that the service does not mark read-only is a write tool, and only a service with `WriteScope` gives its write tools.
 4. Each tool call publishes a status, for example `Custos: Find items`. A failure of a tool goes to the model as a tool error. A service that is not available is not in the tool list, and the prompt states it.
 5. A part has a budget of `PartBudgetSeconds` and of `MaxToolCallsPerPart` tool calls. At the end of a budget, the model gets one last step in which it cannot call a tool.
 6. When the model calls a write tool, no call of that step runs. The query goes to `waiting` with the question, for `QuestionSeconds`. After `accept`, it goes to `applying`: Optio gets a token of the write scope from the token of the decision, and runs the calls of the step. The results go to the model, and the loop continues in a new part. After `refuse` or the end of the question, the query closes, and nothing changes.
-7. The query closes with the answer. The question, the tool calls, the results, and the answer go to the conversation of the client in the bucket `OPTIO_CONVERSATIONS`. A query in the follow-up window continues the conversation, unless it has `new_conversation`.
+7. The query closes with the answer. The question, the tool calls, the results, and the answer go to the conversation of the client in the bucket `OPTIO_CONVERSATIONS`. A query in the follow-up window continues the conversation, unless it has `new_conversation`. The conversation also keeps its size: the input and the output of its last request to the model.
 
 | Answer | Cause |
 |---|---|
 | `403` | The token names no guild, user, or session. Or the user is not a member of the guild or has no query role, or Optio is not in the guild. |
 | `404` | An action for a reference that is not the last query of the client. |
-| `409` | Another client of the user has an open query, the state of the query does not permit the action, or a change of the last query is still in progress after 10 seconds. |
+| `409` | Another client of the user has an open query, or the state of the query does not permit the action. Or a change of the last query is still in progress after 10 seconds. Also `409` with the type `urn:custos:problem:conversation-full` when the conversation has `MaxContextTokens` or more. The user then starts a new conversation. |
 | `429` | The use of the user or of the guild reached a limit. `Retry-After` gives the wait. |
 | `503` | The broker, Discord, or the database is not available. |
 
@@ -84,7 +84,8 @@ The query answers a question of the user in plain language, on the stream ([spec
 - When a new tool list has a tool that the earlier list did not have, Optio uses the tool at once and writes a warning: the [evaluation set](#evaluation) did not run with it.
 - At its start, Optio closes each query that an earlier instance left open, with the cause `interrupted`. At a normal stop, it closes its running queries the same way.
 - Each tool call writes an audit line to the log.
-- The text of the guild ([settings](#settings-of-a-guild)) comes last in the system prompt, in its own block. When Optio cannot read the database, the query fails.
+- The system prompt has two parts. The first part is the same for each guild and each user, so the cache of the model keeps it. The second part holds the guild and the text of the guild ([settings](#settings-of-a-guild)). Then it holds the text of each role of the user, in the order of the role IDs. Each part of a query reads the settings and the roles again. When Optio cannot read them, the query fails.
+- Optio sends a notice to the streams of the client (kind `notice`, [spec](../spec/05-stream.md)) when the conversation has `NoticePercent` of `MaxContextTokens` or more, for example `Conversation 80% full.` (reference `conversation`).
 - The question: the model writes it in the argument `confirm_text` of the write tool. Code uses it only when it is one line of 120 characters at most, holds each text value of 40 characters or less, and each quoted text comes from the call or from a tool result of the query. Code then gives each quoted text the case of its source. Else code makes the question from the tool title and the values, for example `Set the label of a structure? "Main Depot"`. Code sets the argument `confirm` of a write tool to true.
 - Each ID argument of a write call must come from a tool result of the query. Else no call of the step runs, and the model gets a tool error.
 - A failure of a service during `applying` closes the query with `result_unknown`. A new query of the client waits up to 10 seconds for a change in progress.
@@ -107,6 +108,7 @@ Before a query starts, Optio examines the user in the guild of the token:
 - Optio knows the tokens of a query only after the model answers. Thus one query can go over a limit.
 - The wait in `Retry-After` is the time until enough of the oldest rows leave the hour, so that the use falls below each limit.
 - The use comes from the rows in the database, so it is the same in each instance and after a restart.
+- When the use of a limit is at `NoticePercent` or more, the query starts. The client also gets a notice (reference `quota`) for the highest of these limits. Examples: `Quota 80%. Resets in 10 min.` and `Guild quota 90%. Resets in 25 min.` The reset is the time until the use falls below `NoticePercent`. A user gets this notice one time in each hour, only when the user asks.
 
 An operator sets the pool of a guild and the cap of a user with `/optioctl` in Discord. Optio registers it only in the guild `OperatorGuildId`, and only a member with a role in `OperatorRoleIds` can use it. Each reply is ephemeral.
 
@@ -156,8 +158,6 @@ The database of Optio holds one settings document for each guild. Its members ar
 | `Prompts.Roles` | The text of each role for the system prompt, 500 characters at most, 25 roles at most. |
 | `Limits.Roles` | The tokens in one hour for a member with the role, 25 roles at most. |
 | `Limits.Users` | The tokens in one hour for one member. It replaces the limits of the roles of the member. |
-
-The query uses `Access`, `Limits`, and `Prompts.Guild` now. Optio keeps `Prompts.Roles`.
 
 An administrator of the guild changes the settings with `/optioadmin` in Discord. Each reply is ephemeral.
 
@@ -212,7 +212,8 @@ The section `Optio` in `appsettings.json` or environment variables (`Optio__Publ
 | `McpServices` | `[]` | The MCP services of the query. Each item has `Name` (lowercase letters and digits, at most 16), `Url`, `ReadScope`, and optionally `WriteScope`, `Title`, and `Card`. Without `WriteScope`, the query uses no write tool of the service. `Card` replaces the card that the service gives. |
 | `HiddenTools` | `[]` | The tools that the model does not get, as `{service}_{tool}`. |
 | `FollowUpMinutes` | `10` | The follow-up window, and the lifetime of a conversation. |
-| `MaxConversationBytes` | `100000` | The largest conversation. Optio removes its oldest queries to fit. |
+| `MaxContextTokens` | `100000` | The largest conversation in tokens, from 1000 to 1000000. A follow-up of a larger conversation gets `409`. |
+| `NoticePercent` | `75` | The use of a limit or of the conversation, in percent, from which the client gets a notice. |
 | `QuestionSeconds` | `60` | The lifetime of a question before a change. |
 | `PartBudgetSeconds` | `60` | The budget of time of one part of a query. |
 | `MaxToolCallsPerPart` | `8` | The budget of tool calls of one part of a query. |

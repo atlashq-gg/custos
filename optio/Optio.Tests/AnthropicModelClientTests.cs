@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text;
+using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Optio.Harness;
 
@@ -11,17 +12,23 @@ public sealed class AnthropicModelClientTests
     [Test]
     public async Task Turn_has_the_usage_and_the_message_id_of_the_response()
     {
+        var api = new FakeMessagesApi();
         var client = new AnthropicModelClient(
             Microsoft.Extensions.Options.Options.Create(
                 new OptioOptions { ClaudeApiKey = "test", ModelId = "claude-test" }
             ),
-            new FakeMessagesApi()
+            api
         );
 
         var turn = await client.NextAsync(
-            new ModelRequest("System.", [], [new UserMessage("Hello?")]),
+            new ModelRequest(
+                new SystemPrompt("Shared.", "Member."),
+                [],
+                [new UserMessage("Hello?")]
+            ),
             CancellationToken.None
         );
+        var system = api.Request!.RootElement.GetProperty("system");
 
         using (Assert.EnterMultipleScope())
         {
@@ -30,6 +37,16 @@ public sealed class AnthropicModelClientTests
                 turn.Usage,
                 Is.EqualTo(new ModelUsage("claude-test", "msg_test", 10, 2, 3, 0))
             );
+            Assert.That(turn.Usage!.Context, Is.EqualTo(15));
+            Assert.That(
+                system.EnumerateArray().Select(b => b.GetProperty("text").GetString()),
+                Is.EqualTo(new[] { "Shared.", "Member." })
+            );
+            Assert.That(
+                system[0].GetProperty("cache_control").GetProperty("type").GetString(),
+                Is.EqualTo("ephemeral")
+            );
+            Assert.That(system[1].TryGetProperty("cache_control", out _), Is.False);
         }
     }
 
@@ -50,11 +67,17 @@ public sealed class AnthropicModelClientTests
 
     private sealed class FakeMessagesApi : HttpMessageHandler
     {
-        protected override Task<HttpResponseMessage> SendAsync(
+        /// <summary>The body of the last request.</summary>
+        public JsonDocument? Request { get; private set; }
+
+        protected override async Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request,
             CancellationToken cancellationToken
         )
         {
+            Request = JsonDocument.Parse(
+                await request.Content!.ReadAsStringAsync(cancellationToken)
+            );
             var response = new HttpResponseMessage(HttpStatusCode.OK)
             {
                 Content = new StringContent(
@@ -79,7 +102,7 @@ public sealed class AnthropicModelClientTests
                     "application/json"
                 ),
             };
-            return Task.FromResult(response);
+            return response;
         }
     }
 }

@@ -127,10 +127,16 @@ public sealed class OptioOptions : IValidatableObject
     [Range(1, 1440)]
     public int FollowUpMinutes { get; set; } = 10;
 
-    /// <summary>The largest conversation of a client, as JSON. Optio removes the oldest queries
-    /// of a larger conversation.</summary>
-    [Range(1_000, 500_000)]
-    public int MaxConversationBytes { get; set; } = 100_000;
+    /// <summary>The largest conversation of a client in tokens: the whole input and the output of
+    /// its last request to the model. A follow-up of a larger conversation gets
+    /// <c>409</c>.</summary>
+    [Range(1_000, 1_000_000)]
+    public long MaxContextTokens { get; set; } = 100_000;
+
+    /// <summary>The use of a limit, in percent, from which Optio sends a notice: the quota and the
+    /// conversation.</summary>
+    [Range(1, 99)]
+    public int NoticePercent { get; set; } = 75;
 
     /// <summary>The budget of time of one part of a query. After it, the model gets one last step
     /// with no tools.</summary>
