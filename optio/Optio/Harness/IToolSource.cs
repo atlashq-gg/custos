@@ -1,7 +1,13 @@
 namespace Optio.Harness;
 
-/// <summary>The user of the tools: the access token of Custos, the guild, and the user.</summary>
-internal sealed record ToolUser(string AccessToken, ulong Guild, ulong User);
+/// <summary>The user of the tools: the access token of Custos, the guild, the user, and the time
+/// zone of the query request when it has one.</summary>
+internal sealed record ToolUser(
+    string AccessToken,
+    ulong Guild,
+    ulong User,
+    string? TimeZone = null
+);
 
 /// <summary>A service for the prompt: its name, its title for the user, its card, and whether
 /// its tools are available now.</summary>

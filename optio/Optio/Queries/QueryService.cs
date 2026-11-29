@@ -10,7 +10,12 @@ using Optio.Telemetry;
 namespace Optio.Queries;
 
 /// <summary>A query of spec/06-query.md as Custos sends it.</summary>
-internal sealed record QueryRequest(string Reference, string Text, bool NewConversation);
+internal sealed record QueryRequest(
+    string Reference,
+    string Text,
+    bool NewConversation,
+    string? TimeZone = null
+);
 
 /// <summary>The outcome of a request: a status, and the state document or a problem. A problem
 /// can have a <paramref name="Type"/> of spec/06-query.md.</summary>
@@ -165,7 +170,8 @@ internal sealed partial class QueryService(
                 end + QueryHarness.LastStep + Margin,
                 null,
                 _owner,
-                now
+                now,
+                TimeZone: request.TimeZone
             );
             var (_, revision) = await store.GetAsync(client.Key, cancellationToken);
             if (await store.TryPutAsync(query, revision, cancellationToken) is null)
@@ -180,7 +186,7 @@ internal sealed partial class QueryService(
             StartPart(
                 client,
                 query,
-                new ToolUser(accessToken, client.Guild, client.User),
+                new ToolUser(accessToken, client.Guild, client.User, query.TimeZone),
                 end,
                 null
             );
@@ -276,7 +282,7 @@ internal sealed partial class QueryService(
         CancelTimer(client.Key);
         if (changed.State == QueryStates.Applying)
         {
-            var user = new ToolUser(accessToken, client.Guild, client.User);
+            var user = new ToolUser(accessToken, client.Guild, client.User, changed.TimeZone);
             StartApply(client, changed, before!.Pending!, user, PartEnd(now, tokenExpiry));
             return new QueryOutcome(StatusCodes.Status200OK, changed);
         }

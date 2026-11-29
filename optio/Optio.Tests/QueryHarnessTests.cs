@@ -43,6 +43,46 @@ public sealed class QueryHarnessTests
     }
 
     [Test]
+    public async Task Query_opens_with_a_call_of_the_current_time_after_the_question()
+    {
+        _time.SetUtcNow(new DateTimeOffset(2026, 11, 29, 14, 3, 5, TimeSpan.Zero));
+        var tools = new ToolSources([
+            _tools,
+            new InternalToolSource(
+                [new CurrentTime(_time)],
+                Microsoft.Extensions.Options.Options.Create(Options),
+                new ToolAudit(
+                    new OptioMetrics(
+                        new ServiceCollection()
+                            .AddMetrics()
+                            .BuildServiceProvider()
+                            .GetRequiredService<System.Diagnostics.Metrics.IMeterFactory>()
+                    ),
+                    Microsoft.Extensions.Logging.Abstractions.NullLogger<ToolAudit>.Instance
+                )
+            ),
+        ]);
+        _model.Turns.Enqueue(FakeModel.Answer("It is 15:03."));
+
+        var result = await RunAsync(tools, "Europe/Oslo");
+
+        var messages = _model.Requests.Single().Messages;
+        var call = ((AssistantMessage)messages[1]).Turn.ToolCalls.Single();
+        var output = ((ToolResultsMessage)messages[2]).Results.Single();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(messages[0], Is.EqualTo(new UserMessage("How many rifles?")));
+            Assert.That(call.Id, Is.EqualTo("optio-time-query-0001"));
+            Assert.That(call.Name, Is.EqualTo("optio_current_time"));
+            Assert.That(call.Arguments, Is.Empty);
+            Assert.That(output.CallId, Is.EqualTo(call.Id));
+            Assert.That(output.Content, Does.Contain("\"local\":\"2026-11-29T15:03:05+01:00\""));
+            Assert.That(_status, Is.Empty);
+            Assert.That(result.Messages, Has.Count.EqualTo(4));
+        }
+    }
+
+    [Test]
     public async Task At_the_end_of_the_tool_calls_the_model_gets_a_last_step_with_no_tool()
     {
         for (var i = 0; i < 5; i++)
@@ -236,10 +276,10 @@ public sealed class QueryHarnessTests
         Assert.That(text, Has.Length.EqualTo(QueryHarness.MaxText));
     }
 
-    private QueryHarness Harness() =>
+    private QueryHarness Harness(IToolSource? tools = null) =>
         new(
             _model,
-            _tools,
+            tools ?? _tools,
             Microsoft.Extensions.Options.Options.Create(Options),
             _time,
             Recorder()
@@ -257,11 +297,11 @@ public sealed class QueryHarnessTests
             .BuildServiceProvider()
             .GetRequiredService<UsageRecorder>();
 
-    private Task<PartResult> RunAsync() =>
-        Harness()
+    private Task<PartResult> RunAsync(IToolSource? tools = null, string? timeZone = null) =>
+        Harness(tools)
             .RunAsync(
                 Record(),
-                new ToolUser("token", FakeMembers.Guild, FakeMembers.Reader),
+                new ToolUser("token", FakeMembers.Guild, FakeMembers.Reader, timeZone),
                 [],
                 MemberPrompts.None,
                 _time.GetUtcNow() + TimeSpan.FromSeconds(60),
