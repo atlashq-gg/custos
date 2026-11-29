@@ -20,10 +20,10 @@ Replace these example values with your own:
 | Step | Part | Use |
 |---|---|---|
 | [1](#1-start-keycloak) | Features of Keycloak | The Client ID Metadata Document (CIMD) of Custos, and the parameter `resource` of a harness. |
-| [2](#2-realm-settings) | Realm settings | The lifetime of a login of Custos. |
+| [2](#2-realm-settings) | Realm settings | The lifetime of a login of Custos, and of an offline grant to Optio. |
 | [3](#3-user-attribute-discord_id) | User attribute `discord_id` | The Discord user ID of each user. |
 | [4](#4-client-scopes) | Client scopes | The claims and the audiences of each token. |
-| [5](#5-client-optio) | Client `optio` | The token exchange of Optio. |
+| [5](#5-client-optio) | Client `optio` | The token exchange of Optio, and the offline grant of a user to Optio. |
 | [6](#6-client-policies) | Client policies | The registration of Custos and of a harness through a CIMD, and PKCE. |
 | [7](#7-client-registration) | Client registration | The registration of a harness through a registration request. |
 | [8](#8-users) | Users | The values of each user. |
@@ -52,6 +52,8 @@ Custos does not request `offline_access`, so the SSO session sets how long a log
 | **SSO Session Max** | 30 days |
 
 A shorter value makes the user of Custos log in again sooner. These settings apply to each client of the realm.
+
+A user can give Optio an offline grant for the scheduled queries ([#141](https://github.com/atlashq-gg/custos/issues/141)). On the same tab, **Offline Session Idle** sets how long a grant with no use lasts. Keep the default of 30 days. Each refresh of the grant by Optio starts this time again. After a time with no use, the grant ends, and the user must give it again.
 
 ## 3. User attribute `discord_id`
 
@@ -213,7 +215,7 @@ Keep `custos:client`, `custos:read`, and `custos:write` optional. A default scop
 
 ## 5. Client `optio`
 
-Optio exchanges the token of Custos for a token of the Server (RFC 8693). It has no login of its own.
+Optio exchanges the token of Custos for a token of the Server (RFC 8693). It also gets the offline grant of a user with the standard flow. The user logs in through a link of Optio. Optio then keeps the offline token for the scheduled queries of the user ([#141](https://github.com/atlashq-gg/custos/issues/141)).
 
 In **Clients**, select **Create client**. On the page **General settings**:
 
@@ -222,7 +224,7 @@ In **Clients**, select **Create client**. On the page **General settings**:
 | **Client type** | `OpenID Connect` |
 | **Client ID** | `optio` |
 | **Name** | `Optio` |
-| **Description** | `Exchanges the token of Custos for a token of a domain service.` |
+| **Description** | `Exchanges the token of Custos for a token of a domain service, and gets the offline grant of a user for the scheduled queries.` |
 
 On the page **Capability config**:
 
@@ -230,7 +232,7 @@ On the page **Capability config**:
 |---|---|
 | **Client authentication** | On |
 | **Authorization** | Off |
-| **Standard flow** | Off |
+| **Standard flow** | On |
 | **Direct access grants** | Off |
 | **Implicit flow** | Off |
 | **Service accounts roles** | Off |
@@ -238,7 +240,9 @@ On the page **Capability config**:
 | **OAuth 2.0 Device Authorization Grant** | Off |
 | **OIDC CIBA Grant** | Off |
 
-On the page **Login settings**, leave each field empty. Then select **Save**.
+On the page **Login settings**, set **Valid redirect URIs** to the URL of the grant callback of Optio, for example `https://custos.example.com/grant/callback`. Leave each other field empty. Then select **Save**.
+
+On the tab **Advanced**, in the section **Advanced settings**, set **Proof Key for Code Exchange Code Challenge Method** to `S256`. Then select **Save** in that section.
 
 On the tab **Settings** of the client, make sure that **Consent required** is off. With consent, Keycloak refuses the exchange with `Missing consents for Token Exchange`.
 
@@ -251,8 +255,12 @@ On the tab **Client scopes**, set these scopes. Use **Add client scope** for a s
 | `basic` | Default |
 | `custos-discord` | Default |
 | `custos-guild` | Default |
+| `offline_access` | Optional |
+| `custos:client` | Optional |
 | `custos:read` | Optional |
 | `custos:write` | Optional |
+
+The grant requests `offline_access`, `custos:client`, and the read scope and the write scope of each service. `custos:client` gives each token of the grant the audience `optio`, so that Optio can exchange it for a token of a domain service.
 
 An exchanged token gets only the claims of the scopes of the client `optio`. Thus `optio` needs `custos-discord` and `custos-guild`, or the token of the Server has no `discord_id` and no `active_guild`. Do not give `optio` a scope of another service as **Default**. A default scope adds its audience to each exchanged token, also to the token of the Server.
 
@@ -312,7 +320,7 @@ Keep the other anonymous policies of Keycloak.
 For each user of Custos:
 
 1. Set the attribute `discord_id` to the Discord user ID of the user ([step 3](#3-user-attribute-discord_id)).
-2. Make sure that the user has the realm role `offline_access`, for a harness such as Claude Code. Claude Code requests the scope `offline_access`. Without the role, Keycloak refuses its token request with `Offline tokens not allowed for the user or client`. A new realm gives this role to each user through its default roles.
+2. Make sure that the user has the realm role `offline_access`, for the grant to Optio and for a harness such as Claude Code. Both request the scope `offline_access`. Without the role, Keycloak refuses the token request with `Offline tokens not allowed for the user or client`. A new realm gives this role to each user through its default roles.
 
 ## 9. Other services of Optio
 
@@ -331,6 +339,7 @@ Keycloak shows the token of a client for a user without a login. In **Clients**,
 |---|---|---|
 | `optio` | `custos:read` | `aud` with the URL of the MCP endpoint, `azp` `optio`, `scope` with `custos:read`, `discord_id`, `active_guild` |
 | `optio` | `custos:write` | The same, with `custos:write` |
+| `optio` | `offline_access custos:client` | `aud` with `optio`, `azp` `optio`, `discord_id`, `active_guild` |
 | The client of Custos | `custos:client` | `aud` with `optio`, `azp` with the URL of the CIMD of Custos, `discord_id`, `active_guild`, `sid` |
 
 Keycloak registers the client of Custos at the first login of Custos. Before that login, check only `optio`.
