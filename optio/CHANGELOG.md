@@ -26,6 +26,7 @@
 - The query accepts the optional members `time_zone` and `locale` of [spec/06-query.md](../spec/06-query.md). A value that is not valid gets `400`. Optio uses the time zone for the internal tools.
 - A framework for internal tools: the tools of Optio itself, as the service `optio`. They work as the tools of an MCP service, with the question before a change. No MCP service can have the name `optio`.
 - The internal tool `optio_current_time`: the time in UTC and in the zone of the argument or of the query request. Each query calls it after the question, so the model knows the time. The evaluation set has the cases of the internal tools in `evaluation/optio.json`.
+- Schedules of the members in the new table `schedules`: one run, or a repeat each day, each week, or each N hours. A scheduler claims each due run for one instance, and runs it at most once. New options: `MaxSchedulesPerUser`, `MinRepeatMinutes`, and `SchedulePollSeconds`.
 
 ## 0.1.0
 

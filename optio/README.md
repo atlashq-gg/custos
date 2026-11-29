@@ -137,6 +137,19 @@ Each request to the model gives four token counts: the input, the output, the in
 - When the database does not take a row, the query continues. Optio writes an error to the log.
 - Optio removes the rows older than `UsageRetentionDays` when it starts, and then each day.
 
+## Schedules
+
+A member can have schedules in a guild ([#141](https://github.com/atlashq-gg/custos/issues/141)). A schedule is a reminder, a text that Optio sends at a time, or a question that Optio asks for the member at a time. Optio keeps the schedules in the table `schedules`.
+
+- Each schedule has an ID of 8 lowercase letters and digits, for example `k7m2q9xa`.
+- Each run is at the start of a minute. Optio moves a first run with seconds forward to the next minute. With the default `SchedulePollSeconds`, a run starts in the first 30 seconds of its minute.
+- A schedule runs one time, or repeats each day, each week, or each N hours. A daily or weekly schedule keeps the local time of its first run in its IANA time zone. A change of daylight saving time does not move it.
+- A member has at most `MaxSchedulesPerUser` active schedules in a guild. A schedule repeats each `MinRepeatMinutes` at most often.
+- The scheduler of each instance looks for due runs each `SchedulePollSeconds`. Each due run goes to one instance.
+- Each run runs at most once. Optio moves the next run forward before the run starts. Thus a run that fails, or that a stop of Optio interrupts, does not run again.
+- After a stop of Optio, a recurring schedule that missed runs runs one time. Then it continues at its next time.
+- Each run writes a line to the log, with the outcome.
+
 ## Settings of a guild
 
 The database of Optio holds one settings document for each guild. Its members are in PascalCase, and each ID is a string. A guild without a document has the default.
@@ -226,6 +239,9 @@ The section `Optio` in `appsettings.json` or environment variables (`Optio__Publ
 | `CatalogMinutes` | `10` | How long Optio keeps the card and the tool list of a service. |
 | `MaxSettingsFileBytes` | `2097152` (2 MiB) | The largest file of `/optioadmin settings update`, from 1024 bytes to 10 MiB. |
 | `UsageRetentionDays` | `90` | How long Optio keeps the usage rows, from 1 to 3650 days. |
+| `MaxSchedulesPerUser` | `10` | The active schedules of one member in one guild, from 1 to 1000. |
+| `MinRepeatMinutes` | `60` | The shortest interval of a recurring schedule, from 1 to 10080 minutes. |
+| `SchedulePollSeconds` | `30` | How often the scheduler looks for due runs, from 1 to 300 seconds. A run can start this late. |
 | `GuildTokensPerHour` | (none) | The default pool of a guild: the tokens of all its members in one hour. |
 | `UserTokensPerHour` | (none) | The default cap of a user: the tokens of the user in all guilds in one hour. |
 | `OperatorGuildId` | (none) | The guild of the operators, the only guild with `/optioctl`. Without it, Optio has no `/optioctl`. |
