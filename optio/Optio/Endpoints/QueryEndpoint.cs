@@ -134,6 +134,13 @@ internal static partial class QueryEndpoint
             var newConversation = false;
             if (root.TryGetProperty("new_conversation", out var fresh))
                 newConversation = fresh.GetBoolean();
+            if (
+                !Optional(root, "time_zone", 64, TimeZone())
+                || !Optional(root, "locale", 35, Locale())
+            )
+            {
+                return null;
+            }
             return text.GetString() is { Length: > 0 and <= MaxText } t
                 ? new Body(referenceText, t, null, newConversation)
                 : null;
@@ -143,6 +150,12 @@ internal static partial class QueryEndpoint
             return null;
         }
     }
+
+    /// <summary>True when the body has no member <paramref name="name"/>, or a string of at most
+    /// <paramref name="max"/> characters that matches <paramref name="pattern"/>.</summary>
+    private static bool Optional(JsonElement root, string name, int max, Regex pattern) =>
+        !root.TryGetProperty(name, out var value)
+        || value.GetString() is { } s && s.Length <= max && pattern.IsMatch(s);
 
     internal sealed record Body(
         string Reference,
@@ -173,4 +186,10 @@ internal static partial class QueryEndpoint
 
     [GeneratedRegex("^[A-Za-z0-9-]{8,64}$")]
     private static partial Regex Reference();
+
+    [GeneratedRegex("^[A-Za-z][A-Za-z0-9_+-]*(/[A-Za-z0-9_+-]+)*$")]
+    private static partial Regex TimeZone();
+
+    [GeneratedRegex("^[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8})*$")]
+    private static partial Regex Locale();
 }

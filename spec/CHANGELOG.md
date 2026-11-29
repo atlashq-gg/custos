@@ -16,3 +16,6 @@ First version. It has no minor or patch versions.
 - Optional query in `06-query.md`, marked unstable: the discovery member `query_endpoint`, the query with a reference from the client, the actions `accept`, `refuse`, and `stop`, the states of a query, and the stream message of the kind `query`.
 - Stream message of the kind `notice`: a note of the service to the user.
 - Query response `409` for a full conversation, with the problem type `urn:custos:problem:conversation-full`. The query responses `403` and `429` also cover the access to the query and the limits of the service.
+- Optional members `time_zone` (IANA) and `locale` (BCP 47) of the query.
+- Stream message of the kind `reminder`: a message at a time that a user set before.
+- Query response `403` for a user with a timeout, with the problem type `urn:custos:problem:member-timeout`.
