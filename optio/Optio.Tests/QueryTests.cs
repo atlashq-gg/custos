@@ -79,6 +79,9 @@ public sealed class QueryTests
     [TestCase("""{"reference":"reference-1","text":"a","action":"stop"}""")]
     [TestCase("""{"reference":"reference-1","action":"jump"}""")]
     [TestCase("""{"reference":"ref:12345","text":"a"}""")]
+    [TestCase("""{"reference":"reference-1","text":"a","time_zone":"Europe/../Oslo"}""")]
+    [TestCase("""{"reference":"reference-1","text":"a","time_zone":7}""")]
+    [TestCase("""{"reference":"reference-1","text":"a","locale":"nb_NO"}""")]
     public async Task Body_that_is_not_valid_gets_400(string body)
     {
         var response = await Client()
@@ -88,6 +91,26 @@ public sealed class QueryTests
             );
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+    }
+
+    [Test]
+    public async Task Query_with_a_time_zone_and_a_locale_gets_202()
+    {
+        _factory.Model.Turns.Enqueue(FakeModel.Answer("It is noon."));
+        var body = JsonSerializer.SerializeToElement(
+            new
+            {
+                reference = "query-zone1",
+                text = "What time is it?",
+                time_zone = "America/Argentina/Buenos_Aires",
+                locale = "nb-NO",
+            }
+        );
+
+        var response = await Client().PostAsJsonAsync(QueryPath, body);
+
+        SpecSchemas.AssertQuery(body);
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Accepted));
     }
 
     [Test]
