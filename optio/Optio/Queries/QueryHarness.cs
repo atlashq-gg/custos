@@ -104,7 +104,12 @@ internal sealed class QueryHarness(
             await using var session = await tools.OpenAsync(user, limit.Token);
             var system = SystemPrompt(o, session.Services, query.Guild, prompts);
             List<ModelMessage> messages = resume is null
-                ? [.. history, new UserMessage(query.Question)]
+                ?
+                [
+                    .. history,
+                    new UserMessage(query.Question),
+                    .. await OpeningAsync(session, query.Reference, limit.Token),
+                ]
                 : [.. history, .. resume.Messages];
             List<string> results = [.. resume?.Results ?? []];
             var first = history.Count;
@@ -233,6 +238,31 @@ internal sealed class QueryHarness(
         }
         return results;
     }
+
+    /// <summary>
+    /// The opening of a query after its question: a call of <see cref="CurrentTime"/> and its
+    /// result, so that the model knows the time with no request (#141). The call has no status
+    /// and does not count in the budget of tool calls. Nothing when the tool is hidden.
+    /// </summary>
+    internal static async Task<ModelMessage[]> OpeningAsync(
+        IToolSession session,
+        string reference,
+        CancellationToken cancellationToken
+    )
+    {
+        if (session.Tools.All(t => t.Name != CurrentTime.ModelName))
+            return [];
+        var call = CurrentTime.OpeningCall(reference);
+        return Opening(call, await session.CallAsync(call, cancellationToken));
+    }
+
+    /// <summary>The messages of the opening of a query: the turn with the call, and the
+    /// result.</summary>
+    internal static ModelMessage[] Opening(ToolCall call, ToolResult result) =>
+        [
+            new AssistantMessage(new ModelTurn("", [call], ModelStop.ToolCalls)),
+            new ToolResultsMessage([result]),
+        ];
 
     /// <summary>The results of a step whose calls did not run, for the
     /// <paramref name="reason"/>.</summary>

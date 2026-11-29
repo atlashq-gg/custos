@@ -31,6 +31,7 @@ internal static class QuerySetup
         builder.Services.AddSingleton<IModelClient, AnthropicModelClient>();
         builder.Services.AddSingleton<ToolAudit>();
         builder.Services.AddSingleton<McpToolSource>();
+        builder.Services.AddSingleton<IInternalTool, CurrentTime>();
         builder.Services.AddSingleton<InternalToolSource>();
         builder.Services.AddSingleton<IToolSource>(services => new ToolSources([
             services.GetRequiredService<McpToolSource>(),
