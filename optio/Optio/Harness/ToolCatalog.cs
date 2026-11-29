@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
@@ -24,7 +25,7 @@ internal sealed record CatalogTool(
 /// <paramref name="Shown"/>, its text arguments with no <c>_id</c> at the end, and
 /// <paramref name="Confirm"/> when it has the boolean argument <c>confirm</c>.</summary>
 internal sealed record ToolRoute(
-    McpServiceOptions Service,
+    string Service,
     CatalogTool Tool,
     string Status,
     bool HasGuild,
@@ -34,28 +35,30 @@ internal sealed record ToolRoute(
 );
 
 /// <summary>
-/// The tools of a catalog as the model gets them. Each name is <c>{service}_{tool}</c>, without the
-/// hidden tools. A tool that the service does not mark read-only is a write tool, and only a
-/// service with a write scope gives its write tools. The model does not see the arguments that
-/// code sets: <c>guild_id</c>, and <c>confirm</c> of a write tool. A write tool gets the argument
-/// <see cref="Questions.TextArgument"/>. The query and the evaluation set use the same tools.
+/// The tools of a catalog as the model gets them, for the MCP services and for the internal tools
+/// of Optio. Each name is <c>{service}_{tool}</c>, without the hidden tools. A tool that is not
+/// read-only is a write tool, and only a service that can write gives its write tools. The model
+/// does not see the arguments that code sets: <c>guild_id</c>, and <c>confirm</c> of a write tool.
+/// A write tool gets the argument <see cref="Questions.TextArgument"/>. The query and the
+/// evaluation set use the same tools.
 /// </summary>
-internal static class McpCatalog
+internal static class ToolCatalog
 {
     public const string GuildArgument = "guild_id";
     public const string ConfirmArgument = "confirm";
 
     public static IEnumerable<(ModelTool Tool, ToolRoute Route)> Tools(
-        McpServiceOptions service,
+        string service,
+        bool canWrite,
         Catalog catalog,
         IReadOnlyCollection<string> hidden
     )
     {
         foreach (var tool in catalog.Tools)
         {
-            var name = $"{service.Name}_{tool.Name}";
+            var name = $"{service}_{tool.Name}";
             var write = !tool.ReadOnly;
-            if (hidden.Contains(name) || (write && string.IsNullOrEmpty(service.WriteScope)))
+            if (hidden.Contains(name) || (write && !canWrite))
                 continue;
             var properties = tool.Schema.TryGetProperty("properties", out var p)
                 ? p.EnumerateObject().ToList()
@@ -97,10 +100,61 @@ internal static class McpCatalog
         }
     }
 
+    /// <summary>
+    /// The write call of a call of the model to the write tool of <paramref name="route"/>: the
+    /// name of the tool at its service, and the arguments without the question of the model, with
+    /// the guild and <c>confirm</c> true when the tool has them. It also holds the text values for
+    /// the question, and the values of the ID arguments.
+    /// </summary>
+    public static WriteCall AsWrite(ToolRoute route, ToolCall call, ulong guild)
+    {
+        var arguments = call.Arguments.ToDictionary();
+        arguments.Remove(Questions.TextArgument);
+        if (route.HasGuild)
+        {
+            arguments[GuildArgument] = JsonSerializer.SerializeToElement(
+                guild.ToString(CultureInfo.InvariantCulture)
+            );
+        }
+        if (route.Confirm)
+            arguments[ConfirmArgument] = JsonSerializer.SerializeToElement(true);
+        return new WriteCall(
+            route.Service,
+            route.Tool.Title,
+            route.Status,
+            call with
+            {
+                Name = route.Tool.Name,
+                Arguments = arguments,
+            },
+            [.. route.Shown.Select(name => Value(arguments, name))],
+            [
+                .. arguments
+                    .Where(a =>
+                        a.Key != GuildArgument
+                        && a.Key.EndsWith("_id", StringComparison.Ordinal)
+                        && a.Value.ValueKind == JsonValueKind.String
+                    )
+                    .Select(a => a.Value.GetString()!),
+            ]
+        );
+    }
+
     /// <summary>The names of the tools of <paramref name="next"/> that
     /// <paramref name="earlier"/> did not have.</summary>
     public static IEnumerable<string> NewTools(Catalog earlier, Catalog next) =>
         next.Tools.Select(t => t.Name).Except(earlier.Tools.Select(t => t.Name));
+
+    /// <summary>The value of an argument as text, or null when the call has no value.</summary>
+    private static string? Value(Dictionary<string, JsonElement> arguments, string name) =>
+        arguments.TryGetValue(name, out var value)
+            ? value.ValueKind switch
+            {
+                JsonValueKind.String => value.GetString(),
+                JsonValueKind.Null => null,
+                _ => value.GetRawText(),
+            }
+            : null;
 
     /// <summary>The JSON Schema of a tool without the arguments that code sets.</summary>
     private static JsonElement Without(JsonElement schema, IReadOnlyCollection<string> names)

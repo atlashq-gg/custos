@@ -3,7 +3,7 @@ using Optio.Harness;
 
 namespace Optio.Tests;
 
-public sealed class McpCatalogTests
+public sealed class ToolCatalogTests
 {
     private static readonly Catalog Custos = new(
         "Custos",
@@ -26,7 +26,7 @@ public sealed class McpCatalogTests
     [Test]
     public void Read_tool_has_the_name_of_the_service_and_no_argument_that_code_sets()
     {
-        var (tool, route) = Tools(writeScope: null).Single(t => t.Tool.Name == "custos_find_items");
+        var (tool, route) = Tools(canWrite: false).Single(t => t.Tool.Name == "custos_find_items");
 
         using (Assert.EnterMultipleScope())
         {
@@ -39,11 +39,10 @@ public sealed class McpCatalogTests
     }
 
     [Test]
-    public void Write_tool_needs_the_write_scope_and_gets_the_question_instead_of_confirm()
+    public void Write_tool_needs_write_access_and_gets_the_question_instead_of_confirm()
     {
-        var without = Tools(writeScope: null).Select(t => t.Tool.Name);
-        var (tool, route) = Tools(writeScope: "custos:write")
-            .Single(t => t.Tool.Name == "custos_set_label");
+        var without = Tools(canWrite: false).Select(t => t.Tool.Name);
+        var (tool, route) = Tools(canWrite: true).Single(t => t.Tool.Name == "custos_set_label");
 
         using (Assert.EnterMultipleScope())
         {
@@ -65,8 +64,8 @@ public sealed class McpCatalogTests
     [Test]
     public void Hidden_tool_is_not_in_the_list()
     {
-        var names = McpCatalog
-            .Tools(Service("custos:write"), Custos, ["custos_list_guilds"])
+        var names = ToolCatalog
+            .Tools("custos", canWrite: true, Custos, ["custos_list_guilds"])
             .Select(t => t.Tool.Name);
 
         Assert.That(names, Is.EqualTo(new[] { "custos_find_items", "custos_set_label" }));
@@ -77,14 +76,11 @@ public sealed class McpCatalogTests
     {
         var earlier = Custos with { Tools = [.. Custos.Tools.Take(2)] };
 
-        Assert.That(McpCatalog.NewTools(earlier, Custos), Is.EqualTo(new[] { "set_label" }));
+        Assert.That(ToolCatalog.NewTools(earlier, Custos), Is.EqualTo(new[] { "set_label" }));
     }
 
-    private static List<(ModelTool Tool, ToolRoute Route)> Tools(string? writeScope) =>
-        [.. McpCatalog.Tools(Service(writeScope), Custos, [])];
-
-    private static McpServiceOptions Service(string? writeScope) =>
-        new() { Name = "custos", WriteScope = writeScope };
+    private static List<(ModelTool Tool, ToolRoute Route)> Tools(bool canWrite) =>
+        [.. ToolCatalog.Tools("custos", canWrite, Custos, [])];
 
     private static CatalogTool Tool(string name, string properties, bool readOnly = true)
     {
