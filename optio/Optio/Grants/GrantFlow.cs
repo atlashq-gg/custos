@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
+using Optio.Storage;
 using Optio.Tokens;
 
 namespace Optio.Grants;
@@ -86,13 +87,6 @@ internal sealed partial class GrantFlow(
         string? Scope,
         string? Error
     );
-
-    /// <summary>One lock for a group of users: two runs of one user in this instance refresh one
-    /// after the other.</summary>
-    private static readonly SemaphoreSlim[] RefreshLocks =
-    [
-        .. Enumerable.Range(0, 64).Select(_ => new SemaphoreSlim(1, 1)),
-    ];
 
     /// <summary>The scopes of a grant.</summary>
     public string Scopes =>
@@ -262,70 +256,83 @@ internal sealed partial class GrantFlow(
     /// <c>invalid_grant</c> ends the grant: Optio deletes it, with no revocation, because its
     /// token can share the offline session of a new grant. A token that no key decrypts also ends
     /// the grant. Another failure leaves the grant.
+    /// <para>
+    /// The refresh locks the row of the grant in the database until it keeps the new token. Thus
+    /// two refreshes of one grant, also in two instances, run one after the other, and each
+    /// offline token goes to the authorization server one time. A new grant or a revoke waits
+    /// for the refresh.
+    /// </para>
     /// </summary>
     public async Task<(RefreshOutcome Outcome, string? AccessToken)> RefreshAsync(
         ulong user,
         CancellationToken cancellationToken
     )
     {
-        var gate = RefreshLocks[user % (ulong)RefreshLocks.Length];
-        await gate.WaitAsync(cancellationToken);
+        await using var scope = scopes.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<OptioDbContext>();
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        var result = await RefreshLockedAsync(
+            scope.ServiceProvider.GetRequiredService<GrantStore>(),
+            user,
+            cancellationToken
+        );
+        await transaction.CommitAsync(cancellationToken);
+        return result;
+    }
+
+    /// <summary>The refresh in the transaction of <see cref="RefreshAsync"/>.</summary>
+    private async Task<(RefreshOutcome Outcome, string? AccessToken)> RefreshLockedAsync(
+        GrantStore store,
+        ulong user,
+        CancellationToken cancellationToken
+    )
+    {
+        if (await store.LockAsync(user, cancellationToken) is not { } grant)
+            return (RefreshOutcome.NoGrant, null);
+        if (cipher.Decrypt(grant.Token, Context(user)) is not { } offline)
+            return await EndAsync(store, user, cancellationToken);
+
+        TokenResponse? tokens;
         try
         {
-            await using var scope = scopes.CreateAsyncScope();
-            var store = scope.ServiceProvider.GetRequiredService<GrantStore>();
-            if (await store.GetAsync(user, cancellationToken) is not { } grant)
-                return (RefreshOutcome.NoGrant, null);
-            if (cipher.Decrypt(grant.Token, Context(user)) is not { } offline)
-                return await EndAsync(store, grant, cancellationToken);
-
-            TokenResponse? tokens;
-            try
+            var metadata = await MetadataAsync(cancellationToken);
+            using var request = new HttpRequestMessage(HttpMethod.Post, metadata.TokenEndpoint)
             {
-                var metadata = await MetadataAsync(cancellationToken);
-                using var request = new HttpRequestMessage(HttpMethod.Post, metadata.TokenEndpoint)
-                {
-                    Content = new FormUrlEncodedContent(
-                        new Dictionary<string, string>
-                        {
-                            ["grant_type"] = "refresh_token",
-                            ["refresh_token"] = offline,
-                        }
-                    ),
-                };
-                request.Headers.Authorization = TokenExchange.ClientAuthentication(options.Value);
-                using var response = await http.SendAsync(request, cancellationToken);
-                tokens = await ReadAsync(response, cancellationToken);
-                if (tokens?.Error == "invalid_grant")
-                    return await EndAsync(store, grant, cancellationToken);
-                if (!response.IsSuccessStatusCode || tokens?.AccessToken is null)
-                {
-                    LogRefreshFailed(logger, null, (int)response.StatusCode);
-                    return (RefreshOutcome.Unavailable, null);
-                }
-            }
-            catch (Exception e)
-                when (e is HttpRequestException or TaskCanceledException
-                    && !cancellationToken.IsCancellationRequested
-                )
+                Content = new FormUrlEncodedContent(
+                    new Dictionary<string, string>
+                    {
+                        ["grant_type"] = "refresh_token",
+                        ["refresh_token"] = offline,
+                    }
+                ),
+            };
+            request.Headers.Authorization = TokenExchange.ClientAuthentication(options.Value);
+            using var response = await http.SendAsync(request, cancellationToken);
+            tokens = await ReadAsync(response, cancellationToken);
+            if (tokens?.Error == "invalid_grant")
+                return await EndAsync(store, user, cancellationToken);
+            if (!response.IsSuccessStatusCode || tokens?.AccessToken is null)
             {
-                LogRefreshFailed(logger, e, 0);
+                LogRefreshFailed(logger, null, (int)response.StatusCode);
                 return (RefreshOutcome.Unavailable, null);
             }
-
-            await store.RefreshAsync(
-                user,
-                grant.Token,
-                cipher.Encrypt(tokens.RefreshToken ?? offline, Context(user)),
-                time.GetUtcNow(),
-                cancellationToken
-            );
-            return (RefreshOutcome.Refreshed, tokens.AccessToken);
         }
-        finally
+        catch (Exception e)
+            when (e is HttpRequestException or TaskCanceledException
+                && !cancellationToken.IsCancellationRequested
+            )
         {
-            gate.Release();
+            LogRefreshFailed(logger, e, 0);
+            return (RefreshOutcome.Unavailable, null);
         }
+
+        await store.RefreshAsync(
+            user,
+            cipher.Encrypt(tokens.RefreshToken ?? offline, Context(user)),
+            time.GetUtcNow(),
+            cancellationToken
+        );
+        return (RefreshOutcome.Refreshed, tokens.AccessToken);
     }
 
     /// <summary>The token response, or null when it is not JSON.</summary>
@@ -347,12 +354,12 @@ internal sealed partial class GrantFlow(
     /// <summary>Deletes a grant that ended.</summary>
     private async Task<(RefreshOutcome, string?)> EndAsync(
         GrantStore store,
-        UserGrantRow grant,
+        ulong user,
         CancellationToken cancellationToken
     )
     {
-        await store.EndAsync((ulong)grant.UserId, grant.Token, cancellationToken);
-        LogEnded(logger, (ulong)grant.UserId);
+        await store.DeleteAsync(user, cancellationToken);
+        LogEnded(logger, user);
         return (RefreshOutcome.Ended, null);
     }
 

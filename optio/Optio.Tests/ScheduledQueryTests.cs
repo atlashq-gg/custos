@@ -323,17 +323,31 @@ public sealed class ScheduledQueryTests : IDisposable
     }
 
     [Test]
-    public async Task Refresh_or_end_of_an_earlier_token_leaves_a_new_grant()
+    public async Task Refreshes_of_one_grant_at_the_same_time_send_each_token_one_time()
     {
         await GrantAsync();
-        await using (var scope = _factory.Services.CreateAsyncScope())
-        {
-            var store = scope.ServiceProvider.GetRequiredService<GrantStore>();
-            await store.RefreshAsync(Reader, "earlier", "other", DateTimeOffset.UtcNow, default);
-            await store.EndAsync(Reader, "earlier", default);
-        }
+        // Each refresh token works one time, and a refresh takes long enough for the others to
+        // start. Each refresh has its own flow, as in another instance.
+        _factory.AuthorizationServer.OneUseRefresh = true;
+        _factory.AuthorizationServer.RefreshDelay = TimeSpan.FromMilliseconds(200);
 
-        Assert.That(Decrypt((await GrantRowAsync())!), Is.EqualTo("offline-1"));
+        var outcomes = await Task.WhenAll(
+            Enumerable
+                .Range(0, 3)
+                .Select(_ =>
+                    _factory.Services.GetRequiredService<GrantFlow>().RefreshAsync(Reader, default)
+                )
+        );
+
+        var sent = _factory
+            .AuthorizationServer.Requests.Where(r => r.Form["grant_type"] == "refresh_token")
+            .Select(r => r.Form["refresh_token"]);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(outcomes.Select(o => o.Outcome), Is.All.EqualTo(RefreshOutcome.Refreshed));
+            Assert.That(sent, Is.EquivalentTo(new[] { "offline-1", "offline-r1", "offline-r2" }));
+            Assert.That(Decrypt((await GrantRowAsync())!), Is.EqualTo("offline-r3"));
+        }
     }
 
     private int RefreshCount =>

@@ -242,6 +242,16 @@ internal sealed class FakeAuthorizationServer : HttpMessageHandler
     public (HttpStatusCode Status, string Body) Refresh { get; set; } =
         (HttpStatusCode.OK, """{"access_token":"refreshed","refresh_token":"offline-2"}""");
 
+    /// <summary>With true, each refresh token works one time, as in Keycloak with "Revoke
+    /// Refresh Token" on. A refresh gives the new token <c>offline-r1</c>, <c>offline-r2</c>, and
+    /// so on, and a second use of a token gets <c>invalid_grant</c>. A refresh waits for
+    /// <see cref="RefreshDelay"/>, so that two refreshes can meet.</summary>
+    public bool OneUseRefresh { get; set; }
+
+    public TimeSpan RefreshDelay { get; set; }
+
+    private readonly HashSet<string> _usedRefreshTokens = [];
+
     protected override async Task<HttpResponseMessage> SendAsync(
         HttpRequestMessage request,
         CancellationToken cancellationToken
@@ -259,9 +269,29 @@ internal sealed class FakeAuthorizationServer : HttpMessageHandler
             );
         if (form["grant_type"] == "refresh_token")
         {
-            return new HttpResponseMessage(Refresh.Status)
+            var (status, body) = Refresh;
+            if (OneUseRefresh)
             {
-                Content = new StringContent(Refresh.Body, Encoding.UTF8, "application/json"),
+                await Task.Delay(RefreshDelay, cancellationToken);
+                lock (_usedRefreshTokens)
+                {
+                    (status, body) = _usedRefreshTokens.Add(form["refresh_token"]!)
+                        ? (
+                            HttpStatusCode.OK,
+                            System.Text.Json.JsonSerializer.Serialize(
+                                new
+                                {
+                                    access_token = "refreshed",
+                                    refresh_token = $"offline-r{_usedRefreshTokens.Count}",
+                                }
+                            )
+                        )
+                        : (HttpStatusCode.BadRequest, """{"error":"invalid_grant"}""");
+                }
+            }
+            return new HttpResponseMessage(status)
+            {
+                Content = new StringContent(body, Encoding.UTF8, "application/json"),
             };
         }
         return Status != HttpStatusCode.OK
