@@ -85,6 +85,7 @@ The query answers a question of the user in plain language, on the stream ([spec
 - At its start, Optio closes each query that an earlier instance left open, with the cause `interrupted`. At a normal stop, it closes its running queries the same way.
 - Optio also has internal tools: the tools of Optio itself ([#141](https://github.com/atlashq-gg/custos/issues/141)). They are the service `optio`, with the tool names `optio_{tool}` and a section in the system prompt. `HiddenTools`, the question before a change, the audit line, and `optio.tool.calls` apply to them as to the tools of an MCP service. They need no token of a domain service. With no internal tool, the prompt has no section for `optio`.
 - The internal tool `optio_current_time` gives the time in UTC with the weekday, and the local time in an IANA zone. Its zone is the argument `time_zone`, else the `time_zone` of the query request. Each query calls it after the question, with no status, so the model knows the time with no request. This call does not count in `MaxToolCallsPerPart`. When `HiddenTools` holds it, the query has no such call.
+- The Discord tools act in Discord for the user, through the bot of Optio ([Discord tools](#discord-tools)).
 - Each tool call writes an audit line to the log.
 - The system prompt has two parts. The first part is the same for each guild and each user, so the cache of the model keeps it. The second part holds the guild and the text of the guild ([settings](#settings-of-a-guild)). Then it holds the text of each role of the user, in the order of the role IDs. Each part of a query reads the settings and the roles again. When Optio cannot read them, the query fails.
 - Optio sends a notice to the streams of the client (kind `notice`, [spec](../spec/05-stream.md)) when the conversation has `NoticePercent` of `MaxContextTokens` or more, for example `Conversation 80% full.` (reference `conversation`).
@@ -92,6 +93,26 @@ The query answers a question of the user in plain language, on the stream ([spec
 - Each ID argument of a write call must come from a tool result of the query. Else no call of the step runs, and the model gets a tool error.
 - A failure of a service during `applying` closes the query with `result_unknown`. A new query of the client waits up to 10 seconds for a change in progress.
 - A question continues after a restart of Optio: the record holds the step. A running query closes with `interrupted`, or with `result_unknown` during a change.
+
+## Discord tools
+
+The internal Discord tools act for the user of the query in the guild of the query, through the bot of Optio. Each tool that sends a message is a write tool: the user accepts each message first.
+
+| Tool | Kind | Content |
+|---|---|---|
+| `optio_discord_list_channels` | read | The text channels and the public threads where the user and the bot can both send. |
+| `optio_discord_list_roles` | read | The roles of the guild, and whether the user can mention each role. |
+| `optio_discord_find_member` | read | The members whose name starts with a text, 10 at most, with their IDs. |
+| `optio_discord_dm_me` | write | A direct message to the user who asks. No tool sends a direct message to another user. |
+| `optio_discord_send_message` | write | A message to a text channel or a public thread, with role mentions, silent or not. |
+
+Optio examines the permissions of Discord before each message:
+
+- A message to a channel needs View Channel and Send Messages, for the user and for the bot. A public thread needs Send Messages in Threads instead. A locked thread also needs Manage Threads. A private thread is not a target.
+- A role mention, silent or not, needs a mentionable role or Mention Everyone, for the user and for the bot.
+- Optio calculates the permissions from the roles and the overwrites of the channel. The owner and an administrator have each permission.
+- A message to a channel starts with `Message from @user:`. The mention of the user notifies nobody. Only the roles of the call get a notification, never `@everyone`, `@here`, or a user in the text.
+- A text has 1 to 500 characters.
 
 ## Access and limits
 

@@ -1,3 +1,4 @@
+using Optio.Discord;
 using Optio.Events;
 using Optio.Harness;
 using Optio.Storage;
@@ -32,6 +33,13 @@ internal static class QuerySetup
         builder.Services.AddSingleton<ToolAudit>();
         builder.Services.AddSingleton<McpToolSource>();
         builder.Services.AddSingleton<IInternalTool, CurrentTime>();
+        builder.Services.AddSingleton<IDiscordMessenger, DiscordMessenger>();
+        builder.Services.AddSingleton<MessageTargets>();
+        builder.Services.AddSingleton<IInternalTool, DiscordTools.ListChannels>();
+        builder.Services.AddSingleton<IInternalTool, DiscordTools.ListRoles>();
+        builder.Services.AddSingleton<IInternalTool, DiscordTools.FindMember>();
+        builder.Services.AddSingleton<IInternalTool, DiscordTools.DirectMe>();
+        builder.Services.AddSingleton<IInternalTool, DiscordTools.SendMessage>();
         builder.Services.AddSingleton<InternalToolSource>();
         builder.Services.AddSingleton<IToolSource>(services => new ToolSources([
             services.GetRequiredService<McpToolSource>(),

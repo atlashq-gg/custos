@@ -27,6 +27,7 @@
 - A framework for internal tools: the tools of Optio itself, as the service `optio`. They work as the tools of an MCP service, with the question before a change. No MCP service can have the name `optio`.
 - The internal tool `optio_current_time`: the time in UTC and in the zone of the argument or of the query request. Each query calls it after the question, so the model knows the time. The evaluation set has the cases of the internal tools in `evaluation/optio.json`.
 - Schedules of the members in the new table `schedules`: one run, or a repeat each day, each week, or each N hours. A scheduler claims each due run for one instance, and runs it at most once. New options: `MaxSchedulesPerUser`, `MinRepeatMinutes`, and `SchedulePollSeconds`.
+- The internal Discord tools. They list the channels and the roles, and find a member. They send a direct message to oneself, and a message to a channel or a public thread with role mentions. Optio examines the permissions of the user and of the bot before each message.
 
 ## 0.1.0
 
