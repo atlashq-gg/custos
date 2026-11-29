@@ -11,7 +11,10 @@ public sealed class UsageTests
     [Test]
     public async Task Purge_removes_only_the_rows_older_than_the_retention()
     {
+        // The stream gives the factory no hosted service but the migrator. Thus the hosted purge
+        // cannot remove the old row before the purge of the test.
         using var factory = new OptioFactory(
+            stream: true,
             database: true,
             settings: new() { ["Optio:UsageRetentionDays"] = "30" }
         );

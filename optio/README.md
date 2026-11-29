@@ -192,21 +192,30 @@ The run of a reminder sends its text to each target of the schedule. A reminder 
 
 ### Schedule tools
 
-A user makes, lists, and cancels the own reminders in a query, with the internal schedule tools. A scheduled query comes later.
+A user makes, lists, and cancels the own schedules in a query, with the internal schedule tools. A schedule is a reminder or a scheduled query.
 
 | Tool | Kind | Content |
 |---|---|---|
-| `optio_schedule_create` | write | A reminder: its text, its first run, its repeat, and its targets. |
+| `optio_schedule_create` | write | A schedule: its kind, its text or question, its first run, its repeat, its targets, and the approved tools of a scheduled query. |
 | `optio_schedule_list` | read | The active schedules of the user in the guild, by the next run, with their IDs. |
 | `optio_schedule_cancel` | write | Cancels an active schedule of the user. |
 
+- The kind is `reminder` (the default) or `query`.
 - The first run is a local date and time with no offset. Its zone is the argument `time_zone`, else the `time_zone` of the query request, else UTC.
-- A reminder has at most 5 targets. With no target, it is a direct message to the user.
+- A schedule has at most 5 targets. With no target, Optio sends a direct message to the user.
 - The arguments of each target are fixed: the channel or the public thread, the roles, silent or not, the member, or the guild. At a run, the model does not choose them.
 - The question before a create shows the text, the first run in the time zone of the user who asks, the repeat, and the name of each target. The question before a cancel shows the text of the schedule.
 - Each channel, role, member, and schedule ID must come from a tool result of the query, also in a target.
 - The create examines the permissions of each target after the user accepts. The run examines them again.
 - A user cancels only the own schedules.
+
+A scheduled query has these rules:
+
+- The user approves its write tools by name, at most 10. A run calls an approved tool with no question. A write tool of a service is approvable, and so are `optio_discord_dm_me`, `optio_discord_send_message`, `optio_stream_notify`, and `optio_schedule_cancel`. Thus a scheduled run can cancel a schedule, but it cannot make one.
+- Each approved tool must be a write tool in the tool list of the user when the user makes the schedule. A tool in `HiddenTools` is not in that list.
+- The question before a create starts with `Scheduled query`, and ends with the status text of each approved tool.
+- A scheduled query needs the [grant](#grant) of the user. With no grant, the create fails after the user accepts, and Optio sends the link of the grant to the user in a direct message.
+- The table `schedules` keeps the approved tools in the column `approved_tools`.
 
 ## Grant
 

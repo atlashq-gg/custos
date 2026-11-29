@@ -46,7 +46,7 @@ public sealed class EvaluationTests
         new DiscordTools.DirectMe(null!),
         new DiscordTools.SendMessage(null!, null!),
         new StreamNotify(null!, null!, null!),
-        new ScheduleTools.Create(null!, null!),
+        new ScheduleTools.Create(null!, null!, null!, null!),
         new ScheduleTools.List(null!, null!),
         new ScheduleTools.Cancel(null!),
     ];

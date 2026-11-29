@@ -1,15 +1,19 @@
+using System.Diagnostics.Metrics;
 using System.Globalization;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using Optio.Discord;
+using Optio.Grants;
 using Optio.Harness;
 using Optio.Storage;
+using Optio.Telemetry;
 using Optio.Tests.Infrastructure;
 
 namespace Optio.Tests;
 
-/// <summary>The tools that make, list, and cancel the reminders of a user. Needs Docker for
+/// <summary>The tools that make, list, and cancel the schedules of a user. Needs Docker for
 /// PostgreSQL.</summary>
 [FixtureLifeCycle(LifeCycle.InstancePerTestCase)]
 public sealed class ScheduleToolsTests : IDisposable
@@ -18,11 +22,19 @@ public sealed class ScheduleToolsTests : IDisposable
     private const ulong Reader = FakeMembers.Reader;
     private const ulong Owner = FakeMembers.Owner;
 
-    // The stream gives the factory its fake clock and no hosted service but the migrator.
+    // The stream gives the factory its fake clock and no hosted service but the migrator. The
+    // grant key and the service give Optio the grant.
     private readonly OptioFactory _factory = new(
         stream: true,
         database: true,
-        settings: new() { ["Optio:MaxSchedulesPerUser"] = "2" }
+        settings: new()
+        {
+            ["Optio:MaxSchedulesPerUser"] = "2",
+            ["Optio:GrantKeys:0"] = Convert.ToBase64String(new byte[32]),
+            ["Optio:McpServices:0:Name"] = "custos",
+            ["Optio:McpServices:0:Url"] = "http://server.test/mcp",
+            ["Optio:McpServices:0:ReadScope"] = "custos:read",
+        }
     );
 
     // The fake clock cannot go back, so the start is after the real time.
@@ -32,18 +44,21 @@ public sealed class ScheduleToolsTests : IDisposable
     );
 
     private readonly FakeMessenger _discord = new();
+    private readonly MessageTargets _targets;
     private readonly ScheduleTools.Create _create;
     private readonly ScheduleTools.List _list;
     private readonly ScheduleTools.Cancel _cancel;
+    private IToolSource _tools;
 
     public ScheduleToolsTests()
     {
         _factory.Time.SetUtcNow(_now);
-        var targets = new MessageTargets(_discord, NullLogger<MessageTargets>.Instance);
+        _targets = new MessageTargets(_discord, NullLogger<MessageTargets>.Instance);
         var scopes = _factory.Services.GetRequiredService<IServiceScopeFactory>();
-        _create = new(scopes, targets);
-        _list = new(scopes, targets);
+        _create = new(scopes, _targets, _discord, () => _tools!);
+        _list = new(scopes, _targets);
         _cancel = new(scopes);
+        _tools = Tools();
     }
 
     public void Dispose() => _factory.Dispose();
@@ -201,7 +216,7 @@ public sealed class ScheduleToolsTests : IDisposable
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(six.Content, Is.EqualTo("A reminder has 5 targets at most."));
+            Assert.That(six.Content, Is.EqualTo("A schedule has 5 targets at most."));
             Assert.That(third.Content, Does.StartWith("The member has 2 active schedules"));
         }
     }
@@ -290,6 +305,229 @@ public sealed class ScheduleToolsTests : IDisposable
             Assert.That(await ListAsync(Reader), Is.Empty);
             Assert.That(await ListAsync(Owner), Has.Count.EqualTo(1));
         }
+    }
+
+    [Test]
+    public async Task Query_keeps_its_approved_tools_when_the_user_has_a_grant()
+    {
+        await GrantAsync(Reader);
+
+        var output = await CreateAsync(
+            $$"""
+            {
+              "kind": "query",
+              "text": "How many rifles do we have?",
+              "first_run": "{{Tomorrow}}",
+              "approved_tools": [
+                "{{FakeTools.SetLabel}}", "optio_discord_dm_me", "optio_discord_dm_me"
+              ]
+            }
+            """
+        );
+
+        var id = Member(output, "schedule_id");
+        var row = await RowAsync(id);
+        var listed = (await ListAsync(Reader)).Single();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(row.Kind, Is.EqualTo(ScheduleKind.Query));
+            Assert.That(row.Text, Is.EqualTo("How many rifles do we have?"));
+            Assert.That(
+                row.ApprovedTools,
+                Is.EqualTo(new[] { FakeTools.SetLabel, "optio_discord_dm_me" })
+            );
+            Assert.That(listed.GetProperty("kind").GetString(), Is.EqualTo("query"));
+            Assert.That(
+                listed.GetProperty("approved_tools").EnumerateArray().Select(t => t.GetString()),
+                Is.EqualTo(row.ApprovedTools)
+            );
+            Assert.That(_discord.Direct, Is.Empty);
+        }
+    }
+
+    [Test]
+    public async Task Query_with_no_grant_sends_the_link_of_the_grant_in_a_direct_message()
+    {
+        var arguments = $$"""{"kind":"query","text":"Rifles?","first_run":"{{Tomorrow}}"}""";
+
+        var linked = await CreateAsync(arguments);
+        _discord.DirectFails = true;
+        var noDirect = await CreateAsync(arguments);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(linked.IsError, Is.True);
+            Assert.That(linked.Content, Does.Contain("in a direct message"));
+            Assert.That(_discord.Direct.Single().User, Is.EqualTo(Reader));
+            Assert.That(
+                _discord.Direct.Single().Content,
+                Does.Contain($"{OptioFactory.PublicBaseUrl}/grant?s=")
+            );
+            Assert.That(noDirect.IsError, Is.True);
+            Assert.That(noDirect.Content, Does.Contain("/optio grant"));
+            Assert.That(await ListAsync(Reader), Is.Empty);
+        }
+    }
+
+    [TestCase("custos_find_items", "cannot use the tool custos_find_items")]
+    [TestCase("optio_schedule_create", "cannot use the tool optio_schedule_create")]
+    [TestCase("optio_stream_notify", "cannot use the tool optio_stream_notify")]
+    [TestCase("custos_unknown", "cannot use the tool custos_unknown")]
+    public async Task Query_with_a_tool_that_a_run_cannot_use_is_a_tool_error(
+        string tool,
+        string error
+    )
+    {
+        await GrantAsync(Reader);
+        // An operator hides the stream tool.
+        _tools = Tools(hidden: "optio_stream_notify");
+
+        var output = await CreateAsync(
+            $$"""
+            {
+              "kind": "query", "text": "Rifles?", "first_run": "{{Tomorrow}}",
+              "approved_tools": ["{{tool}}"]
+            }
+            """
+        );
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(output.IsError, Is.True);
+            Assert.That(output.Content, Does.Contain(error));
+            Assert.That(await ListAsync(Reader), Is.Empty);
+        }
+    }
+
+    [TestCase("""{"kind":"daily"}""", "reminder or query")]
+    [TestCase("""{"approved_tools":["optio_discord_dm_me"]}""", "Only a scheduled query")]
+    [TestCase("""{"kind":"query","approved_tools":"optio_discord_dm_me"}""", "array of tool")]
+    [TestCase("""{"kind":"query","approved_tools":[1]}""", "array of tool")]
+    [TestCase("""{"kind":"query","approved_tools":ELEVEN}""", "10 approved tools at most")]
+    public void Query_arguments_that_a_rule_refuses_give_the_cause(string json, string error)
+    {
+        var eleven = JsonSerializer.Serialize(Enumerable.Range(0, 11).Select(i => $"custos_{i}"));
+        var arguments = Arguments(json.Replace("ELEVEN", eleven));
+        arguments["text"] = JsonSerializer.SerializeToElement("Rifles?");
+        arguments["first_run"] = JsonSerializer.SerializeToElement(Tomorrow);
+
+        var (schedule, cause) = ScheduleTools.Create.Parse(User(Reader), arguments);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(schedule, Is.Null);
+            Assert.That(cause, Does.Contain(error));
+        }
+    }
+
+    [Test]
+    public async Task Question_of_a_query_shows_the_kind_and_each_approved_tool()
+    {
+        var shown = await _create.ShownAsync(
+            User(Reader),
+            Arguments(
+                $$"""
+                {
+                  "kind": "query",
+                  "text": "Rifles?",
+                  "first_run": "{{Tomorrow}}",
+                  "approved_tools": ["{{FakeTools.SetLabel}}", "optio_discord_dm_me"]
+                }
+                """
+            ),
+            default
+        );
+        var unknown = await _create.ShownAsync(
+            User(Reader),
+            Arguments(
+                $$"""
+                {
+                  "kind": "query",
+                  "text": "Rifles?",
+                  "first_run": "{{Tomorrow}}",
+                  "approved_tools": ["custos_unknown"]
+                }
+                """
+            ),
+            default
+        );
+
+        var local = _now
+            .Date.AddDays(1)
+            .AddHours(9)
+            .ToString("ddd yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(
+                shown,
+                Is.EqualTo(
+                    new[]
+                    {
+                        "Scheduled query",
+                        "Rifles?",
+                        local,
+                        "once",
+                        "Direct message to you",
+                        "Custos: Set the label of a structure",
+                        "Optio: Send me a direct message",
+                    }
+                )
+            );
+            Assert.That(unknown![^1], Is.EqualTo("custos_unknown"));
+        }
+    }
+
+    /// <summary>The fake MCP tools and the internal write tools, without the
+    /// <paramref name="hidden"/> tools.</summary>
+    private ToolSources Tools(params string[] hidden)
+    {
+        var publisher = new FakePublisher();
+        IInternalTool[] tools =
+        [
+            new CurrentTime(TimeProvider.System),
+            new DiscordTools.DirectMe(_discord),
+            new DiscordTools.SendMessage(_discord, _targets),
+            new StreamNotify(_targets, _discord, publisher),
+            _create,
+            _list,
+            _cancel,
+        ];
+        return new([
+            new FakeTools(),
+            new InternalToolSource(
+                tools,
+                Options.Create(new OptioOptions { HiddenTools = hidden }),
+                new ToolAudit(
+                    new OptioMetrics(
+                        new ServiceCollection()
+                            .AddMetrics()
+                            .BuildServiceProvider()
+                            .GetRequiredService<IMeterFactory>()
+                    ),
+                    NullLogger<ToolAudit>.Instance
+                )
+            ),
+        ]);
+    }
+
+    /// <summary>Gives <paramref name="user"/> a grant.</summary>
+    private async Task GrantAsync(ulong user)
+    {
+        await using var scope = _factory.Services.CreateAsyncScope();
+        await scope
+            .ServiceProvider.GetRequiredService<GrantStore>()
+            .SaveAsync(
+                new UserGrantRow
+                {
+                    UserId = (long)user,
+                    Token = "encrypted",
+                    Scopes = "offline_access custos:read",
+                    Subject = "subject",
+                    CreatedAt = _now,
+                    RefreshedAt = _now,
+                },
+                default
+            );
     }
 
     private static ToolUser User(ulong user, string? timeZone = null) =>
