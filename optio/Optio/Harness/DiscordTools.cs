@@ -28,6 +28,41 @@ internal static class DiscordTools
 
     private static string Id(ulong id) => id.ToString(CultureInfo.InvariantCulture);
 
+    /// <summary>The ID in a text argument, or null.</summary>
+    internal static ulong? ParseId(
+        IReadOnlyDictionary<string, JsonElement> arguments,
+        string name
+    ) =>
+        ulong.TryParse(ToolJson.Text(arguments, name), CultureInfo.InvariantCulture, out var id)
+            ? id
+            : null;
+
+    /// <summary>True when the argument is the boolean true.</summary>
+    internal static bool Flag(IReadOnlyDictionary<string, JsonElement> arguments, string name) =>
+        arguments.TryGetValue(name, out var value) && value.ValueKind == JsonValueKind.True;
+
+    /// <summary>The role IDs of a call, with no duplicate, or null when one is not an ID.</summary>
+    internal static List<ulong>? Roles(IReadOnlyDictionary<string, JsonElement> arguments)
+    {
+        if (!arguments.TryGetValue(RolesArgument, out var value))
+            return [];
+        if (value.ValueKind != JsonValueKind.Array)
+            return null;
+        List<ulong> roles = [];
+        foreach (var item in value.EnumerateArray())
+        {
+            if (
+                item.ValueKind != JsonValueKind.String
+                || !ulong.TryParse(item.GetString(), CultureInfo.InvariantCulture, out var id)
+            )
+            {
+                return null;
+            }
+            roles.Add(id);
+        }
+        return [.. roles.Distinct()];
+    }
+
     private static ToolOutput Error(string text) => new(text, IsError: true);
 
     private static readonly ToolOutput NoText = Error(
@@ -257,18 +292,13 @@ internal static class DiscordTools
             if (MessageText(arguments) is not { } text)
                 return NoText;
             if (
-                !ulong.TryParse(
-                    ToolJson.Text(arguments, ChannelArgument),
-                    CultureInfo.InvariantCulture,
-                    out var channel
-                ) || Roles(arguments) is not { } roles
+                ParseId(arguments, ChannelArgument) is not { } channel
+                || Roles(arguments) is not { } roles
             )
             {
                 return Error("Give the channel ID and the role IDs as text.");
             }
-            var silent =
-                arguments.TryGetValue(SilentArgument, out var s)
-                && s.ValueKind == JsonValueKind.True;
+            var silent = Flag(arguments, SilentArgument);
             var (member, error) = await targets.MemberAsync(
                 user.Guild,
                 user.User,
@@ -293,28 +323,6 @@ internal static class DiscordTools
                 return Refused(e);
             }
             return new("Sent.");
-        }
-
-        /// <summary>The role IDs of the call, or null when one is not an ID.</summary>
-        private static List<ulong>? Roles(IReadOnlyDictionary<string, JsonElement> arguments)
-        {
-            if (!arguments.TryGetValue(RolesArgument, out var value))
-                return [];
-            if (value.ValueKind != JsonValueKind.Array)
-                return null;
-            List<ulong> roles = [];
-            foreach (var item in value.EnumerateArray())
-            {
-                if (
-                    item.ValueKind != JsonValueKind.String
-                    || !ulong.TryParse(item.GetString(), CultureInfo.InvariantCulture, out var id)
-                )
-                {
-                    return null;
-                }
-                roles.Add(id);
-            }
-            return [.. roles.Distinct()];
         }
     }
 }

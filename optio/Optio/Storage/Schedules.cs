@@ -165,7 +165,7 @@ internal sealed class ScheduleStore(
         if (!TimeZoneInfo.TryFindSystemTimeZoneById(schedule.TimeZone, out var zone))
             return (null, $"The time zone {schedule.TimeZone} is not known.");
         // A run is at the start of a minute, so that the scheduler starts it in that minute.
-        var firstRun = Minute(schedule.FirstRun);
+        var firstRun = Minute(schedule.FirstRun.ToUniversalTime());
         if (firstRun <= now)
             return (null, "The first run must be in the future.");
         if (schedule.Repeat == ScheduleRepeat.Hours && schedule.RepeatHours is not > 0)
@@ -261,16 +261,20 @@ internal sealed class ScheduleStore(
             .Schedules.AsNoTracking()
             .SingleOrDefaultAsync(s => s.GuildId == (long)guild && s.Id == id, cancellationToken);
 
-    /// <summary>Cancels an active schedule of the guild. False when the guild has no such active
-    /// schedule.</summary>
+    /// <summary>Cancels an active schedule of the guild, of the member <paramref name="user"/>
+    /// or of any member. False when the guild has no such active schedule.</summary>
     public async Task<bool> CancelAsync(
         ulong guild,
+        ulong? user,
         string id,
         CancellationToken cancellationToken
     ) =>
         await db
             .Schedules.Where(s =>
-                s.GuildId == (long)guild && s.Id == id && s.State == ScheduleState.Active
+                s.GuildId == (long)guild
+                && (user == null || s.UserId == (long)user)
+                && s.Id == id
+                && s.State == ScheduleState.Active
             )
             .ExecuteUpdateAsync(
                 s => s.SetProperty(r => r.State, ScheduleState.Cancelled),

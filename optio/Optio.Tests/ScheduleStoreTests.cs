@@ -101,8 +101,9 @@ public sealed class ScheduleStoreTests : IDisposable
 
         var listed = await store.ListAsync(Guild, User, default);
         var other = await store.GetAsync(Guild + 1, row!.Id, default);
-        var cancelled = await store.CancelAsync(Guild, row.Id, default);
-        var again = await store.CancelAsync(Guild, row.Id, default);
+        var stranger = await store.CancelAsync(Guild, User + 1, row.Id, default);
+        var cancelled = await store.CancelAsync(Guild, User, row.Id, default);
+        var again = await store.CancelAsync(Guild, null, row.Id, default);
         var after = await store.ListAsync(Guild, null, default);
 
         using (Assert.EnterMultipleScope())
@@ -110,6 +111,7 @@ public sealed class ScheduleStoreTests : IDisposable
             Assert.That(row.Id, Does.Match("^[a-z0-9]{8}$"));
             Assert.That(listed.Select(s => s.Text), Is.EqualTo(new[] { "Bring shirts" }));
             Assert.That(other, Is.Null);
+            Assert.That(stranger, Is.False);
             Assert.That(cancelled, Is.True);
             Assert.That(again, Is.False);
             Assert.That(after, Is.Empty);
@@ -120,7 +122,13 @@ public sealed class ScheduleStoreTests : IDisposable
     public async Task Claim_gives_each_due_run_one_time_and_moves_the_next_run()
     {
         var (once, _) = await CreateAsync("Once", _now.AddMinutes(5));
-        var (daily, _) = await CreateAsync("Daily", _now.AddMinutes(5), ScheduleRepeat.Daily);
+        // A local time of a zone other than UTC: the database keeps only UTC.
+        var (daily, _) = await CreateAsync(
+            "Daily",
+            _now.AddMinutes(5).ToOffset(TimeSpan.FromHours(1)),
+            ScheduleRepeat.Daily,
+            zone: "Europe/Oslo"
+        );
         // Optio was down for 3 days: the daily schedule runs one time, then at its next time.
         _factory.Time.Advance(TimeSpan.FromDays(3));
 

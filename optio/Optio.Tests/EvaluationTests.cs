@@ -36,7 +36,7 @@ public sealed class EvaluationTests
 
     /// <summary>The internal tools of Optio. The model gets them in each case, as in a
     /// query.</summary>
-    // The cases read only the catalog of the Discord tools, and never call them.
+    // The cases read only the catalog of the Discord and schedule tools, and never call them.
     private static readonly IInternalTool[] InternalTools =
     [
         new CurrentTime(TimeProvider.System),
@@ -46,6 +46,9 @@ public sealed class EvaluationTests
         new DiscordTools.DirectMe(null!),
         new DiscordTools.SendMessage(null!, null!),
         new StreamNotify(null!, null!, null!),
+        new ScheduleTools.Create(null!, null!),
+        new ScheduleTools.List(null!, null!),
+        new ScheduleTools.Cancel(null!),
     ];
 
     public static IEnumerable<TestCaseData> Cases()

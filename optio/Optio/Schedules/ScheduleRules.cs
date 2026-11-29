@@ -67,21 +67,24 @@ internal sealed record ScheduleRule(
             var candidate = date.AddDays(day);
             if (Repeat == ScheduleRepeat.Weekly && candidate.DayOfWeek != first.DayOfWeek)
                 continue;
-            var run = Resolve(candidate.ToDateTime(TimeOnly.FromDateTime(first.DateTime)));
+            var run = Resolve(Zone, candidate.ToDateTime(TimeOnly.FromDateTime(first.DateTime)));
             if (run > after)
                 return run;
         }
         throw new InvalidOperationException("A daily or weekly rule has a run in 8 days.");
     }
 
-    /// <summary>The instant of a local time in <see cref="Zone"/>.</summary>
-    private DateTimeOffset Resolve(DateTime local)
+    /// <summary>The instant of a local time in <paramref name="zone"/>, in UTC: the database
+    /// keeps only UTC. A local time in the gap of a change moves forward by the gap. A local time
+    /// that occurs two times gives the first.</summary>
+    internal static DateTimeOffset Resolve(TimeZoneInfo zone, DateTime local)
     {
-        while (Zone.IsInvalidTime(local))
+        local = DateTime.SpecifyKind(local, DateTimeKind.Unspecified);
+        while (zone.IsInvalidTime(local))
             local = local.AddMinutes(1);
-        var offset = Zone.IsAmbiguousTime(local)
-            ? Zone.GetAmbiguousTimeOffsets(local).Max()
-            : Zone.GetUtcOffset(local);
-        return new DateTimeOffset(local, offset);
+        var offset = zone.IsAmbiguousTime(local)
+            ? zone.GetAmbiguousTimeOffsets(local).Max()
+            : zone.GetUtcOffset(local);
+        return new DateTimeOffset(local, offset).ToUniversalTime();
     }
 }

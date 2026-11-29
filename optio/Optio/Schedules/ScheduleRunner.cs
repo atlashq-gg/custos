@@ -1,4 +1,3 @@
-using System.Globalization;
 using Optio.Discord;
 using Optio.Events;
 using Optio.Storage;
@@ -49,7 +48,15 @@ internal sealed partial class ScheduleRunner(
                 cause = "Discord or the stream did not answer.";
             }
             if (cause is not null)
-                failures.Add($"{Describe(member, target)}: {cause}");
+            {
+                var name = await targets.DescribeAsync(
+                    run.Guild,
+                    run.User,
+                    target,
+                    cancellationToken
+                );
+                failures.Add($"{name}: {cause}");
+            }
         }
 
         if (failures.Count > 0)
@@ -68,6 +75,8 @@ internal sealed partial class ScheduleRunner(
         CancellationToken cancellationToken
     )
     {
+        if (await targets.CheckTargetAsync(member, target, cancellationToken) is { } refusal)
+            return refusal;
         switch (target.Kind)
         {
             case ScheduleTargetKind.Direct:
@@ -76,12 +85,6 @@ internal sealed partial class ScheduleRunner(
 
             case ScheduleTargetKind.Channel:
                 var roles = target.RoleIds ?? [];
-                if (
-                    MessageTargets.CheckMessage(member, target.ChannelId ?? 0, roles) is { } refusal
-                )
-                {
-                    return refusal;
-                }
                 await discord.SendAsync(
                     target.ChannelId!.Value,
                     MessageTargets.Content("Reminder", run.User, roles, run.Text),
@@ -94,8 +97,6 @@ internal sealed partial class ScheduleRunner(
             default:
                 ulong? user =
                     target.Kind == ScheduleTargetKind.StreamUser ? target.UserId ?? run.User : null;
-                if (await targets.CheckStreamAsync(member, user, cancellationToken) is { } denied)
-                    return denied;
                 var label = "Reminder: ";
                 if (user != run.User)
                 {
@@ -133,21 +134,6 @@ internal sealed partial class ScheduleRunner(
             LogNoticeFailed(logger, e, run.Id);
         }
     }
-
-    /// <summary>The target for the owner: the name of the channel, or the kind.</summary>
-    private static string Describe(MemberInGuild member, ScheduleTarget target) =>
-        target.Kind switch
-        {
-            ScheduleTargetKind.Direct => "Direct message",
-            ScheduleTargetKind.Channel => ChannelPermissions
-                .Targets(member.Guild.Guild)
-                .FirstOrDefault(c => c.Id == target.ChannelId)
-                is { } channel
-                ? $"#{ChannelPermissions.Name(channel)}"
-                : string.Create(CultureInfo.InvariantCulture, $"Channel {target.ChannelId}"),
-            ScheduleTargetKind.StreamUser => "Stream of a member",
-            _ => "Stream of the guild",
-        };
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "The schedule {Id} did not run: {Cause}")]
     private static partial void LogNoOwner(ILogger logger, string id, string cause);

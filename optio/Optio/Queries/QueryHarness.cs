@@ -165,7 +165,12 @@ internal sealed class QueryHarness(
                 messages.Add(new AssistantMessage(turn));
                 calls += turn.ToolCalls.Count;
 
-                var writes = turn.ToolCalls.Select(session.AsWrite).OfType<WriteCall>().ToList();
+                List<WriteCall> writes = [];
+                foreach (var call in turn.ToolCalls)
+                {
+                    if (await session.AsWriteAsync(call, limit.Token) is { } write)
+                        writes.Add(write);
+                }
                 if (writes.Count > 0)
                 {
                     var known = Questions.Strings(results);
