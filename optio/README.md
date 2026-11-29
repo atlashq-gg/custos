@@ -221,7 +221,7 @@ A scheduled query runs when its user is not there. Optio then needs a lasting gr
 - One grant for each user, for each guild. A new grant replaces the earlier one.
 - `/optio grant` needs the query access of the guild. The reply shows the date of the current grant.
 - `/optio revoke` deletes the grant, and revokes its offline token at Keycloak. The user can also end the offline session in the account console of Keycloak.
-- The table `user_grants` holds the offline token encrypted with AES-GCM. The value holds the metadata of the encryption: `v1.{key id}.{nonce}.{ciphertext and tag}`. The user ID is additional data, so a value does not work in the row of another user.
+- The table `user_grants` holds the offline token as a JWE in the compact serialization (RFC 7516), with direct encryption by AES-256-GCM. Its protected header holds the algorithm (`"alg":"dir"`, `"enc":"A256GCM"`) and the key ID `kid`: the JWK thumbprint of the key (RFC 7638). The user ID is the JWE AAD, so a value does not work in the row of another user.
 - The keys come from `GrantKeys`, not from the database. The first key encrypts, and each key decrypts. To change the key, put the new key first and keep the old key after it. A grant that the old key encrypts works until the user gives it again. A lost key ends each grant.
 - A grant with no use for the Offline Session Idle time of the realm ends ([Keycloak setup](../deploy/keycloak/README.md#2-realm-settings)).
 - Without a key, the database, or an MCP service, Optio has no grant. `/optio grant` then replies that the grant is not available.
