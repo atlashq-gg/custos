@@ -1,22 +1,47 @@
 using System.Globalization;
 using System.Text.Json;
 using Optio.Discord;
+using Optio.Grants;
 using Optio.Schedules;
 using Optio.Storage;
 
 namespace Optio.Harness;
 
 /// <summary>
-/// The schedule tools of Optio (#141). A user makes, lists, and cancels the own reminders in the
-/// guild of the query. The arguments of each target are fixed when the user makes the reminder.
-/// Optio examines the permissions of each target then, and again at each run.
+/// The schedule tools of Optio (#141). A user makes, lists, and cancels the own schedules in the
+/// guild of the query: reminders and scheduled queries. The arguments of each target are fixed
+/// when the user makes the schedule. Optio examines the permissions of each target then, and
+/// again at each run.
 /// </summary>
 internal static class ScheduleTools
 {
     /// <summary>The most targets of one schedule.</summary>
     public const int MaxTargets = 5;
 
+    /// <summary>The most approved tools of one scheduled query.</summary>
+    public const int MaxApprovedTools = 10;
+
     public const string IdArgument = "schedule_id";
+
+    /// <summary>The internal write tools that a user can approve for a scheduled query. Each
+    /// write tool of an MCP service is also approvable. <c>optio_schedule_create</c> is never
+    /// approvable: a scheduled run cannot make a schedule.</summary>
+    internal static readonly string[] ApprovableInternal =
+    [
+        "optio_discord_dm_me",
+        "optio_discord_send_message",
+        "optio_stream_notify",
+        "optio_schedule_cancel",
+    ];
+
+    private static readonly IReadOnlyDictionary<string, ScheduleKind> Kinds = new Dictionary<
+        string,
+        ScheduleKind
+    >
+    {
+        ["reminder"] = ScheduleKind.Reminder,
+        ["query"] = ScheduleKind.Query,
+    };
 
     private static readonly string[] LocalFormats = ["yyyy-MM-ddTHH:mm", "yyyy-MM-ddTHH:mm:ss"];
 
@@ -96,6 +121,7 @@ internal static class ScheduleTools
         return new
         {
             schedule_id = row.Id,
+            kind = Kinds.First(k => k.Value == row.Kind).Key,
             text = row.Text,
             next_run = row.NextRun.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture),
             next_run_local = local.ToString("yyyy-MM-ddTHH:mm:sszzz", CultureInfo.InvariantCulture),
@@ -103,32 +129,59 @@ internal static class ScheduleTools
             time_zone = row.TimeZone,
             repeat = RepeatText(row.Repeat, row.RepeatHours),
             targets = await TargetNamesAsync(targets, user, row.TargetList(), cancellationToken),
+            approved_tools = row.ApprovedTools,
         };
     }
 
-    internal sealed class Create(IServiceScopeFactory scopes, MessageTargets targets)
-        : IInternalTool
+    /// <summary>
+    /// The tool <c>optio_schedule_create</c>. A scheduled query needs the grant of the user, and
+    /// each approved tool must be a write tool in the tool list of the user now.
+    /// <paramref name="tools"/> gives the tools of a query: the source holds this tool too, so
+    /// the tool gets it only at a call.
+    /// </summary>
+    internal sealed class Create(
+        IServiceScopeFactory scopes,
+        MessageTargets targets,
+        IDiscordMessenger discord,
+        Func<IToolSource> tools
+    ) : IInternalTool
     {
         public CatalogTool Tool { get; } =
             new(
                 "schedule_create",
-                "Create a reminder",
-                "Creates a reminder: Optio sends the text at a time, one time, or again each day, "
-                    + "each week, or each N hours. first_run is the local date and time in "
-                    + "time_zone. Without time_zone, the zone is the zone of the user, else UTC. "
-                    + "With no target, the reminder is a direct message to the user. A channel "
-                    + "target needs a channel from discord_list_channels and roles from "
-                    + "discord_list_roles. A stream target goes to the user, to a member from "
-                    + "discord_find_member, or to each member with everyone true. Optio examines "
-                    + "the permissions now and at each run.",
+                "Create a schedule",
+                "Creates a schedule. A reminder (kind reminder, the default): Optio sends the "
+                    + "text. A scheduled query (kind query): Optio asks the text as a question "
+                    + "for the user, and sends the answer to the targets. Its run has the read "
+                    + "tools, and with no question only the write tools in approved_tools: write "
+                    + "tools of a service, optio_discord_dm_me, optio_discord_send_message, "
+                    + "optio_stream_notify, and optio_schedule_cancel. A scheduled query needs "
+                    + "the grant of the user, from /optio grant in Discord. A schedule runs one "
+                    + "time, or again each day, each week, or each N hours. first_run is the "
+                    + "local date and time in time_zone. Without time_zone, the zone is the zone "
+                    + "of the user, else UTC. With no target, Optio sends a direct message to "
+                    + "the user. A channel target needs a channel from discord_list_channels and "
+                    + "roles from discord_list_roles. A stream target goes to the user, to a "
+                    + "member from discord_find_member, or to each member with everyone true. "
+                    + "Optio examines the permissions now and at each run.",
                 ToolJson.Schema(
                     $$"""
                     {
                       "type": "object",
                       "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": ["reminder", "query"],
+                          "description": "reminder: the default. query: a scheduled query."
+                        },
                         "text": {
                           "type": "string",
-                          "description": "The text, {{ScheduleStore.MaxText}} characters at most."
+                          "description": "{{ScheduleStore.MaxText}} characters at most."
+                        },
+                        "approved_tools": {
+                          "type": "array",
+                          "items": { "type": "string" },
+                          "description": "Only a query: tool names, {{MaxApprovedTools}} at most."
                         },
                         "first_run": {
                           "type": "string",
@@ -202,6 +255,16 @@ internal static class ScheduleTools
                 if (await targets.CheckTargetAsync(member, target, cancellationToken) is { } cause)
                     return Error(cause);
             }
+            if (schedule.Kind == ScheduleKind.Query)
+            {
+                var (_, notApproved) = await ApprovedAsync(
+                    user,
+                    schedule.ApprovedTools!,
+                    cancellationToken
+                );
+                if ((notApproved ?? await GrantRefusalAsync(user, cancellationToken)) is { } stop)
+                    return Error(stop);
+            }
             var (row, denied) = await WithStoreAsync(scopes, store =>
                 store.CreateAsync(schedule, cancellationToken)
             );
@@ -211,7 +274,8 @@ internal static class ScheduleTools
         }
 
         /// <summary>The text, the first run in the zone of the user who asks, the repeat, and the
-        /// name of each target. Null for arguments that the call refuses.</summary>
+        /// name of each target. A scheduled query starts with <c>Scheduled query</c> and ends
+        /// with each approved tool. Null for arguments that the call refuses.</summary>
         public async Task<IReadOnlyList<string?>?> ShownAsync(
             ToolUser user,
             IReadOnlyDictionary<string, JsonElement> arguments,
@@ -224,13 +288,88 @@ internal static class ScheduleTools
                 schedule.FirstRun,
                 TimeZoneInfo.FindSystemTimeZoneById(UserZone(user))
             );
-            return
+            List<string?> shown =
             [
                 schedule.Text,
                 local.ToString("ddd yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture),
                 RepeatText(schedule.Repeat, schedule.RepeatHours),
                 .. await TargetNamesAsync(targets, user, schedule.Targets!, cancellationToken),
             ];
+            if (schedule.Kind == ScheduleKind.Reminder)
+                return shown;
+            // A tool that the call refuses shows its name.
+            var approved = schedule.ApprovedTools!;
+            var (statuses, _) = await ApprovedAsync(user, approved, cancellationToken);
+            return ["Scheduled query", .. shown, .. statuses ?? approved];
+        }
+
+        /// <summary>The status text of each approved tool, or the cause of a refusal. Each tool
+        /// must be a write tool in the tool list of the user now, and an internal tool must be
+        /// in <see cref="ApprovableInternal"/>.</summary>
+        private async Task<(List<string>? Statuses, string? Error)> ApprovedAsync(
+            ToolUser user,
+            IReadOnlyList<string> names,
+            CancellationToken cancellationToken
+        )
+        {
+            if (names.Count == 0)
+                return ([], null);
+            await using var session = await tools().OpenAsync(user, cancellationToken);
+            List<string> statuses = [];
+            foreach (var name in names)
+            {
+                var tool = session.Tools.FirstOrDefault(t => t.Name == name);
+                if (
+                    tool is not { Write: true }
+                    || (
+                        name.StartsWith($"{InternalToolSource.Service}_", StringComparison.Ordinal)
+                        && !ApprovableInternal.Contains(name)
+                    )
+                )
+                {
+                    return (
+                        null,
+                        $"A scheduled query cannot use the tool {name}. Approve only write tools "
+                            + "of the tool list, and never optio_schedule_create."
+                    );
+                }
+                statuses.Add(tool.Status);
+            }
+            return (statuses, null);
+        }
+
+        /// <summary>Null when the user has a grant. Else Optio sends the link of the grant in a
+        /// direct message, and gives the cause of the refusal.</summary>
+        private async Task<string?> GrantRefusalAsync(
+            ToolUser user,
+            CancellationToken cancellationToken
+        )
+        {
+            await using var scope = scopes.CreateAsyncScope();
+            if (scope.ServiceProvider.GetService<GrantFlow>() is not { } grants)
+                return "Scheduled queries are not available in this deployment of Optio.";
+            if (await grants.GetAsync(user.User, cancellationToken) is not null)
+                return null;
+            try
+            {
+                await discord.DirectAsync(
+                    user.User,
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"A scheduled query needs your grant. This link works for "
+                            + $"{GrantFlow.LinkLifetime.TotalMinutes} minutes: "
+                    ) + grants.Link(user.User),
+                    cancellationToken
+                );
+            }
+            catch (Exception) when (!cancellationToken.IsCancellationRequested)
+            {
+                return "The user has no grant for scheduled queries. The user must send /optio "
+                    + "grant in Discord, give the grant, and then ask again.";
+            }
+            return "The user has no grant for scheduled queries. Optio sent the link of the grant "
+                + "to the user in a direct message. The user must give the grant, and then ask "
+                + "again.";
         }
 
         /// <summary>The schedule of the arguments, or the cause of a refusal. The store examines
@@ -240,11 +379,24 @@ internal static class ScheduleTools
             IReadOnlyDictionary<string, JsonElement> arguments
         )
         {
+            var kind = ScheduleKind.Reminder;
+            if (
+                ToolJson.Text(arguments, "kind") is { } named
+                && !Kinds.TryGetValue(named, out kind)
+            )
+                return (null, "The kind of a schedule is reminder or query.");
             if (DiscordTools.MessageText(arguments) is not { } text)
+            {
                 return (
                     null,
-                    $"The text of a reminder has 1 to {ScheduleStore.MaxText} characters."
+                    kind == ScheduleKind.Reminder
+                        ? $"The text of a reminder has 1 to {ScheduleStore.MaxText} characters."
+                        : $"The question has 1 to {ScheduleStore.MaxText} characters."
                 );
+            }
+            var (approved, notApproved) = Approved(kind, arguments);
+            if (approved is null)
+                return (null, notApproved);
 
             string zone;
             if (ToolJson.Text(arguments, CurrentTime.ZoneArgument) is { } asked)
@@ -301,16 +453,39 @@ internal static class ScheduleTools
                 new NewSchedule(
                     user.Guild,
                     user.User,
-                    ScheduleKind.Reminder,
+                    kind,
                     text,
                     firstRun,
                     repeat,
                     repeat == ScheduleRepeat.Hours ? hours : null,
                     zone,
-                    list
+                    list,
+                    approved
                 ),
                 null
             );
+        }
+
+        /// <summary>The approved tools of the arguments with no duplicate, or the cause of a
+        /// refusal. Only a scheduled query has approved tools.</summary>
+        private static (List<string>? Tools, string? Error) Approved(
+            ScheduleKind kind,
+            IReadOnlyDictionary<string, JsonElement> arguments
+        )
+        {
+            if (!arguments.TryGetValue("approved_tools", out var value))
+                return ([], null);
+            if (kind != ScheduleKind.Query)
+                return (null, "Only a scheduled query has approved tools.");
+            if (
+                value.ValueKind != JsonValueKind.Array
+                || value.EnumerateArray().Any(t => t.ValueKind != JsonValueKind.String)
+            )
+                return (null, "The approved tools are an array of tool names.");
+            List<string> tools = [.. value.EnumerateArray().Select(t => t.GetString()!).Distinct()];
+            return tools.Count > MaxApprovedTools
+                ? (null, $"A scheduled query has {MaxApprovedTools} approved tools at most.")
+                : (tools, null);
         }
 
         /// <summary>The targets of the arguments with no duplicate, or the cause of a
@@ -345,7 +520,7 @@ internal static class ScheduleTools
                     list.Add(parsed);
             }
             return list.Count > MaxTargets
-                ? (null, $"A reminder has {MaxTargets} targets at most.")
+                ? (null, $"A schedule has {MaxTargets} targets at most.")
                 : (list, null);
         }
 
@@ -398,9 +573,10 @@ internal static class ScheduleTools
             new(
                 "schedule_list",
                 "List schedules",
-                "Lists the active reminders that the user made with schedule_create in this "
-                    + "guild, by the next run, with their IDs, texts, repeats, and targets. It "
-                    + "holds no plans, runs, or events of the guild.",
+                "Lists the active reminders and scheduled queries that the user made with "
+                    + "schedule_create in this guild, by the next run, with their IDs, kinds, "
+                    + "texts, repeats, targets, and approved tools. It holds no plans, runs, or "
+                    + "events of the guild.",
                 ToolJson.Schema("""{"type":"object","properties":{}}"""),
                 ReadOnly: true
             );

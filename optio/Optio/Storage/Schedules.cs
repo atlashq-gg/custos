@@ -86,6 +86,10 @@ public sealed class ScheduleRow
     /// message to the owner.</summary>
     public string Targets { get; init; } = "[]";
 
+    /// <summary>The names of the write tools that each run of a scheduled query calls with no
+    /// question, as the model gets them, for example <c>optio_discord_dm_me</c>.</summary>
+    public string[] ApprovedTools { get; init; } = [];
+
     public required ScheduleState State { get; set; }
 
     /// <summary>The time of the next run while the schedule is active.</summary>
@@ -117,7 +121,8 @@ internal sealed record NewSchedule(
     ScheduleRepeat Repeat,
     int? RepeatHours,
     string TimeZone,
-    IReadOnlyList<ScheduleTarget>? Targets = null
+    IReadOnlyList<ScheduleTarget>? Targets = null,
+    IReadOnlyList<string>? ApprovedTools = null
 );
 
 /// <summary>A run that the scheduler claimed: the schedule, and the time at which the run was
@@ -129,7 +134,8 @@ internal sealed record ScheduledRun(
     ScheduleKind Kind,
     string Text,
     DateTimeOffset Due,
-    IReadOnlyList<ScheduleTarget> Targets
+    IReadOnlyList<ScheduleTarget> Targets,
+    IReadOnlyList<string> ApprovedTools
 );
 
 /// <summary>
@@ -208,6 +214,7 @@ internal sealed class ScheduleStore(
                 Repeat = schedule.Repeat,
                 RepeatHours = rule.RepeatHours,
                 Targets = JsonSerializer.Serialize(schedule.Targets ?? [], ScheduleRow.TargetJson),
+                ApprovedTools = [.. schedule.ApprovedTools ?? []],
                 State = ScheduleState.Active,
                 NextRun = firstRun,
                 CreatedAt = now,
@@ -317,7 +324,8 @@ internal sealed class ScheduleStore(
                     row.Kind,
                     row.Text,
                     row.NextRun,
-                    row.TargetList()
+                    row.TargetList(),
+                    row.ApprovedTools
                 )
             );
             if (row.Rule().Next(now) is { } next)

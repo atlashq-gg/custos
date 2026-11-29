@@ -66,6 +66,7 @@ public sealed class OptioDbContext(DbContextOptions<OptioDbContext> options) : D
             e.Property(s => s.State).HasConversion<string>().HasMaxLength(10);
             e.Property(s => s.LastOutcome).HasMaxLength(20);
             e.Property(s => s.Targets).HasColumnType("jsonb").HasDefaultValueSql("'[]'::jsonb");
+            e.Property(s => s.ApprovedTools).HasDefaultValueSql("'{}'::text[]");
             e.HasIndex(s => new { s.State, s.NextRun });
             e.HasIndex(s => new { s.GuildId, s.UserId });
         });

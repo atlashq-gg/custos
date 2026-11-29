@@ -212,6 +212,7 @@ public sealed class ReminderTests
             ScheduleKind.Reminder,
             "Bring shirts",
             DateTimeOffset.UtcNow,
-            targets
+            targets,
+            []
         );
 }
