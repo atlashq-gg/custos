@@ -36,6 +36,12 @@
       "tools": [
         "optio_discord_find_member"
       ]
+    },
+    {
+      "question": "Put 'Depot run at 20:00' on the overlay of everyone in the guild.",
+      "tools": [
+        "optio_stream_notify"
+      ]
     }
   ]
 }

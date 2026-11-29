@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Optio.Schedules;
@@ -28,6 +29,33 @@ public enum ScheduleState
     Cancelled,
 }
 
+/// <summary>Where a reminder goes.</summary>
+public enum ScheduleTargetKind
+{
+    /// <summary>A direct message to the owner.</summary>
+    Direct,
+
+    /// <summary>A message to a text channel or a public thread.</summary>
+    Channel,
+
+    /// <summary>A stream message to one member: the owner or another member.</summary>
+    StreamUser,
+
+    /// <summary>A stream message to each member of the guild.</summary>
+    StreamGuild,
+}
+
+/// <summary>A target of a reminder, with its fixed arguments: the channel, the roles to mention
+/// and silent or not for <see cref="ScheduleTargetKind.Channel"/>, and the member for
+/// <see cref="ScheduleTargetKind.StreamUser"/>.</summary>
+public sealed record ScheduleTarget(
+    ScheduleTargetKind Kind,
+    ulong? ChannelId = null,
+    ulong[]? RoleIds = null,
+    bool Silent = false,
+    ulong? UserId = null
+);
+
 /// <summary>A schedule of a member in a guild (#141).</summary>
 public sealed class ScheduleRow
 {
@@ -54,6 +82,10 @@ public sealed class ScheduleRow
     /// <summary>The hours between two runs of <see cref="ScheduleRepeat.Hours"/>.</summary>
     public int? RepeatHours { get; init; }
 
+    /// <summary>The targets of a reminder as JSON (<see cref="ScheduleTarget"/>). Empty: a direct
+    /// message to the owner.</summary>
+    public string Targets { get; init; } = "[]";
+
     public required ScheduleState State { get; set; }
 
     /// <summary>The time of the next run while the schedule is active.</summary>
@@ -65,6 +97,11 @@ public sealed class ScheduleRow
 
     /// <summary>The outcome of the last run, for example <c>ok</c> or <c>failed</c>.</summary>
     public string? LastOutcome { get; set; }
+
+    internal static readonly JsonSerializerOptions TargetJson = new(JsonSerializerDefaults.Web);
+
+    internal IReadOnlyList<ScheduleTarget> TargetList() =>
+        JsonSerializer.Deserialize<List<ScheduleTarget>>(Targets, TargetJson) ?? [];
 
     internal ScheduleRule Rule() =>
         new(FirstRun, Repeat, RepeatHours, TimeZoneInfo.FindSystemTimeZoneById(TimeZone));
@@ -79,7 +116,8 @@ internal sealed record NewSchedule(
     DateTimeOffset FirstRun,
     ScheduleRepeat Repeat,
     int? RepeatHours,
-    string TimeZone
+    string TimeZone,
+    IReadOnlyList<ScheduleTarget>? Targets = null
 );
 
 /// <summary>A run that the scheduler claimed: the schedule, and the time at which the run was
@@ -90,7 +128,8 @@ internal sealed record ScheduledRun(
     ulong User,
     ScheduleKind Kind,
     string Text,
-    DateTimeOffset Due
+    DateTimeOffset Due,
+    IReadOnlyList<ScheduleTarget> Targets
 );
 
 /// <summary>
@@ -168,6 +207,7 @@ internal sealed class ScheduleStore(
                 FirstRun = firstRun,
                 Repeat = schedule.Repeat,
                 RepeatHours = rule.RepeatHours,
+                Targets = JsonSerializer.Serialize(schedule.Targets ?? [], ScheduleRow.TargetJson),
                 State = ScheduleState.Active,
                 NextRun = firstRun,
                 CreatedAt = now,
@@ -266,7 +306,15 @@ internal sealed class ScheduleStore(
         foreach (var row in rows)
         {
             runs.Add(
-                new(row.Id, (ulong)row.GuildId, (ulong)row.UserId, row.Kind, row.Text, row.NextRun)
+                new(
+                    row.Id,
+                    (ulong)row.GuildId,
+                    (ulong)row.UserId,
+                    row.Kind,
+                    row.Text,
+                    row.NextRun,
+                    row.TargetList()
+                )
             );
             if (row.Rule().Next(now) is { } next)
                 row.NextRun = next;

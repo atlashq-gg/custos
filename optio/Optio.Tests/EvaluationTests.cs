@@ -45,6 +45,7 @@ public sealed class EvaluationTests
         new DiscordTools.FindMember(null!, null!),
         new DiscordTools.DirectMe(null!),
         new DiscordTools.SendMessage(null!, null!),
+        new StreamNotify(null!, null!, null!),
     ];
 
     public static IEnumerable<TestCaseData> Cases()

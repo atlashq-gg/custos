@@ -7,7 +7,8 @@ namespace Optio.Events;
 
 /// <summary>
 /// An event of a producer, as Optio reads it from the stream (optio/docs/producers.md).
-/// <paramref name="Sequence"/> is its sequence in the stream.
+/// <paramref name="Sequence"/> is its sequence in the stream. <paramref name="Kind"/> is the kind
+/// of the stream message: <c>event</c>, or <c>reminder</c>.
 /// </summary>
 internal sealed partial record ProducerEvent(
     string Source,
@@ -15,9 +16,13 @@ internal sealed partial record ProducerEvent(
     DateTimeOffset Time,
     EventPolicy Policy,
     string Text,
-    string? Reference
+    string? Reference,
+    string Kind = ProducerEvent.EventKind
 )
 {
+    public const string EventKind = "event";
+    public const string ReminderKind = "reminder";
+
     /// <summary>The policy version that Optio knows.</summary>
     public const int PolicyVersion = 1;
 
@@ -63,6 +68,7 @@ internal sealed partial record ProducerEvent(
                 || guild.ToString(CultureInfo.InvariantCulture) != match.Groups["guild"].Value
                 || policy.GetProperty("version").GetInt32() != PolicyVersion
                 || message.GetProperty("text").GetString() is not { Length: > 0 } text
+                || KindOf(message) is not { } kind
             )
             {
                 return null;
@@ -82,7 +88,8 @@ internal sealed partial record ProducerEvent(
                 text,
                 message.TryGetProperty("reference", out var reference)
                     ? reference.GetString()
-                    : null
+                    : null,
+                kind
             );
         }
         catch (Exception e)
@@ -98,6 +105,13 @@ internal sealed partial record ProducerEvent(
             return null;
         }
     }
+
+    /// <summary>The kind of the message, <c>event</c> without it, or null for a kind that Optio
+    /// does not know.</summary>
+    private static string? KindOf(JsonElement message) =>
+        !message.TryGetProperty("kind", out var kind) ? EventKind
+        : kind.GetString() is EventKind or ReminderKind ? kind.GetString()
+        : null;
 
     private static ulong Id(JsonElement element) =>
         ulong.Parse(element.GetString()!, NumberStyles.None, CultureInfo.InvariantCulture);
