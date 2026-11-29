@@ -149,7 +149,7 @@ internal static class ScheduleTools
         public CatalogTool Tool { get; } =
             new(
                 "schedule_create",
-                "Create a schedule",
+                "Schedule a request",
                 "Creates a schedule. A reminder (kind reminder, the default): Optio sends the "
                     + "text. A scheduled query (kind query): Optio asks the text as a question "
                     + "for the user, and sends the answer to the targets. Its run has the read "
