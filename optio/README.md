@@ -90,7 +90,7 @@ The query answers a question of the user in plain language, on the stream ([spec
 - The system prompt has two parts. The first part is the same for each guild and each user, so the cache of the model keeps it. The second part holds the guild and the text of the guild ([settings](#settings-of-a-guild)). Then it holds the text of each role of the user, in the order of the role IDs. Each part of a query reads the settings and the roles again. When Optio cannot read them, the query fails.
 - Optio sends a notice to the streams of the client (kind `notice`, [spec](../spec/05-stream.md)) when the conversation has `NoticePercent` of `MaxContextTokens` or more, for example `Conversation 80% full.` (reference `conversation`).
 - The question: the model writes it in the argument `confirm_text` of the write tool. Code uses it only when it is one line of 120 characters at most, holds each text value of 40 characters or less, and each quoted text comes from the call or from a tool result of the query. Code then gives each quoted text the case of its source. Else code makes the question from the tool title and the values, for example `Set the label of a structure? "Main Depot"`. Code sets the argument `confirm` of a write tool to true.
-- Each ID argument of a write call must come from a tool result of the query. Else no call of the step runs, and the model gets a tool error.
+- Each ID of a write call must come from a tool result of the query. An ID is the text of an argument with a name that ends in `_id`, at any depth. Each text item of an argument with a name that ends in `_ids` is also an ID. Else no call of the step runs, and the model gets a tool error.
 - A failure of a service during `applying` closes the query with `result_unknown`. A new query of the client waits up to 10 seconds for a change in progress.
 - A question continues after a restart of Optio: the record holds the step. A running query closes with `interrupted`, or with `result_unknown` during a change.
 
@@ -188,6 +188,24 @@ The run of a reminder sends its text to each target of the schedule. A reminder 
 - The owner gets a direct message for the targets that failed, with the cause of each.
 - The outcome of a run is `ok`, `partial` when some targets failed, or `failed`.
 - A stream reminder has the reference `schedule:<id>`, so that the next run of the schedule replaces it.
+
+### Schedule tools
+
+A user makes, lists, and cancels the own reminders in a query, with the internal schedule tools. A scheduled query comes later.
+
+| Tool | Kind | Content |
+|---|---|---|
+| `optio_schedule_create` | write | A reminder: its text, its first run, its repeat, and its targets. |
+| `optio_schedule_list` | read | The active schedules of the user in the guild, by the next run, with their IDs. |
+| `optio_schedule_cancel` | write | Cancels an active schedule of the user. |
+
+- The first run is a local date and time with no offset. Its zone is the argument `time_zone`, else the `time_zone` of the query request, else UTC.
+- A reminder has at most 5 targets. With no target, it is a direct message to the user.
+- The arguments of each target are fixed: the channel or the public thread, the roles, silent or not, the member, or the guild. At a run, the model does not choose them.
+- The question before a create shows the text, the first run, the repeat, and the name of each target. The question before a cancel shows the text of the schedule.
+- Each channel, role, member, and schedule ID must come from a tool result of the query, also in a target.
+- The create examines the permissions of each target after the user accepts. The run examines them again.
+- A user cancels only the own schedules.
 
 ## Settings of a guild
 

@@ -43,7 +43,8 @@ internal sealed class ToolSources(IReadOnlyList<IToolSource> sources) : IToolSou
             Owner(call)?.CallAsync(call, cancellationToken)
             ?? Task.FromResult(ToolResult.Unknown(call));
 
-        public WriteCall? AsWrite(ToolCall call) => Owner(call)?.AsWrite(call);
+        public Task<WriteCall?> AsWriteAsync(ToolCall call, CancellationToken cancellationToken) =>
+            Owner(call)?.AsWriteAsync(call, cancellationToken) ?? Task.FromResult<WriteCall?>(null);
 
         /// <summary>The session with the tool of the call, or null for an unknown
         /// tool.</summary>

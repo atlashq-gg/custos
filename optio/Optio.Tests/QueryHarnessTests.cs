@@ -47,25 +47,9 @@ public sealed class QueryHarnessTests
     {
         // The tool has its own clock: the clock of the part cannot go back.
         var clock = new FakeTimeProvider(new DateTimeOffset(2026, 11, 29, 14, 3, 5, TimeSpan.Zero));
-        var tools = new ToolSources([
-            _tools,
-            new InternalToolSource(
-                [new CurrentTime(clock)],
-                Microsoft.Extensions.Options.Options.Create(Options),
-                new ToolAudit(
-                    new OptioMetrics(
-                        new ServiceCollection()
-                            .AddMetrics()
-                            .BuildServiceProvider()
-                            .GetRequiredService<System.Diagnostics.Metrics.IMeterFactory>()
-                    ),
-                    Microsoft.Extensions.Logging.Abstractions.NullLogger<ToolAudit>.Instance
-                )
-            ),
-        ]);
         _model.Turns.Enqueue(FakeModel.Answer("It is 15:03."));
 
-        var result = await RunAsync(tools, "Europe/Oslo");
+        var result = await RunAsync(Internal(new CurrentTime(clock)), "Europe/Oslo");
 
         var messages = _model.Requests.Single().Messages;
         var call = ((AssistantMessage)messages[1]).Turn.ToolCalls.Single();
@@ -159,6 +143,36 @@ public sealed class QueryHarnessTests
             Assert.That(question.Step.Messages, Has.Count.EqualTo(4));
             Assert.That(_tools.Calls, Has.Count.EqualTo(1));
             Assert.That(_tools.Writes, Is.Empty);
+        }
+    }
+
+    [Test]
+    public async Task Question_shows_the_values_that_an_internal_tool_gives()
+    {
+        _model.Turns.Enqueue(FakeModel.Call("optio_note", """{"text":"Bring shirts"}"""));
+
+        var result = await RunAsync(Internal(new InternalToolSourceTests.Note(["#logi"])));
+
+        Assert.That(((PartQuestion)result).Question, Is.EqualTo("Note? \"#logi\""));
+    }
+
+    [Test]
+    public async Task Write_call_with_a_nested_id_from_no_tool_result_goes_back_to_the_model()
+    {
+        var note = new InternalToolSourceTests.Note();
+        _model.Turns.Enqueue(
+            FakeModel.Call("optio_note", """{"text":"x","targets":[{"channel_id":"c-9"}]}""")
+        );
+        _model.Turns.Enqueue(FakeModel.Answer("I need to find the channel first."));
+
+        var result = await RunAsync(Internal(note));
+        var results = (ToolResultsMessage)_model.Requests.Last().Messages[^1];
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result, Is.InstanceOf<PartAnswer>());
+            Assert.That(results.Results.Single().Content, Does.StartWith("The ID c-9 does not"));
+            Assert.That(note.Calls, Is.Zero);
         }
     }
 
@@ -297,6 +311,25 @@ public sealed class QueryHarnessTests
             .AddSingleton<UsageRecorder>()
             .BuildServiceProvider()
             .GetRequiredService<UsageRecorder>();
+
+    /// <summary>The fake MCP tools and the internal tools.</summary>
+    private ToolSources Internal(params IInternalTool[] tools) =>
+        new([
+            _tools,
+            new InternalToolSource(
+                tools,
+                Microsoft.Extensions.Options.Options.Create(Options),
+                new ToolAudit(
+                    new OptioMetrics(
+                        new ServiceCollection()
+                            .AddMetrics()
+                            .BuildServiceProvider()
+                            .GetRequiredService<System.Diagnostics.Metrics.IMeterFactory>()
+                    ),
+                    Microsoft.Extensions.Logging.Abstractions.NullLogger<ToolAudit>.Instance
+                )
+            ),
+        ]);
 
     private Task<PartResult> RunAsync(IToolSource? tools = null, string? timeZone = null) =>
         Harness(tools)

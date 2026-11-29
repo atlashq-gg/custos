@@ -17,7 +17,7 @@ internal sealed record ServiceCard(string Name, string Title, string? Card, bool
 /// A call of a write tool, as the service gets it after the user accepts. <paramref name="Call"/>
 /// has the name of the tool at the service and the arguments for the service: the guild, and
 /// <c>confirm</c> true. <paramref name="Shown"/> holds the text values that the question must
-/// show, and <paramref name="Ids"/> the values of the ID arguments.
+/// show, and <paramref name="Ids"/> the IDs of the arguments.
 /// </summary>
 internal sealed record WriteCall(
     string Service,
@@ -40,7 +40,7 @@ internal interface IToolSession : IAsyncDisposable
     Task<ToolResult> CallAsync(ToolCall call, CancellationToken cancellationToken);
 
     /// <summary>The write call of a call of the model, or null for a read tool.</summary>
-    WriteCall? AsWrite(ToolCall call);
+    Task<WriteCall?> AsWriteAsync(ToolCall call, CancellationToken cancellationToken);
 }
 
 /// <summary>The tools that a query can call for a user.</summary>

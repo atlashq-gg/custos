@@ -42,6 +42,30 @@
       "tools": [
         "optio_stream_notify"
       ]
+    },
+    {
+      "question": "Remind me tomorrow at 09:00 to check the depots.",
+      "tools": [
+        "optio_schedule_create"
+      ]
+    },
+    {
+      "question": "Remind the logi channel each day at 18:00 to refill the bunker base.",
+      "tools": [
+        "optio_discord_list_channels"
+      ]
+    },
+    {
+      "question": "Which reminders do I have?",
+      "tools": [
+        "optio_schedule_list"
+      ]
+    },
+    {
+      "question": "Cancel my reminder about the depots.",
+      "tools": [
+        "optio_schedule_list"
+      ]
     }
   ]
 }

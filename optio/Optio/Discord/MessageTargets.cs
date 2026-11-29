@@ -1,5 +1,6 @@
 using System.Globalization;
 using NetCord;
+using Optio.Storage;
 
 namespace Optio.Discord;
 
@@ -8,11 +9,11 @@ namespace Optio.Discord;
 internal sealed record MemberInGuild(GuildView Guild, PartialGuildUser Member);
 
 /// <summary>
-/// The checks of the targets of a message (#141), for a tool call, for a new schedule, and for
-/// each run. A message to a channel or a public thread needs the permission to send there for the
-/// user and for the bot. A role mention, silent or not, needs a mentionable role or Mention
-/// Everyone, for the user and for the bot. Each check gives null, or the cause of a refusal as a
-/// text for the model and the user.
+/// The checks and the names of the targets of a message (#141), for a tool call, for a new
+/// schedule, and for each run. A message to a channel or a public thread needs the permission to
+/// send there for the user and for the bot. A role mention, silent or not, needs a mentionable
+/// role or Mention Everyone, for the user and for the bot. Each check gives null, or the cause of
+/// a refusal as a text for the model and the user.
 /// </summary>
 internal sealed partial class MessageTargets(
     IDiscordMessenger discord,
@@ -120,6 +121,94 @@ internal sealed partial class MessageTargets(
         return other is not null ? null
             : error == Unavailable ? error
             : "The target is not a member of this guild.";
+    }
+
+    /// <summary>Null when the member can send to the target of a schedule now: a direct message
+    /// to the member, a message to a channel (<see cref="CheckMessage"/>), or a stream message
+    /// (<see cref="CheckStreamAsync"/>).</summary>
+    public Task<string?> CheckTargetAsync(
+        MemberInGuild member,
+        ScheduleTarget target,
+        CancellationToken cancellationToken
+    ) =>
+        target.Kind switch
+        {
+            ScheduleTargetKind.Direct => Task.FromResult<string?>(null),
+            ScheduleTargetKind.Channel => Task.FromResult(
+                CheckMessage(member, target.ChannelId ?? 0, target.RoleIds ?? [])
+            ),
+            ScheduleTargetKind.StreamUser => CheckStreamAsync(
+                member,
+                target.UserId ?? member.Member.Id,
+                cancellationToken
+            ),
+            _ => CheckStreamAsync(member, null, cancellationToken),
+        };
+
+    /// <summary>
+    /// The target of a schedule of <paramref name="owner"/> as a text for the owner, for example
+    /// <c>#logi, @Officers, silent</c> or <c>Stream of Alice</c>. A channel or a role that the
+    /// guild does not have shows its ID. A member whose name Optio cannot read shows as "a
+    /// member".
+    /// </summary>
+    public async Task<string> DescribeAsync(
+        ulong guild,
+        ulong owner,
+        ScheduleTarget target,
+        CancellationToken cancellationToken
+    )
+    {
+        switch (target.Kind)
+        {
+            case ScheduleTargetKind.Direct:
+                return "Direct message to you";
+            case ScheduleTargetKind.StreamGuild:
+                return "Stream of the guild";
+            case ScheduleTargetKind.StreamUser:
+                if ((target.UserId ?? owner) == owner)
+                    return "Your stream";
+                using (
+                    var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken)
+                )
+                {
+                    timeout.CancelAfter(Timeout);
+                    try
+                    {
+                        var name = await discord.NameAsync(
+                            guild,
+                            target.UserId!.Value,
+                            timeout.Token
+                        );
+                        return $"Stream of {name}";
+                    }
+                    catch (Exception e) when (!cancellationToken.IsCancellationRequested)
+                    {
+                        LogLookupFailed(logger, e, guild);
+                        return "Stream of a member";
+                    }
+                }
+        }
+
+        var known = discord.Guild(guild)?.Guild;
+        List<string> parts =
+        [
+            known is not null
+            && ChannelPermissions.Targets(known).FirstOrDefault(c => c.Id == target.ChannelId)
+                is { } channel
+                ? $"#{ChannelPermissions.Name(channel)}"
+                : string.Create(CultureInfo.InvariantCulture, $"Channel {target.ChannelId}"),
+        ];
+        foreach (var roleId in target.RoleIds ?? [])
+        {
+            parts.Add(
+                known is not null && known.Roles.TryGetValue(roleId, out var role)
+                    ? $"@{role.Name}"
+                    : string.Create(CultureInfo.InvariantCulture, $"Role {roleId}")
+            );
+        }
+        if (target.Silent)
+            parts.Add("silent");
+        return string.Join(", ", parts);
     }
 
     /// <summary>The text of a stream message: the label, and the text cut so that the message

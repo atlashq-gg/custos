@@ -78,17 +78,25 @@ public sealed class ToolSourcesTests
     public async Task Each_write_call_goes_to_the_source_of_its_service()
     {
         await using var session = await _sources.OpenAsync(User, default);
-        var label = session.AsWrite(
-            Call(FakeTools.SetLabel, """{"structure_id":"s-1","label":"Main Depot"}""")
+        var label = (
+            await session.AsWriteAsync(
+                Call(FakeTools.SetLabel, """{"structure_id":"s-1","label":"Main Depot"}"""),
+                default
+            )
         )!;
-        var note = session.AsWrite(Call("optio_note", """{"target_id":"t-1","text":"x"}"""))!;
+        var note = (
+            await session.AsWriteAsync(
+                Call("optio_note", """{"target_id":"t-1","text":"x"}"""),
+                default
+            )
+        )!;
 
         await _sources.CallWriteAsync(User, label, default);
         await _sources.CallWriteAsync(User, note, default);
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(session.AsWrite(Call("other_tool", "{}")), Is.Null);
+            Assert.That(await session.AsWriteAsync(Call("other_tool", "{}"), default), Is.Null);
             Assert.That(_mcp.Writes.Select(w => w.Call.Service), Is.EqualTo(new[] { "custos" }));
             Assert.That(_note.Calls, Is.EqualTo(1));
             Assert.That(_sources.Serves("optio") && _sources.Serves("custos"), Is.True);
