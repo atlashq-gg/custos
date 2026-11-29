@@ -79,6 +79,20 @@ public sealed class ScheduleStoreTests : IDisposable
     }
 
     [Test]
+    public async Task First_run_with_seconds_moves_to_the_next_minute()
+    {
+        var (late, _) = await CreateAsync("Late", _now.AddSeconds(75));
+        var (exact, _) = await CreateAsync("Exact", _now.AddMinutes(3));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(late!.FirstRun, Is.EqualTo(_now.AddMinutes(2)));
+            Assert.That(late.NextRun, Is.EqualTo(_now.AddMinutes(2)));
+            Assert.That(exact!.FirstRun, Is.EqualTo(_now.AddMinutes(3)));
+        }
+    }
+
+    [Test]
     public async Task Member_lists_gets_and_cancels_a_schedule_of_the_guild()
     {
         var (row, _) = await CreateAsync("Bring shirts", _now.AddHours(1));

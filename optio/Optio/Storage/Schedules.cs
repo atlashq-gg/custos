@@ -96,7 +96,8 @@ internal sealed record ScheduledRun(
 /// <summary>
 /// Reads and writes the schedules. A member has at most
 /// <see cref="OptioOptions.MaxSchedulesPerUser"/> active schedules in a guild. A recurring
-/// schedule repeats each <see cref="OptioOptions.MinRepeatMinutes"/> at most often. Each run runs
+/// schedule repeats each <see cref="OptioOptions.MinRepeatMinutes"/> at most often. Each run is at
+/// the start of a minute. Each run runs
 /// at most once: <see cref="ClaimDueAsync"/> moves the next run forward before the run.
 /// </summary>
 internal sealed class ScheduleStore(
@@ -124,12 +125,14 @@ internal sealed class ScheduleStore(
             return (null, $"The text of a schedule has 1 to {MaxText} characters.");
         if (!TimeZoneInfo.TryFindSystemTimeZoneById(schedule.TimeZone, out var zone))
             return (null, $"The time zone {schedule.TimeZone} is not known.");
-        if (schedule.FirstRun <= now)
+        // A run is at the start of a minute, so that the scheduler starts it in that minute.
+        var firstRun = Minute(schedule.FirstRun);
+        if (firstRun <= now)
             return (null, "The first run must be in the future.");
         if (schedule.Repeat == ScheduleRepeat.Hours && schedule.RepeatHours is not > 0)
             return (null, "A repeat in hours needs the number of hours.");
         var rule = new ScheduleRule(
-            schedule.FirstRun,
+            firstRun,
             schedule.Repeat,
             schedule.Repeat == ScheduleRepeat.Hours ? schedule.RepeatHours : null,
             zone
@@ -162,11 +165,11 @@ internal sealed class ScheduleStore(
                 Kind = schedule.Kind,
                 Text = schedule.Text.Trim(),
                 TimeZone = schedule.TimeZone,
-                FirstRun = schedule.FirstRun,
+                FirstRun = firstRun,
                 Repeat = schedule.Repeat,
                 RepeatHours = rule.RepeatHours,
                 State = ScheduleState.Active,
-                NextRun = schedule.FirstRun,
+                NextRun = firstRun,
                 CreatedAt = now,
             };
             db.Schedules.Add(row);
@@ -181,6 +184,14 @@ internal sealed class ScheduleStore(
                 db.Entry(row).State = EntityState.Detached;
             }
         }
+    }
+
+    /// <summary>The start of the minute of <paramref name="time"/>, or of the next minute when
+    /// it has seconds.</summary>
+    internal static DateTimeOffset Minute(DateTimeOffset time)
+    {
+        var rest = time.Ticks % TimeSpan.TicksPerMinute;
+        return rest == 0 ? time : time.AddTicks(TimeSpan.TicksPerMinute - rest);
     }
 
     /// <summary>The schedules of a guild that are active, of one member or of all, by the next

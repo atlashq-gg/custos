@@ -177,7 +177,7 @@ public sealed class OptioOptions : IValidatableObject
     /// <summary>How often the scheduler looks for due schedules. A run can start this
     /// late.</summary>
     [Range(1, 300)]
-    public int SchedulePollSeconds { get; set; } = 15;
+    public int SchedulePollSeconds { get; set; } = 30;
 
     /// <summary>The default pool of a guild: the tokens of all its members in one hour. An
     /// operator limit of the guild replaces it. Without either, a guild has no pool.</summary>

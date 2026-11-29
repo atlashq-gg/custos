@@ -142,6 +142,7 @@ Each request to the model gives four token counts: the input, the output, the in
 A member can have schedules in a guild ([#141](https://github.com/atlashq-gg/custos/issues/141)). A schedule is a reminder, a text that Optio sends at a time, or a question that Optio asks for the member at a time. Optio keeps the schedules in the table `schedules`.
 
 - Each schedule has an ID of 8 lowercase letters and digits, for example `k7m2q9xa`.
+- Each run is at the start of a minute. Optio moves a first run with seconds forward to the next minute. With the default `SchedulePollSeconds`, a run starts in the first 30 seconds of its minute.
 - A schedule runs one time, or repeats each day, each week, or each N hours. A daily or weekly schedule keeps the local time of its first run in its IANA time zone. A change of daylight saving time does not move it.
 - A member has at most `MaxSchedulesPerUser` active schedules in a guild. A schedule repeats each `MinRepeatMinutes` at most often.
 - The scheduler of each instance looks for due runs each `SchedulePollSeconds`. Each due run goes to one instance.
@@ -240,7 +241,7 @@ The section `Optio` in `appsettings.json` or environment variables (`Optio__Publ
 | `UsageRetentionDays` | `90` | How long Optio keeps the usage rows, from 1 to 3650 days. |
 | `MaxSchedulesPerUser` | `10` | The active schedules of one member in one guild, from 1 to 1000. |
 | `MinRepeatMinutes` | `60` | The shortest interval of a recurring schedule, from 1 to 10080 minutes. |
-| `SchedulePollSeconds` | `15` | How often the scheduler looks for due runs, from 1 to 300 seconds. A run can start this late. |
+| `SchedulePollSeconds` | `30` | How often the scheduler looks for due runs, from 1 to 300 seconds. A run can start this late. |
 | `GuildTokensPerHour` | (none) | The default pool of a guild: the tokens of all its members in one hour. |
 | `UserTokensPerHour` | (none) | The default cap of a user: the tokens of the user in all guilds in one hour. |
 | `OperatorGuildId` | (none) | The guild of the operators, the only guild with `/optioctl`. Without it, Optio has no `/optioctl`. |
