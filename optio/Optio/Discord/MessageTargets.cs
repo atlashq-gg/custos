@@ -97,6 +97,38 @@ internal sealed partial class MessageTargets(
         return null;
     }
 
+    /// <summary>
+    /// Null when the member can send a stream message to <paramref name="target"/>, or to each
+    /// member of the guild with no target. A message to another member needs only that the target
+    /// is a member of the guild. A message to the guild needs Mention Everyone.
+    /// </summary>
+    public async Task<string?> CheckStreamAsync(
+        MemberInGuild member,
+        ulong? target,
+        CancellationToken cancellationToken
+    )
+    {
+        if (target is not { } user)
+        {
+            return ChannelPermissions.CanNotifyGuild(member.Guild.Guild, member.Member)
+                ? null
+                : "The user needs the permission Mention Everyone for a message to the guild.";
+        }
+        if (user == member.Member.Id)
+            return null;
+        var (other, error) = await MemberAsync(member.Guild.Guild.Id, user, cancellationToken);
+        return other is not null ? null
+            : error == Unavailable ? error
+            : "The target is not a member of this guild.";
+    }
+
+    /// <summary>The text of a stream message: the label, and the text cut so that the message
+    /// has at most <see cref="MaxText"/> characters (spec/05-stream.md).</summary>
+    public static string StreamText(string label, string text) =>
+        label.Length + text.Length <= MaxText
+            ? label + text
+            : label + text[..(MaxText - label.Length - 1)] + "…";
+
     /// <summary>The text of a message of <paramref name="user"/> to others: the name of the user
     /// as a mention that notifies nobody, the role mentions, and the text.</summary>
     public static string Content(

@@ -34,6 +34,9 @@ internal interface IDiscordMessenger
         CancellationToken cancellationToken
     );
 
+    /// <summary>The name that the guild shows for a member.</summary>
+    Task<string> NameAsync(ulong guild, ulong user, CancellationToken cancellationToken);
+
     /// <summary>Sends a message to a channel or a thread. Only the roles in
     /// <paramref name="mentions"/> get a notification, and none with
     /// <paramref name="silent"/>.</summary>
@@ -107,6 +110,20 @@ internal sealed class DiscordMessenger(DiscordGateway gateway) : IDiscordMesseng
         [
             .. users.Select(u => new MemberName(u.Id, u.Nickname ?? u.GlobalName ?? u.Username)),
         ];
+    }
+
+    public async Task<string> NameAsync(
+        ulong guild,
+        ulong user,
+        CancellationToken cancellationToken
+    )
+    {
+        var member = await Client.Rest.GetGuildUserAsync(
+            guild,
+            user,
+            cancellationToken: cancellationToken
+        );
+        return member.Nickname ?? member.GlobalName ?? member.Username;
     }
 
     public Task SendAsync(

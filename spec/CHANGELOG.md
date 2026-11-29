@@ -17,5 +17,5 @@ First version. It has no minor or patch versions.
 - Stream message of the kind `notice`: a note of the service to the user.
 - Query response `409` for a full conversation, with the problem type `urn:custos:problem:conversation-full`. The query responses `403` and `429` also cover the access to the query and the limits of the service.
 - Optional members `time_zone` (IANA) and `locale` (BCP 47) of the query.
-- Stream message of the kind `reminder`: a message at a time that a user set before.
+- Stream message of the kind `reminder`: a message of a user, for example a reminder at a time that the user set before.
 - Query response `403` for a user with a timeout, with the problem type `urn:custos:problem:member-timeout`.
