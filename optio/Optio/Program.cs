@@ -2,6 +2,7 @@ using System.Text.Json;
 using Optio;
 using Optio.Discord;
 using Optio.Endpoints;
+using Optio.Grants;
 using Optio.Queries;
 using Optio.Storage;
 using Optio.Streams;
@@ -43,7 +44,8 @@ builder
     .AddOptioStorage()
     .AddOptioDiscord()
     .AddOptioStream()
-    .AddOptioQuery();
+    .AddOptioQuery()
+    .AddOptioGrant();
 
 var app = builder.Build();
 
@@ -57,6 +59,7 @@ app.MapClientMetadata();
 app.MapUploads();
 app.MapStream();
 app.MapQuery();
+app.MapGrant();
 app.MapHealth();
 
 LogStarting(app.Logger, OptioVersion.Value);

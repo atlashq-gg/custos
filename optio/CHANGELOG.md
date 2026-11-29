@@ -4,6 +4,7 @@
 
 ### Upgrade
 
+- For the offline grant, set `GrantKeys` (for example `/run/secrets/Optio__GrantKeys__0`, from `openssl rand -base64 32`). Without a key, Optio has no grant.
 - Before the upgrade, add a query role in each guild with `/optioadmin access add`. With no query role, only the administrators of a guild can ask Optio a question.
 - The query needs the database (`ConnectionStrings:optio`).
 - Remove `MaxQueriesPerHour` and `MaxConversationBytes` from the configuration. Optio no longer reads them.
@@ -11,6 +12,7 @@
 
 ### Changes
 
+- The offline grant of a user ([ADR 0009](../docs/adr/0009-optio-keeps-an-offline-grant-of-the-user.md)). `/optio grant` gives a link for the code flow of the client `optio`, and `/optio revoke` deletes and revokes the grant. Optio keeps the offline token encrypted in the new table `user_grants`, with the keys of the new option `GrantKeys`. The new endpoints are `GET /grant` and `GET /grant/callback`.
 - Keycloak: [step 5](../deploy/keycloak/README.md#5-client-optio) changed. The client `optio` has the standard flow, the redirect URI of the grant callback of Optio, PKCE with `S256`, and the optional client scopes `offline_access` and `custos:client`. Optio uses them for the offline grant of a user ([#141](https://github.com/atlashq-gg/custos/issues/141)). Step 2 and step 8 name the grant too.
 - [deploy/nats/nats.conf](../deploy/nats/nats.conf): the user `optio` no longer has `$JS.API.STREAM.INFO.KV_OPTIO_QUERIES` and `$JS.API.CONSUMER.DELETE.KV_OPTIO_QUERIES.>`. Optio does not use them. A broker with the old file still works.
 - The settings of a guild are one versioned document, as in the Server. It holds the roles that can ask Optio a question, the text of the guild and of each role for the system prompt, and the tokens in one hour for each role and each member. The migration moves the prompt of each guild into the document. Two changes at the same time both stay.

@@ -5,9 +5,9 @@ namespace Optio.Storage;
 
 /// <summary>
 /// The database of Optio, PostgreSQL. It holds the settings of Optio for each guild, the operator
-/// limits, the token use of the queries, and the schedules of the members, and no records of a
-/// domain service. The names of
-/// tables and columns are in snake_case.
+/// limits, the token use of the queries, the schedules of the members, and the encrypted offline
+/// grants of the users. It holds no records of a domain service. The names of tables and columns
+/// are in snake_case.
 /// </summary>
 public sealed class OptioDbContext(DbContextOptions<OptioDbContext> options) : DbContext(options)
 {
@@ -21,6 +21,8 @@ public sealed class OptioDbContext(DbContextOptions<OptioDbContext> options) : D
     public DbSet<OperatorLimitRow> OperatorLimits => Set<OperatorLimitRow>();
 
     public DbSet<ScheduleRow> Schedules => Set<ScheduleRow>();
+
+    public DbSet<Grants.UserGrantRow> UserGrants => Set<Grants.UserGrantRow>();
 
     /// <summary>Adds the options that Optio and the design-time factory share.</summary>
     public static void Configure(DbContextOptionsBuilder options) =>
@@ -66,6 +68,13 @@ public sealed class OptioDbContext(DbContextOptions<OptioDbContext> options) : D
             e.Property(s => s.Targets).HasColumnType("jsonb").HasDefaultValueSql("'[]'::jsonb");
             e.HasIndex(s => new { s.State, s.NextRun });
             e.HasIndex(s => new { s.GuildId, s.UserId });
+        });
+        model.Entity<Grants.UserGrantRow>(e =>
+        {
+            e.ToTable("user_grants");
+            e.HasKey(g => g.UserId);
+            e.Property(g => g.UserId).ValueGeneratedNever();
+            e.Property(g => g.Subject).HasMaxLength(255);
         });
     }
 }

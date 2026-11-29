@@ -61,16 +61,7 @@ internal sealed partial class TokenExchange(
                 }
             ),
         };
-        // RFC 6749 section 2.3.1: the client ID and the secret are form-encoded before Base64.
-        request.Headers.Authorization = new AuthenticationHeaderValue(
-            "Basic",
-            Convert.ToBase64String(
-                Encoding.UTF8.GetBytes(
-                    $"{Uri.EscapeDataString(o.OptioClientId)}:"
-                        + Uri.EscapeDataString(o.OptioClientSecret)
-                )
-            )
-        );
+        request.Headers.Authorization = ClientAuthentication(o);
 
         using var response = await http.SendAsync(request, cancellationToken);
         if (!response.IsSuccessStatusCode)
@@ -94,6 +85,19 @@ internal sealed partial class TokenExchange(
             cache.Set(key, accessToken, lifetime);
         return accessToken;
     }
+
+    /// <summary>The authentication of the client optio at the authorization server. RFC 6749
+    /// section 2.3.1: the client ID and the secret are form-encoded before Base64.</summary>
+    public static AuthenticationHeaderValue ClientAuthentication(OptioOptions options) =>
+        new(
+            "Basic",
+            Convert.ToBase64String(
+                Encoding.UTF8.GetBytes(
+                    $"{Uri.EscapeDataString(options.OptioClientId)}:"
+                        + Uri.EscapeDataString(options.OptioClientSecret)
+                )
+            )
+        );
 
     private static string CacheKey(string subjectToken, string scope)
     {
