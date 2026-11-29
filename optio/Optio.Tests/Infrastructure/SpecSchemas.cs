@@ -29,6 +29,8 @@ internal static class SpecSchemas
 
     public static void AssertMessage(JsonElement document) => AssertValid(Message.Value, document);
 
+    public static void AssertQuery(JsonElement document) => AssertValid(Query.Value, document);
+
     public static void AssertQueryState(JsonElement document) =>
         AssertValid(QueryState.Value, document);
 

@@ -7,7 +7,17 @@
   "properties": {
     "reference": { "$ref": "#/$defs/reference" },
     "text": { "type": "string", "minLength": 1, "maxLength": 500 },
-    "new_conversation": { "type": "boolean" }
+    "new_conversation": { "type": "boolean" },
+    "time_zone": {
+      "type": "string",
+      "maxLength": 64,
+      "pattern": "^[A-Za-z][A-Za-z0-9_+-]*(/[A-Za-z0-9_+-]+)*$"
+    },
+    "locale": {
+      "type": "string",
+      "maxLength": 35,
+      "pattern": "^[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8})*$"
+    }
   },
   "not": { "required": ["action"] },
   "$defs": {

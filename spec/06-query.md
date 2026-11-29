@@ -42,9 +42,12 @@ The schema of the body is [schemas/query.schema.json](schemas/query.schema.json)
 | `reference` | string | yes | The reference of the query. Custos makes it: 8 to 64 letters, digits, or `-`. Custos SHOULD use a random UUID. |
 | `text` | string | yes | The question of the user, 1 to 500 characters. |
 | `new_conversation` | boolean | no | `true` starts the query with no context from earlier queries. The default is `false`. |
+| `time_zone` | string | no | The time zone of the user as an IANA name, for example `Europe/Oslo`. 64 characters at most. |
+| `locale` | string | no | The locale of the user as a BCP 47 tag, for example `nb-NO`. 35 characters at most. |
 
 - A second send with the reference of a query is the same query. The service gives the same response as to the first send, with the current state. It does not start a second query.
 - The service SHOULD respond in 1 second. It MUST NOT wait for the answer before it responds.
+- Custos SHOULD send `time_zone` and `locale` when it can detect them. The service MAY use them, for example for the times in the answer. A service that does not know the zone or the locale ignores it.
 
 ### Conversation
 
@@ -104,7 +107,7 @@ The response to a query is `202`. The response to an action is `200`. The body o
 | `202` | The service accepted the query. | Show the state. Show the messages of the query from the stream. |
 | `400` | The body is not valid. | Report the error. Do not send the same body again. |
 | `401` | The token is missing or not valid. | Do the challenge steps in [02-authentication.md](02-authentication.md#challenge). |
-| `403` | The service answers no query of this user, for example because the token names no session, or the user has no access to the query. | Report the error. |
+| `403` | The service answers no query of this user, for example because the token names no session, the user has no access to the query, or the user has a timeout. | Report the error. |
 | `404` | The endpoint does not exist, or the client has no query with this reference. | For a query, get the discovery document again. For an action, remove the query. |
 | `409` | The service refuses the query: another client of the user has an open query, or the conversation is full. Or the service refuses the action: the state does not permit it, or a different action won. | Report the error. After an action, show the state from the stream. |
 | `429` | The user or the guild reached a limit of the service. The response MUST have a `Retry-After` header. | Report the error with the time in `Retry-After`. |
@@ -118,6 +121,7 @@ A problem `type` identifies a cause only where the status alone does not. The se
 
 | Status | Type | Cause | Action of Custos |
 |---|---|---|---|
+| `403` | `urn:custos:problem:member-timeout` | A moderator gave the user a timeout. The service answers no query of the user until the timeout ends. | Report the error. |
 | `409` | `urn:custos:problem:conversation-full` | The conversation of the client is full. The service answers no more queries in it. | Report the error. The user can send the query again with `new_conversation` `true`. |
 
 ## Messages
