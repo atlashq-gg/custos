@@ -1,6 +1,7 @@
 using Optio.Discord;
 using Optio.Events;
 using Optio.Harness;
+using Optio.Schedules;
 using Optio.Storage;
 
 namespace Optio.Queries;
@@ -40,6 +41,9 @@ internal static class QuerySetup
         builder.Services.AddSingleton<IInternalTool, DiscordTools.FindMember>();
         builder.Services.AddSingleton<IInternalTool, DiscordTools.DirectMe>();
         builder.Services.AddSingleton<IInternalTool, DiscordTools.SendMessage>();
+        builder.Services.AddSingleton<IReminderPublisher, ReminderPublisher>();
+        builder.Services.AddSingleton<IInternalTool, StreamNotify>();
+        builder.Services.AddSingleton<IScheduleRunner, ScheduleRunner>();
         builder.Services.AddSingleton<InternalToolSource>();
         builder.Services.AddSingleton<IToolSource>(services => new ToolSources([
             services.GetRequiredService<McpToolSource>(),
@@ -51,6 +55,8 @@ internal static class QuerySetup
         builder.Services.AddSingleton<QueryStore>();
         builder.Services.AddSingleton<QueryService>();
         builder.Services.AddHostedService(services => services.GetRequiredService<QueryService>());
+        builder.Services.AddSingleton<Scheduler>();
+        builder.Services.AddHostedService(services => services.GetRequiredService<Scheduler>());
         return builder;
     }
 }

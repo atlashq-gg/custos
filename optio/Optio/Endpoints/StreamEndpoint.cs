@@ -222,7 +222,7 @@ internal static partial class StreamEndpoint
                             await WriteAsync(
                                 response,
                                 position,
-                                new StreamMessage("event", e.Text, e.Reference, e.Source),
+                                new StreamMessage(e.Kind, e.Text, e.Reference, e.Source),
                                 open.Token
                             );
                         }

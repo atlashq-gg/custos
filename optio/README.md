@@ -105,6 +105,7 @@ The internal Discord tools act for the user of the query in the guild of the que
 | `optio_discord_find_member` | read | The members whose name starts with a text, 10 at most, with their IDs. |
 | `optio_discord_dm_me` | write | A direct message to the user who asks. No tool sends a direct message to another user. |
 | `optio_discord_send_message` | write | A message to a text channel or a public thread, with role mentions, silent or not. |
+| `optio_stream_notify` | write | A stream message of the kind `reminder` to one member of the guild, or to each member. With no target, it goes to the user who asks. |
 
 Optio examines the permissions of Discord before each message:
 
@@ -112,6 +113,8 @@ Optio examines the permissions of Discord before each message:
 - A role mention, silent or not, needs a mentionable role or Mention Everyone, for the user and for the bot.
 - NetCord, the Discord library of Optio, calculates the permissions from the roles and the overwrites of the channel. A thread has the permissions of its parent channel. The owner and an administrator have each permission.
 - A message to a channel starts with `Message from @user:`. The mention of the user notifies nobody. Only the roles of the call get a notification, never `@everyone`, `@here`, or a user in the text.
+- A stream message to another member needs only that the target is a member of the guild. A stream message to the guild needs Mention Everyone. Optio publishes it as a producer with the source `optio` ([docs/producers.md](docs/producers.md)).
+- A message to another member starts with `Message from <name>:`, and a stream message is cut to 500 characters.
 - A text has 1 to 500 characters.
 
 ## Access and limits
@@ -170,6 +173,21 @@ A member can have schedules in a guild ([#141](https://github.com/atlashq-gg/cus
 - Each run runs at most once. Optio moves the next run forward before the run starts. Thus a run that fails, or that a stop of Optio interrupts, does not run again.
 - After a stop of Optio, a recurring schedule that missed runs runs one time. Then it continues at its next time.
 - Each run writes a line to the log, with the outcome.
+
+The run of a reminder sends its text to each target of the schedule. A reminder with no target is a direct message to its owner.
+
+| Target | Text |
+|---|---|
+| A direct message to the owner | `Reminder: <text>` |
+| A text channel or a public thread, with roles to mention, silent or not | `Reminder from @owner: <roles> <text>` |
+| The stream of the owner | `Reminder: <text>` |
+| The stream of another member | `Reminder from <name>: <text>` |
+| The stream of each member of the guild | `Reminder from <name>: <text>` |
+
+- At each run, Optio examines the permissions of the owner and of the bot again, as for a [Discord tool](#discord-tools). A target that they do not permit now gets nothing.
+- The owner gets a direct message for the targets that failed, with the cause of each.
+- The outcome of a run is `ok`, `partial` when some targets failed, or `failed`.
+- A stream reminder has the reference `schedule:<id>`, so that the next run of the schedule replaces it.
 
 ## Settings of a guild
 

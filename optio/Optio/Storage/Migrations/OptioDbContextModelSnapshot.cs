@@ -211,6 +211,13 @@ namespace Optio.Storage.Migrations
                         .HasColumnType("character varying(10)")
                         .HasColumnName("state");
 
+                    b.Property<string>("Targets")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("targets")
+                        .HasDefaultValueSql("'[]'::jsonb");
+
                     b.Property<string>("Text")
                         .IsRequired()
                         .HasMaxLength(500)

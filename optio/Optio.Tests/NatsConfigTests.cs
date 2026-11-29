@@ -1,4 +1,5 @@
 using NATS.Client.JetStream;
+using NATS.Client.JetStream.Models;
 using Optio.Events;
 using Optio.Tests.Infrastructure;
 
@@ -51,7 +52,35 @@ public sealed class NatsConfigTests
     }
 
     [Test]
-    public async Task Optio_cannot_publish_an_event()
+    public async Task Optio_publishes_a_reminder_below_its_own_source()
+    {
+        await using var optio = _broker.Connect("optio");
+        await new ReminderPublisher(optio, TimeProvider.System).PublishAsync(
+            1,
+            2,
+            "Reminder: bring shirts",
+            "schedule:k7m2q9xa",
+            default
+        );
+        await using var admin = _broker.Connect("admin");
+        var stream = await new NatsJSContext(admin).GetStreamAsync(NatsBroker.Stream);
+        var subject = "events.optio.1.reminder.sent";
+
+        var message = await stream.GetAsync(new StreamMsgGetRequest { LastBySubj = subject });
+        var read = ProducerEvent.Parse(subject, 1, message.Message.Data);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(read?.Kind, Is.EqualTo("reminder"));
+            Assert.That(read?.Text, Is.EqualTo("Reminder: bring shirts"));
+            Assert.That(read?.Reference, Is.EqualTo("schedule:k7m2q9xa"));
+            Assert.That(read?.Policy.Users, Is.EqualTo(new[] { 2UL }));
+            Assert.That(read?.Policy.Roles, Is.Empty);
+        }
+    }
+
+    [Test]
+    public async Task Optio_cannot_publish_an_event_of_another_source()
     {
         await using var optio = _broker.Connect("optio");
 

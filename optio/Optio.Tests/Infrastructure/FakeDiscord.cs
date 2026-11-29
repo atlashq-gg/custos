@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using NetCord;
 using Optio.Discord;
+using Optio.Events;
 using static Optio.Tests.Infrastructure.DiscordModels;
 
 namespace Optio.Tests.Infrastructure;
@@ -74,6 +75,11 @@ internal sealed class FakeMessenger : IDiscordMessenger
         CancellationToken cancellationToken
     ) => Task.FromResult<IReadOnlyList<MemberName>>([new MemberName(FakeMembers.Owner, "Owen")]);
 
+    public bool DirectFails { get; set; }
+
+    public Task<string> NameAsync(ulong guild, ulong user, CancellationToken cancellationToken) =>
+        Task.FromResult(user == FakeMembers.Reader ? "Rea" : "Owen");
+
     public Task SendAsync(
         ulong channel,
         string content,
@@ -88,7 +94,32 @@ internal sealed class FakeMessenger : IDiscordMessenger
 
     public Task DirectAsync(ulong user, string content, CancellationToken cancellationToken)
     {
+        if (DirectFails)
+            throw new HttpRequestException("Discord did not answer.");
         Direct.Enqueue((user, content));
+        return Task.CompletedTask;
+    }
+}
+
+/// <summary>The stream for the tests: it keeps each reminder.</summary>
+internal sealed class FakePublisher : IReminderPublisher
+{
+    public ConcurrentQueue<(
+        ulong Guild,
+        ulong? User,
+        string Text,
+        string? Reference
+    )> Published { get; } = new();
+
+    public Task PublishAsync(
+        ulong guild,
+        ulong? user,
+        string text,
+        string? reference,
+        CancellationToken cancellationToken
+    )
+    {
+        Published.Enqueue((guild, user, text, reference));
         return Task.CompletedTask;
     }
 }
