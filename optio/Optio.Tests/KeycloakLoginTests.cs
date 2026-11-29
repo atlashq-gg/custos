@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -14,6 +15,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Optio.Endpoints;
+using Optio.Grants;
 using Optio.Tests.Infrastructure;
 using Optio.Tokens;
 
@@ -23,8 +25,9 @@ namespace Optio.Tests;
 /// The logins against Keycloak with the development realm. The login of
 /// spec/02-authentication.md: Keycloak gets the Client ID Metadata Document of Custos from Optio,
 /// and Optio exchanges the token of Custos for a token of the upload API. The offline grant of a
-/// user to Optio (#141): a refresh of the offline token gives a token that Optio can exchange.
-/// The browser part is done with plain HTTP requests. Needs Docker.
+/// user to Optio (#141): a refresh of the offline token gives a token that Optio can exchange,
+/// and the user gives and revokes the grant through the endpoints of Optio. The browser part is
+/// done with plain HTTP requests. Needs Docker.
 /// </summary>
 [Category("Integration")]
 public sealed partial class KeycloakLoginTests
@@ -214,6 +217,99 @@ public sealed partial class KeycloakLoginTests
             Assert.That(revocation.StatusCode, Is.EqualTo(HttpStatusCode.OK));
             Assert.That(after.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
         }
+    }
+
+    [Test]
+    public async Task User_gives_and_revokes_the_grant_through_optio()
+    {
+        using var http = new HttpClient(new CookieJar());
+        var grants = _optio.Services.GetRequiredService<GrantFlow>();
+        var user = ulong.Parse(DevDiscordId, CultureInfo.InvariantCulture);
+
+        var first = await GrantAsync(http, grants.Link(user));
+        var firstToken = await StoredTokenAsync(user);
+        // A second grant in the same browser session replaces the first, and still works.
+        var second = await GrantAsync(http, grants.Link(user));
+        var secondToken = await StoredTokenAsync(user);
+        var other = await GrantAsync(http, grants.Link(user + 1));
+        var otherToken = await StoredTokenAsync(user + 1);
+        // The login of the user on the link of another user does not end the own grant.
+        var refreshed = await RefreshAsync(http, secondToken!);
+        using var broken = await http.GetAsync($"http://localhost:{_port}/grant?s=v1.x.y.z");
+        var revoked = await grants.RevokeAsync(user, default);
+        var afterRevoke = await RefreshAsync(http, secondToken!);
+        var again = await grants.RevokeAsync(user, default);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(first, Does.Contain("Optio has your grant"));
+            Assert.That(Payload(firstToken!).GetProperty("typ").GetString(), Is.EqualTo("Offline"));
+            Assert.That(second, Does.Contain("Optio has your grant"));
+            Assert.That(secondToken, Is.Not.EqualTo(firstToken));
+            Assert.That(refreshed, Is.EqualTo(HttpStatusCode.OK));
+            Assert.That(other, Does.Contain("a different user"));
+            Assert.That(otherToken, Is.Null);
+            Assert.That(broken.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+            Assert.That(await broken.Content.ReadAsStringAsync(), Does.Contain("not valid"));
+            Assert.That(revoked, Is.True);
+            Assert.That(afterRevoke, Is.EqualTo(HttpStatusCode.BadRequest));
+            Assert.That(again, Is.False);
+        }
+    }
+
+    /// <summary>The way of a browser from a grant link to the page of the callback. Keycloak
+    /// shows the login form only when the browser has no session.</summary>
+    private async Task<string> GrantAsync(HttpClient http, string link)
+    {
+        using var start = await http.GetAsync(link);
+        Assert.That(start.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
+        using var authorize = await http.GetAsync(start.Headers.Location);
+        var callback =
+            authorize.StatusCode == HttpStatusCode.Found
+                ? authorize.Headers.Location!.ToString()
+                : await PostFormAsync(
+                    http,
+                    FormAction(await authorize.Content.ReadAsStringAsync()),
+                    new() { ["username"] = "dev", ["password"] = "dev" }
+                );
+        Assert.That(callback, Does.StartWith(GrantRedirect));
+        using var page = await http.GetAsync(callback);
+        return await page.Content.ReadAsStringAsync();
+    }
+
+    /// <summary>The offline token that Optio keeps for the user, decrypted, or null.</summary>
+    private async Task<string?> StoredTokenAsync(ulong user)
+    {
+        await using var scope = _optio.Services.CreateAsyncScope();
+        var grant = await scope
+            .ServiceProvider.GetRequiredService<GrantStore>()
+            .GetAsync(user, default);
+        return grant is null
+            ? null
+            : _optio
+                .Services.GetRequiredService<GrantCipher>()
+                .Decrypt(grant.Token, GrantFlow.Context(user));
+    }
+
+    /// <summary>The status of a refresh of an offline token by the client optio.</summary>
+    private async Task<HttpStatusCode> RefreshAsync(HttpClient http, string token)
+    {
+        var openid = await http.GetFromJsonAsync<JsonElement>(
+            $"{KeycloakOrigin}/realms/{Realm}/.well-known/openid-configuration"
+        );
+        using var response = await http.PostAsync(
+            openid.GetProperty("token_endpoint").GetString(),
+            new FormUrlEncodedContent(
+                new Dictionary<string, string>
+                {
+                    ["client_id"] = "optio",
+                    ["client_secret"] = OptioFactory.Secret,
+                    ["grant_type"] = "refresh_token",
+                    ["refresh_token"] = token,
+                }
+            )
+        );
+        return response.StatusCode;
     }
 
     /// <summary>A request of the client optio to the token endpoint. Gives the
@@ -427,6 +523,12 @@ public sealed partial class KeycloakLoginTests
             builder.UseSetting("Optio:Scopes:1", "custos:client");
             builder.UseSetting("Optio:OptioClientSecret", OptioFactory.Secret);
             builder.UseSetting("Optio:UploadApiUrl", "http://server.test/api/v1/uploads");
+            builder.UseSetting("ConnectionStrings:optio", Postgres.NewDatabase());
+            builder.UseSetting("Optio:GrantKeys:0", Convert.ToBase64String(new byte[32]));
+            builder.UseSetting("Optio:McpServices:0:Name", "custos");
+            builder.UseSetting("Optio:McpServices:0:Url", ServerResource);
+            builder.UseSetting("Optio:McpServices:0:ReadScope", "custos:read");
+            builder.UseSetting("Optio:McpServices:0:WriteScope", "custos:write");
             builder.ConfigureTestServices(services =>
                 services
                     .AddHttpClient<UploadRelay>()

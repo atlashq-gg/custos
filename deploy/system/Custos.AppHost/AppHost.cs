@@ -165,7 +165,9 @@ if (OptionalParameter("claude-api-key", secret: true) is { } claudeApiKey)
             ReferenceExpression.Create($"{server.GetEndpoint("http")}/mcp")
         )
         .WithEnvironment("Optio__McpServices__0__ReadScope", "custos:read")
-        .WithEnvironment("Optio__McpServices__0__WriteScope", "custos:write");
+        .WithEnvironment("Optio__McpServices__0__WriteScope", "custos:write")
+        // A fixed key of development for the offline grants: the database lasts one run.
+        .WithEnvironment("Optio__GrantKeys__0", "ZGV2ZWxvcG1lbnQga2V5IG9mIHRoZSBncmFudHMhISE=");
 }
 
 // The tunnel serves only an endpoint that a container references. This reference also gives the

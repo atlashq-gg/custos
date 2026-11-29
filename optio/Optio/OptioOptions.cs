@@ -196,6 +196,12 @@ public sealed class OptioOptions : IValidatableObject
     /// <summary>The roles of the operator guild that may use <c>/optioctl</c>.</summary>
     public long[] OperatorRoleIds { get; set; } = [];
 
+    /// <summary>The keys of the offline grants of the users (ADR 0009), each 256 bits in Base64.
+    /// The first key encrypts, and each key decrypts. Keep each key in
+    /// <c>/run/secrets/Optio__GrantKeys__0</c> and the next files. Without a key, Optio has no
+    /// grant.</summary>
+    public string[] GrantKeys { get; set; } = [];
+
     /// <summary>The data annotations do not reach the items of a list: this examines each MCP
     /// service, and that each has its own name.</summary>
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
@@ -217,6 +223,13 @@ public sealed class OptioOptions : IValidatableObject
         }
         if (OperatorGuildId is not null && OperatorRoleIds.Length == 0)
             yield return new ValidationResult("The operator guild needs an operator role.");
+        if (GrantKeys.Any(k => Grants.GrantCipher.Key(k) is null))
+            yield return new ValidationResult("Each grant key is 32 bytes in Base64.");
+        if (
+            GrantKeys.Select(k => Grants.GrantCipher.Key(k)?.Id).Distinct().Count()
+            < GrantKeys.Length
+        )
+            yield return new ValidationResult("Each grant key needs its own value.");
     }
 
     public TimeSpan FollowUpWindow => TimeSpan.FromMinutes(FollowUpMinutes);

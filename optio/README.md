@@ -23,6 +23,7 @@ Optio has the stream only with the parameter `optio-discord-token`, and the quer
 | `POST /api/v1/uploads` | The upload ([spec](../spec/03-upload.md)), relayed to the upload API of the server. |
 | `GET /api/v1/stream` | The stream ([spec](../spec/05-stream.md)). Only when the stream is configured. |
 | `POST /api/v1/query` | The query ([spec](../spec/06-query.md)). Only when the query is configured. |
+| `GET /grant`, `GET /grant/callback` | The offline grant of a user ([Grant](#grant)). Only when the grant is configured. |
 | `GET /health/alive`, `GET /health/ready` | The health checks. |
 
 ## Upload
@@ -207,6 +208,24 @@ A user makes, lists, and cancels the own reminders in a query, with the internal
 - The create examines the permissions of each target after the user accepts. The run examines them again.
 - A user cancels only the own schedules.
 
+## Grant
+
+A scheduled query runs when its user is not there. Optio then needs a lasting grant of the user ([ADR 0009](../docs/adr/0009-optio-keeps-an-offline-grant-of-the-user.md)). Optio uses the grant only for the scheduled queries of the user.
+
+1. The user sends `/optio grant` in Discord. Optio replies with a link that works for 10 minutes.
+2. The link goes to `GET /grant`, which sends the browser to Keycloak for the code flow of the client `optio` with PKCE.
+3. The user logs in. Keycloak sends the browser to `GET /grant/callback`.
+4. Optio gets the tokens. It refuses a token whose `discord_id` is not the user of the link. Then it keeps the offline token, and shows a page.
+
+- The grant requests the scopes of Custos (`Scopes`), `offline_access`, and the read scope and the write scope of each service of `McpServices`. A new service needs a new grant from each user.
+- One grant for each user, for each guild. A new grant replaces the earlier one.
+- `/optio grant` needs the query access of the guild. The reply shows the date of the current grant.
+- `/optio revoke` deletes the grant, and revokes its offline token at Keycloak. The user can also end the offline session in the account console of Keycloak.
+- The table `user_grants` holds the offline token as a JWE in the compact serialization (RFC 7516), with direct encryption by AES-256-GCM. Its protected header holds the algorithm (`"alg":"dir"`, `"enc":"A256GCM"`) and the key ID `kid`: the JWK thumbprint of the key (RFC 7638). The user ID is the JWE AAD, so a value does not work in the row of another user.
+- The keys come from `GrantKeys`, not from the database. The first key encrypts, and each key decrypts. To change the key, put the new key first and keep the old key after it. A grant that the old key encrypts works until the user gives it again. A lost key ends each grant.
+- A grant with no use for the Offline Session Idle time of the realm ends ([Keycloak setup](../deploy/keycloak/README.md#2-realm-settings)).
+- Without a key, the database, or an MCP service, Optio has no grant. `/optio grant` then replies that the grant is not available.
+
 ## Settings of a guild
 
 The database of Optio holds one settings document for each guild. Its members are in PascalCase, and each ID is a string. A guild without a document has the default.
@@ -303,6 +322,7 @@ The section `Optio` in `appsettings.json` or environment variables (`Optio__Publ
 | `UserTokensPerHour` | (none) | The default cap of a user: the tokens of the user in all guilds in one hour. |
 | `OperatorGuildId` | (none) | The guild of the operators, the only guild with `/optioctl`. Without it, Optio has no `/optioctl`. |
 | `OperatorRoleIds` | `[]` | The roles of the operator guild that can use `/optioctl`. `OperatorGuildId` needs one or more. |
+| `GrantKeys` | `[]` | The keys of the offline grants, each 32 bytes in Base64. The first key encrypts. Keep them in `/run/secrets/Optio__GrantKeys__0` and the next files. Without a key, Optio has no grant. |
 
 The connection string of the database is `ConnectionStrings:optio` (`ConnectionStrings__optio`), for PostgreSQL. Optio applies its migrations when it starts. Without it, Optio has no settings of a guild, no usage rows, no commands, and no query.
 

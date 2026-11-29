@@ -188,18 +188,18 @@ public sealed class UsageReportTests
     public void Member_command_is_for_each_member_of_a_guild()
     {
         var command = typeof(MemberCommands).GetCustomAttribute<SlashCommandAttribute>()!;
-        var usage = typeof(MemberCommands)
+        var names = typeof(MemberCommands)
             .GetMethods()
             .Select(m => m.GetCustomAttribute<SubSlashCommandAttribute>())
             .OfType<SubSlashCommandAttribute>()
-            .Single();
+            .Select(c => c.Name);
 
         using (Assert.EnterMultipleScope())
         {
             Assert.That(command.Name, Is.EqualTo("optio"));
             Assert.That(command.DefaultGuildPermissions, Is.EqualTo(default(Permissions)));
             Assert.That(command.Contexts, Is.EqualTo(new[] { InteractionContextType.Guild }));
-            Assert.That(usage.Name, Is.EqualTo("usage"));
+            Assert.That(names, Is.EquivalentTo(new[] { "usage", "grant", "revoke" }));
         }
     }
 
