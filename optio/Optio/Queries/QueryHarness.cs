@@ -52,6 +52,11 @@ internal sealed record QueryResume(IReadOnlyList<ModelMessage> Messages, List<st
 /// <summary>A failure of a query with a text for the user.</summary>
 internal sealed class QueryFailedException(string message) : Exception(message);
 
+/// <summary>A failure of a service during a write call of a scheduled query: the result of the
+/// change is not known.</summary>
+internal sealed class ChangeUnknownException(Exception inner)
+    : Exception("A write call failed. Its result is not known.", inner);
+
 /// <summary>
 /// The loop of one part of a query: the model, the tools, the model, until the answer or a
 /// question. A part has a budget of time and of tool calls. At the end of a budget, the model gets
@@ -59,6 +64,11 @@ internal sealed class QueryFailedException(string message) : Exception(message);
 /// a tool goes to the model as a tool error. When a step holds a write call, no call of the step
 /// runs: the part ends with the question, and <see cref="ApplyAsync"/> runs the step after the
 /// user accepts. Each ID of a write call must come from a tool result of the query.
+/// <para>
+/// A scheduled query has no question (#141). The model gets the read tools and the approved
+/// write tools only. A step runs its calls in their order, and an approved write call runs with
+/// no question. A write call that the schedule does not hold gets a tool error.
+/// </para>
 /// </summary>
 internal sealed class QueryHarness(
     IModelClient model,
@@ -77,7 +87,9 @@ internal sealed class QueryHarness(
     /// <summary>
     /// Runs one part. <paramref name="end"/> is the end of the budget of time. The work stops at
     /// <paramref name="end"/> plus <see cref="LastStep"/> at the latest. With
-    /// <paramref name="resume"/>, the part continues the query after a decision.
+    /// <paramref name="resume"/>, the part continues the query after a decision. With
+    /// <paramref name="approved"/>, the part is a scheduled query with these approved write tools,
+    /// and it gives only an answer.
     /// </summary>
     public async Task<PartResult> RunAsync(
         QueryRecord query,
@@ -87,7 +99,8 @@ internal sealed class QueryHarness(
         DateTimeOffset end,
         Func<string, Task> status,
         CancellationToken cancellationToken,
-        QueryResume? resume = null
+        QueryResume? resume = null,
+        IReadOnlyCollection<string>? approved = null
     )
     {
         var o = options.Value;
@@ -102,7 +115,16 @@ internal sealed class QueryHarness(
         try
         {
             await using var session = await tools.OpenAsync(user, limit.Token);
-            var system = SystemPrompt(o, session.Services, query.Guild, prompts);
+            var system = SystemPrompt(
+                o,
+                session.Services,
+                query.Guild,
+                prompts,
+                scheduled: approved is not null
+            );
+            IReadOnlyList<ModelTool> offered = approved is null
+                ? session.Tools
+                : [.. session.Tools.Where(t => !t.Write || approved.Contains(t.Name))];
             List<ModelMessage> messages = resume is null
                 ?
                 [
@@ -131,7 +153,7 @@ internal sealed class QueryHarness(
                 try
                 {
                     turn = await model.NextAsync(
-                        new ModelRequest(system, session.Tools, messages, Answer: last),
+                        new ModelRequest(system, offered, messages, Answer: last),
                         last ? limit.Token : budget.Token
                     );
                 }
@@ -182,27 +204,42 @@ internal sealed class QueryHarness(
                         messages.Add(NotRun(turn.ToolCalls, writes, unknown));
                         continue;
                     }
-                    var question = Questions.Text(ModelQuestion(turn), writes, known);
-                    var own = messages[first..];
-                    return new PartQuestion(
-                        question,
-                        new PendingStep(
-                            [.. own.Select(StoredMessage.Of)],
-                            [.. turn.ToolCalls],
-                            writes,
-                            results,
-                            context
-                        ),
-                        own
-                    );
+                    if (approved is null)
+                    {
+                        var question = Questions.Text(ModelQuestion(turn), writes, known);
+                        var own = messages[first..];
+                        return new PartQuestion(
+                            question,
+                            new PendingStep(
+                                [.. own.Select(StoredMessage.Of)],
+                                [.. turn.ToolCalls],
+                                writes,
+                                results,
+                                context
+                            ),
+                            own
+                        );
+                    }
                 }
 
+                // Here a write call is a call of a scheduled query.
                 List<ToolResult> step = [];
                 foreach (var call in turn.ToolCalls)
                 {
                     var tool = session.Tools.FirstOrDefault(t => t.Name == call.Name);
                     await status(tool?.Status ?? call.Name);
-                    step.Add(await session.CallAsync(call, limit.Token));
+                    step.Add(
+                        writes.FirstOrDefault(w => w.Call.Id == call.Id) is { } write
+                            ? await ScheduledWriteAsync(
+                                call,
+                                write,
+                                user,
+                                approved!,
+                                limit.Token,
+                                cancellationToken
+                            )
+                            : await session.CallAsync(call, limit.Token)
+                    );
                 }
                 messages.Add(new ToolResultsMessage(step));
                 results.AddRange(step.Where(r => !r.IsError).Select(r => r.Content));
@@ -242,6 +279,39 @@ internal sealed class QueryHarness(
             }
         }
         return results;
+    }
+
+    /// <summary>
+    /// A write call of a scheduled query: an approved call runs with no question, and another
+    /// call gets a tool error. A failure of the service, or the end of the time during the call,
+    /// throws <see cref="ChangeUnknownException"/>: the result of the change is then not known.
+    /// Only a stop of Optio (<paramref name="stop"/>) cancels the call with no such exception.
+    /// </summary>
+    private async Task<ToolResult> ScheduledWriteAsync(
+        ToolCall call,
+        WriteCall write,
+        ToolUser user,
+        IReadOnlyCollection<string> approved,
+        CancellationToken cancellationToken,
+        CancellationToken stop
+    )
+    {
+        if (!approved.Contains(call.Name))
+        {
+            return new ToolResult(
+                call.Id,
+                "The schedule does not hold this tool. Optio did not call it.",
+                true
+            );
+        }
+        try
+        {
+            return await tools.CallWriteAsync(user, write, cancellationToken);
+        }
+        catch (Exception e) when (!stop.IsCancellationRequested)
+        {
+            throw new ChangeUnknownException(e);
+        }
     }
 
     /// <summary>
@@ -309,13 +379,15 @@ internal sealed class QueryHarness(
     /// service with its card, the text of the operator, and the form of the answer. The part of
     /// the member: the guild, the text of the guild, and the text of each role of the member in
     /// the order of the role IDs. These texts come last and in their own blocks, so that the
-    /// system prompt can state that its rules come first.
+    /// system prompt can state that its rules come first. A <paramref name="scheduled"/> query
+    /// also tells the model that the user is not present.
     /// </summary>
     internal static SystemPrompt SystemPrompt(
         OptioOptions options,
         IReadOnlyList<ServiceCard> services,
         ulong guild,
-        MemberPrompts prompts
+        MemberPrompts prompts,
+        bool scheduled = false
     )
     {
         var shared = new StringBuilder(options.SystemPrompt?.Trim());
@@ -344,6 +416,13 @@ internal sealed class QueryHarness(
                 $"The guild of the user has the ID {guild}. Each tool reads this guild."
             )
         );
+        if (scheduled)
+        {
+            member.Append(
+                " This is a scheduled query of the user. The user is not present and cannot "
+                    + "answer a question. Optio sends the answer to the targets of the schedule."
+            );
+        }
         if (!string.IsNullOrWhiteSpace(prompts.Guild))
         {
             member

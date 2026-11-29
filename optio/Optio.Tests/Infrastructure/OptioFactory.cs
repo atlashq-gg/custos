@@ -19,6 +19,7 @@ using Microsoft.IdentityModel.Tokens;
 using Optio.Discord;
 using Optio.Endpoints;
 using Optio.Events;
+using Optio.Grants;
 using Optio.Harness;
 using Optio.Queries;
 using Optio.Storage;
@@ -116,6 +117,13 @@ internal sealed class OptioFactory(
             services
                 .AddHttpClient<TokenExchange>()
                 .ConfigurePrimaryHttpMessageHandler(() => AuthorizationServer);
+            // Only a grant key registers the grant.
+            if (settings?.ContainsKey("Optio:GrantKeys:0") == true)
+            {
+                services
+                    .AddHttpClient<GrantFlow>()
+                    .ConfigurePrimaryHttpMessageHandler(() => AuthorizationServer);
+            }
             services
                 .AddHttpClient<UploadRelay>()
                 .ConfigurePrimaryHttpMessageHandler(() => UploadApi);
@@ -229,6 +237,21 @@ internal sealed class FakeAuthorizationServer : HttpMessageHandler
 
     public HttpStatusCode Status { get; set; } = HttpStatusCode.OK;
 
+    /// <summary>The answer to a refresh of a grant (<c>grant_type=refresh_token</c>): a status
+    /// and a JSON body.</summary>
+    public (HttpStatusCode Status, string Body) Refresh { get; set; } =
+        (HttpStatusCode.OK, """{"access_token":"refreshed","refresh_token":"offline-2"}""");
+
+    /// <summary>With true, each refresh token works one time, as in Keycloak with "Revoke
+    /// Refresh Token" on. A refresh gives the new token <c>offline-r1</c>, <c>offline-r2</c>, and
+    /// so on, and a second use of a token gets <c>invalid_grant</c>. A refresh waits for
+    /// <see cref="RefreshDelay"/>, so that two refreshes can meet.</summary>
+    public bool OneUseRefresh { get; set; }
+
+    public TimeSpan RefreshDelay { get; set; }
+
+    private readonly HashSet<string> _usedRefreshTokens = [];
+
     protected override async Task<HttpResponseMessage> SendAsync(
         HttpRequestMessage request,
         CancellationToken cancellationToken
@@ -244,6 +267,33 @@ internal sealed class FakeAuthorizationServer : HttpMessageHandler
                     form.AllKeys.ToDictionary(k => k!, k => form[k]!)
                 )
             );
+        if (form["grant_type"] == "refresh_token")
+        {
+            var (status, body) = Refresh;
+            if (OneUseRefresh)
+            {
+                await Task.Delay(RefreshDelay, cancellationToken);
+                lock (_usedRefreshTokens)
+                {
+                    (status, body) = _usedRefreshTokens.Add(form["refresh_token"]!)
+                        ? (
+                            HttpStatusCode.OK,
+                            System.Text.Json.JsonSerializer.Serialize(
+                                new
+                                {
+                                    access_token = "refreshed",
+                                    refresh_token = $"offline-r{_usedRefreshTokens.Count}",
+                                }
+                            )
+                        )
+                        : (HttpStatusCode.BadRequest, """{"error":"invalid_grant"}""");
+                }
+            }
+            return new HttpResponseMessage(status)
+            {
+                Content = new StringContent(body, Encoding.UTF8, "application/json"),
+            };
+        }
         return Status != HttpStatusCode.OK
             ? new HttpResponseMessage(Status)
             : new HttpResponseMessage(HttpStatusCode.OK)

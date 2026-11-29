@@ -61,4 +61,30 @@ internal sealed class GrantStore(OptioDbContext db)
         }
         return grant;
     }
+
+    /// <summary>The grant of the user, or null. The row stays locked until the transaction of
+    /// the caller ends: another lock, a change, or a delete of the row waits.</summary>
+    public async Task<UserGrantRow?> LockAsync(ulong user, CancellationToken cancellationToken) =>
+        (
+            await db
+                .UserGrants.FromSql(
+                    $"SELECT * FROM user_grants WHERE user_id = {(long)user} FOR UPDATE"
+                )
+                .AsNoTracking()
+                .ToListAsync(cancellationToken)
+        ).SingleOrDefault();
+
+    /// <summary>Keeps the refreshed token of a grant and the time of the refresh.</summary>
+    public Task RefreshAsync(
+        ulong user,
+        string token,
+        DateTimeOffset at,
+        CancellationToken cancellationToken
+    ) =>
+        db
+            .UserGrants.Where(g => g.UserId == (long)user)
+            .ExecuteUpdateAsync(
+                s => s.SetProperty(g => g.Token, token).SetProperty(g => g.RefreshedAt, at),
+                cancellationToken
+            );
 }

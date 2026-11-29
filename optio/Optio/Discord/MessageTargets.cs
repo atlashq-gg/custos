@@ -23,6 +23,9 @@ internal sealed partial class MessageTargets(
     /// <summary>The longest text of a message of a user through Optio.</summary>
     public const int MaxText = 500;
 
+    /// <summary>The longest content of a Discord message.</summary>
+    public const int MaxDiscordText = 2000;
+
     /// <summary>How long a check waits for Discord.</summary>
     public static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
 
@@ -210,6 +213,11 @@ internal sealed partial class MessageTargets(
             parts.Add("silent");
         return string.Join(", ", parts);
     }
+
+    /// <summary>The content of a Discord message, cut to <see cref="MaxDiscordText"/>
+    /// characters.</summary>
+    public static string DiscordText(string text) =>
+        text.Length <= MaxDiscordText ? text : text[..(MaxDiscordText - 1)] + "…";
 
     /// <summary>The text of a stream message: the label, and the text cut so that the message
     /// has at most <see cref="MaxText"/> characters (spec/05-stream.md).</summary>

@@ -47,9 +47,7 @@ internal sealed partial class QueryService(
     QueryStore store,
     QueryHarness harness,
     QueryLimits limits,
-    IMemberDirectory members,
     EventStream events,
-    IServiceScopeFactory scopes,
     OptioMetrics metrics,
     IOptions<OptioOptions> options,
     TimeProvider time,
@@ -501,7 +499,7 @@ internal sealed partial class QueryService(
             query,
             user,
             history,
-            await MemberPromptsAsync(client, token),
+            await limits.PromptsAsync(client, token),
             end,
             text =>
                 store.ChangeAsync(
@@ -720,43 +718,6 @@ internal sealed partial class QueryService(
             cancellationToken
         );
 
-    /// <summary>The texts of the guild and of the roles that the member has now. Each part reads
-    /// them again.</summary>
-    private async Task<MemberPrompts> MemberPromptsAsync(
-        QueryClient client,
-        CancellationToken cancellationToken
-    )
-    {
-        await using var scope = scopes.CreateAsyncScope();
-        var store = scope.ServiceProvider.GetRequiredService<GuildSettingsStore>();
-        GuildSettings settings;
-        try
-        {
-            settings = await store.GetAsync(client.Guild, cancellationToken);
-        }
-        catch (Exception e) when (!cancellationToken.IsCancellationRequested)
-        {
-            // The query does not run without the rules of the guild.
-            LogNoGuildSettings(logger, e, client.Guild);
-            throw new QueryFailedException(
-                "The settings of your guild are not available. Try again later."
-            );
-        }
-        if (settings.Prompts.Roles.Count == 0)
-            return new MemberPrompts(settings.Prompts.Guild, settings.Prompts.Roles);
-
-        // The query also does not run without the rules of the roles of the member.
-        var member = await members.AccessAsync(client.Guild, client.User, cancellationToken);
-        if (member.State != MemberState.Member)
-            throw new QueryFailedException("Your roles are not available. Try again later.");
-        return new MemberPrompts(
-            settings.Prompts.Guild,
-            settings
-                .Prompts.Roles.Where(r => member.RoleIds.Contains(r.Key))
-                .ToDictionary(r => r.Key, r => r.Value)
-        );
-    }
-
     /// <summary>Closes a query in the state <paramref name="from"/>. False when another change
     /// was first.</summary>
     private async Task<bool> CloseAsync(
@@ -813,16 +774,6 @@ internal sealed partial class QueryService(
         QueryClient Client,
         string Reference,
         CancellationTokenSource Cancellation
-    );
-
-    [LoggerMessage(
-        Level = LogLevel.Warning,
-        Message = "The settings of guild {GuildId} were not available for a query"
-    )]
-    private static partial void LogNoGuildSettings(
-        ILogger logger,
-        Exception exception,
-        ulong guildId
     );
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "The query {Reference} failed")]
