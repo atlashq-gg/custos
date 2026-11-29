@@ -1,0 +1,8 @@
+{
+  "services": [],
+  "cases": [
+    { "question": "What time is it?", "tools": [] },
+    { "question": "What day of the week is it today?", "tools": [] },
+    { "question": "What is the date today?", "tools": [] }
+  ]
+}

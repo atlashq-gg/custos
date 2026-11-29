@@ -53,7 +53,8 @@ internal sealed record QueryClient(string Key, ulong Guild, ulong User)
 /// <paramref name="Owner"/> is the instance of Optio that runs the query. In the state
 /// <c>waiting</c>, <paramref name="Pending"/> holds the step that waits, and
 /// <paramref name="Deadline"/> is the end of the question. <paramref name="Decision"/> is the
-/// action that won for the last question, or <c>stop</c>.
+/// action that won for the last question, or <c>stop</c>. <paramref name="TimeZone"/> is the zone
+/// of the request, for the internal tools.
 /// </summary>
 internal sealed record QueryRecord(
     string Reference,
@@ -69,7 +70,8 @@ internal sealed record QueryRecord(
     string Owner,
     DateTimeOffset Created,
     PendingStep? Pending = null,
-    string? Decision = null
+    string? Decision = null,
+    string? TimeZone = null
 )
 {
     public bool IsOpen => State != QueryStates.Closed;

@@ -9,9 +9,10 @@ namespace Optio.Tests;
 
 /// <summary>
 /// The evaluation set: does the model select the correct service and tool for a question? Each
-/// case is one call of the real model with the system prompt and the tools of a query, and the
-/// test examines the tool calls of the first turn. The set of the Custos server is
-/// <c>optio/evaluation/custos.json</c>. <c>Optio__EvaluationSet</c> adds the path of a set of
+/// case is one call of the real model with the system prompt, the tools, and the opening of a
+/// query, and the test examines the tool calls of the first turn. The set of the Custos server is
+/// <c>optio/evaluation/custos.json</c>, and the set of the internal tools is
+/// <c>optio/evaluation/optio.json</c>. <c>Optio__EvaluationSet</c> adds the path of a set of
 /// the operator. The tests need <c>Optio__ClaudeApiKey</c>, and skip without it. The other
 /// variables <c>Optio__*</c> change the options, for example <c>Optio__ModelId</c>. CI does not
 /// run them: each run costs money, and the answer of the model can change from run to run.
@@ -35,11 +36,15 @@ public sealed class EvaluationTests
 
     /// <summary>The internal tools of Optio. The model gets them in each case, as in a
     /// query.</summary>
-    private static readonly IInternalTool[] InternalTools = [];
+    private static readonly IInternalTool[] InternalTools = [new CurrentTime(TimeProvider.System)];
 
     public static IEnumerable<TestCaseData> Cases()
     {
-        List<string> files = [Path.Combine(AppContext.BaseDirectory, "evaluation", "custos.json")];
+        List<string> files =
+        [
+            Path.Combine(AppContext.BaseDirectory, "evaluation", "custos.json"),
+            Path.Combine(AppContext.BaseDirectory, "evaluation", "optio.json"),
+        ];
         if (Settings["EvaluationSet"] is { Length: > 0 } operatorSet)
             files.Add(Path.GetFullPath(operatorSet));
         foreach (var file in files)
@@ -76,8 +81,22 @@ public sealed class EvaluationTests
         var (services, tools) = set.Catalog();
         var system = QueryHarness.SystemPrompt(options, services, Guild, MemberPrompts.None);
 
+        // The opening of a query: the call of the current time after the question.
+        var opening = CurrentTime.OpeningCall("evaluation");
+        var time = await InternalTools[0]
+            .CallAsync(new ToolUser("", Guild, 0), opening.Arguments, default);
         var turn = await new AnthropicModelClient(Options.Create(options)).NextAsync(
-            new ModelRequest(system, tools, [new UserMessage(question.Question)]),
+            new ModelRequest(
+                system,
+                tools,
+                [
+                    new UserMessage(question.Question),
+                    .. QueryHarness.Opening(
+                        opening,
+                        new ToolResult(opening.Id, time.Content, time.IsError)
+                    ),
+                ]
+            ),
             default
         );
 

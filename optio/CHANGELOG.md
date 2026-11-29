@@ -23,8 +23,9 @@
 - Notices of the kind `notice` at `NoticePercent` (default 75). After each answer, a notice gives the use of the conversation. When the user asks, a notice gives the highest use of the limits of the user, one time in each hour.
 - Usage commands. `/optio usage` is for each member and shows percents only. `/optioadmin usage [user]` shows the tokens in the guild to a guild administrator. `/optioctl usage [guild_id] [user_id]` is for an operator. With no option, it shows all guilds and the 5 guilds with the most use.
 - Metrics: `optio.stream.users`, the users with an open stream by guild, and `optio.events.published`, each event one time by guild and source.
-- The query accepts the optional members `time_zone` and `locale` of [spec/06-query.md](../spec/06-query.md). A value that is not valid gets `400`. Optio does not use them yet.
+- The query accepts the optional members `time_zone` and `locale` of [spec/06-query.md](../spec/06-query.md). A value that is not valid gets `400`. Optio uses the time zone for the internal tools.
 - A framework for internal tools: the tools of Optio itself, as the service `optio`. They work as the tools of an MCP service, with the question before a change. No MCP service can have the name `optio`.
+- The internal tool `optio_current_time`: the time in UTC and in the zone of the argument or of the query request. Each query calls it after the question, so the model knows the time. The evaluation set has the cases of the internal tools in `evaluation/optio.json`.
 
 ## 0.1.0
 

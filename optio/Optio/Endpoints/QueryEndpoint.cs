@@ -76,7 +76,7 @@ internal static partial class QueryEndpoint
             )
             : await queries.SubmitAsync(
                 client,
-                new QueryRequest(body.Reference, body.Text!, body.NewConversation),
+                new QueryRequest(body.Reference, body.Text!, body.NewConversation, body.TimeZone),
                 token,
                 Expiry(user),
                 cancellationToken
@@ -127,7 +127,7 @@ internal static partial class QueryEndpoint
             if (hasAction)
             {
                 return action.GetString() is { } a && Actions.Contains(a)
-                    ? new Body(referenceText, null, a, false)
+                    ? new Body(referenceText, null, a, false, null)
                     : null;
             }
 
@@ -142,7 +142,13 @@ internal static partial class QueryEndpoint
                 return null;
             }
             return text.GetString() is { Length: > 0 and <= MaxText } t
-                ? new Body(referenceText, t, null, newConversation)
+                ? new Body(
+                    referenceText,
+                    t,
+                    null,
+                    newConversation,
+                    root.TryGetProperty("time_zone", out var zone) ? zone.GetString() : null
+                )
                 : null;
         }
         catch (Exception e) when (e is JsonException or InvalidOperationException)
@@ -161,7 +167,8 @@ internal static partial class QueryEndpoint
         string Reference,
         string? Text,
         string? Action,
-        bool NewConversation
+        bool NewConversation,
+        string? TimeZone
     );
 
     /// <summary>The expiry of the token in the claim <c>exp</c>.</summary>
