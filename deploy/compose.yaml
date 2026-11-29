@@ -44,6 +44,7 @@ services:
       - Optio__OptioClientSecret
       - Optio__DiscordToken
       - Optio__ClaudeApiKey
+      - Optio__GrantKeys__0
     ports:
       - "127.0.0.1:8080:8080"
     networks:
@@ -90,6 +91,8 @@ secrets:
     environment: OPTIO_DISCORD_TOKEN
   Optio__ClaudeApiKey:
     environment: OPTIO_CLAUDE_API_KEY
+  Optio__GrantKeys__0:
+    environment: OPTIO_GRANT_KEY
 
 volumes:
   events-data:
