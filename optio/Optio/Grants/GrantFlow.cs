@@ -28,6 +28,23 @@ internal enum GrantOutcome
     Refused,
 }
 
+/// <summary>The end of a refresh of a grant.</summary>
+internal enum RefreshOutcome
+{
+    /// <summary>The authorization server gave a new access token.</summary>
+    Refreshed,
+
+    /// <summary>The user has no grant.</summary>
+    NoGrant,
+
+    /// <summary>The authorization server refused the grant: it was revoked, or it was not used
+    /// for too long. Optio deleted the grant.</summary>
+    Ended,
+
+    /// <summary>The authorization server did not answer. The grant stays.</summary>
+    Unavailable,
+}
+
 /// <summary>
 /// The offline grant of a user to Optio (ADR 0009). <c>/optio grant</c> gives a link to
 /// <see cref="StartPath"/>, which sends the browser to the authorization server for the code flow
@@ -35,7 +52,8 @@ internal enum GrantOutcome
 /// another user than the user of the link, and keeps the offline token encrypted. The state of a
 /// link is encrypted too, with the user, the PKCE verifier, and the end of the link, so no table
 /// holds it. The grant requests the scopes of Custos, <c>offline_access</c>, and the read scope
-/// and the write scope of each MCP service.
+/// and the write scope of each MCP service. Each run of a scheduled query refreshes the grant
+/// (<see cref="RefreshAsync"/>).
 /// </summary>
 internal sealed partial class GrantFlow(
     HttpClient http,
@@ -62,7 +80,19 @@ internal sealed partial class GrantFlow(
 
     private sealed record LinkState(ulong User, string Verifier, long Expires);
 
-    private sealed record TokenResponse(string? AccessToken, string? RefreshToken, string? Scope);
+    private sealed record TokenResponse(
+        string? AccessToken,
+        string? RefreshToken,
+        string? Scope,
+        string? Error
+    );
+
+    /// <summary>One lock for a group of users: two runs of one user in this instance refresh one
+    /// after the other.</summary>
+    private static readonly SemaphoreSlim[] RefreshLocks =
+    [
+        .. Enumerable.Range(0, 64).Select(_ => new SemaphoreSlim(1, 1)),
+    ];
 
     /// <summary>The scopes of a grant.</summary>
     public string Scopes =>
@@ -226,6 +256,106 @@ internal sealed partial class GrantFlow(
         return true;
     }
 
+    /// <summary>
+    /// Refreshes the grant of the user, and gives a new access token for the token exchange of
+    /// ADR 0006. Optio keeps the new offline token and the time. A refusal with
+    /// <c>invalid_grant</c> ends the grant: Optio deletes it, with no revocation, because its
+    /// token can share the offline session of a new grant. A token that no key decrypts also ends
+    /// the grant. Another failure leaves the grant.
+    /// </summary>
+    public async Task<(RefreshOutcome Outcome, string? AccessToken)> RefreshAsync(
+        ulong user,
+        CancellationToken cancellationToken
+    )
+    {
+        var gate = RefreshLocks[user % (ulong)RefreshLocks.Length];
+        await gate.WaitAsync(cancellationToken);
+        try
+        {
+            await using var scope = scopes.CreateAsyncScope();
+            var store = scope.ServiceProvider.GetRequiredService<GrantStore>();
+            if (await store.GetAsync(user, cancellationToken) is not { } grant)
+                return (RefreshOutcome.NoGrant, null);
+            if (cipher.Decrypt(grant.Token, Context(user)) is not { } offline)
+                return await EndAsync(store, grant, cancellationToken);
+
+            TokenResponse? tokens;
+            try
+            {
+                var metadata = await MetadataAsync(cancellationToken);
+                using var request = new HttpRequestMessage(HttpMethod.Post, metadata.TokenEndpoint)
+                {
+                    Content = new FormUrlEncodedContent(
+                        new Dictionary<string, string>
+                        {
+                            ["grant_type"] = "refresh_token",
+                            ["refresh_token"] = offline,
+                        }
+                    ),
+                };
+                request.Headers.Authorization = TokenExchange.ClientAuthentication(options.Value);
+                using var response = await http.SendAsync(request, cancellationToken);
+                tokens = await ReadAsync(response, cancellationToken);
+                if (tokens?.Error == "invalid_grant")
+                    return await EndAsync(store, grant, cancellationToken);
+                if (!response.IsSuccessStatusCode || tokens?.AccessToken is null)
+                {
+                    LogRefreshFailed(logger, null, (int)response.StatusCode);
+                    return (RefreshOutcome.Unavailable, null);
+                }
+            }
+            catch (Exception e)
+                when (e is HttpRequestException or TaskCanceledException
+                    && !cancellationToken.IsCancellationRequested
+                )
+            {
+                LogRefreshFailed(logger, e, 0);
+                return (RefreshOutcome.Unavailable, null);
+            }
+
+            await store.RefreshAsync(
+                user,
+                grant.Token,
+                cipher.Encrypt(tokens.RefreshToken ?? offline, Context(user)),
+                time.GetUtcNow(),
+                cancellationToken
+            );
+            return (RefreshOutcome.Refreshed, tokens.AccessToken);
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+
+    /// <summary>The token response, or null when it is not JSON.</summary>
+    private static async Task<TokenResponse?> ReadAsync(
+        HttpResponseMessage response,
+        CancellationToken cancellationToken
+    )
+    {
+        try
+        {
+            return await response.Content.ReadFromJsonAsync<TokenResponse>(Json, cancellationToken);
+        }
+        catch (Exception e) when (e is JsonException or NotSupportedException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Deletes a grant that ended.</summary>
+    private async Task<(RefreshOutcome, string?)> EndAsync(
+        GrantStore store,
+        UserGrantRow grant,
+        CancellationToken cancellationToken
+    )
+    {
+        await store.EndAsync((ulong)grant.UserId, grant.Token, cancellationToken);
+        LogEnded(logger, (ulong)grant.UserId);
+        return (RefreshOutcome.Ended, null);
+    }
+
     /// <summary>The context of the encrypted token of a user: the user ID.</summary>
     internal static string Context(ulong user) => user.ToString(CultureInfo.InvariantCulture);
 
@@ -324,6 +454,18 @@ internal sealed partial class GrantFlow(
 
     [LoggerMessage(Level = LogLevel.Information, Message = "The user {UserId} revoked the grant.")]
     private static partial void LogRevoked(ILogger logger, ulong userId);
+
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "The grant of the user {UserId} ended at a refresh. Optio deleted it."
+    )]
+    private static partial void LogEnded(ILogger logger, ulong userId);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "The refresh of a grant failed, with {Status}. The grant stays."
+    )]
+    private static partial void LogRefreshFailed(ILogger logger, Exception? exception, int status);
 
     [LoggerMessage(
         Level = LogLevel.Warning,

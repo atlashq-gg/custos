@@ -67,7 +67,8 @@ public sealed class MemberCommands(
         SettingsReplies.Text(
             services.GetService<GrantFlow>() is not { } grants ? NoGrant
             : await grants.RevokeAsync(Context.User.Id, CancellationToken.None)
-                ? "Optio deleted your grant."
+                ? "Optio deleted your grant. Your scheduled queries do not run until you give a "
+                    + "new grant with /optio grant."
             : "You have no grant."
         );
 

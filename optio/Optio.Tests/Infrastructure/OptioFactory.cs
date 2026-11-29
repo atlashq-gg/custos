@@ -19,6 +19,7 @@ using Microsoft.IdentityModel.Tokens;
 using Optio.Discord;
 using Optio.Endpoints;
 using Optio.Events;
+using Optio.Grants;
 using Optio.Harness;
 using Optio.Queries;
 using Optio.Storage;
@@ -116,6 +117,13 @@ internal sealed class OptioFactory(
             services
                 .AddHttpClient<TokenExchange>()
                 .ConfigurePrimaryHttpMessageHandler(() => AuthorizationServer);
+            // Only a grant key registers the grant.
+            if (settings?.ContainsKey("Optio:GrantKeys:0") == true)
+            {
+                services
+                    .AddHttpClient<GrantFlow>()
+                    .ConfigurePrimaryHttpMessageHandler(() => AuthorizationServer);
+            }
             services
                 .AddHttpClient<UploadRelay>()
                 .ConfigurePrimaryHttpMessageHandler(() => UploadApi);
@@ -229,6 +237,11 @@ internal sealed class FakeAuthorizationServer : HttpMessageHandler
 
     public HttpStatusCode Status { get; set; } = HttpStatusCode.OK;
 
+    /// <summary>The answer to a refresh of a grant (<c>grant_type=refresh_token</c>): a status
+    /// and a JSON body.</summary>
+    public (HttpStatusCode Status, string Body) Refresh { get; set; } =
+        (HttpStatusCode.OK, """{"access_token":"refreshed","refresh_token":"offline-2"}""");
+
     protected override async Task<HttpResponseMessage> SendAsync(
         HttpRequestMessage request,
         CancellationToken cancellationToken
@@ -244,6 +257,13 @@ internal sealed class FakeAuthorizationServer : HttpMessageHandler
                     form.AllKeys.ToDictionary(k => k!, k => form[k]!)
                 )
             );
+        if (form["grant_type"] == "refresh_token")
+        {
+            return new HttpResponseMessage(Refresh.Status)
+            {
+                Content = new StringContent(Refresh.Body, Encoding.UTF8, "application/json"),
+            };
+        }
         return Status != HttpStatusCode.OK
             ? new HttpResponseMessage(Status)
             : new HttpResponseMessage(HttpStatusCode.OK)

@@ -135,7 +135,8 @@ internal sealed record ScheduledRun(
     string Text,
     DateTimeOffset Due,
     IReadOnlyList<ScheduleTarget> Targets,
-    IReadOnlyList<string> ApprovedTools
+    IReadOnlyList<string> ApprovedTools,
+    string TimeZone
 );
 
 /// <summary>
@@ -325,7 +326,8 @@ internal sealed class ScheduleStore(
                     row.Text,
                     row.NextRun,
                     row.TargetList(),
-                    row.ApprovedTools
+                    row.ApprovedTools,
+                    row.TimeZone
                 )
             );
             if (row.Rule().Next(now) is { } next)

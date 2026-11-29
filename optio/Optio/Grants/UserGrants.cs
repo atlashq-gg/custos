@@ -61,4 +61,27 @@ internal sealed class GrantStore(OptioDbContext db)
         }
         return grant;
     }
+
+    /// <summary>Keeps the refreshed token of a grant, while the grant still holds the
+    /// <paramref name="earlier"/> token. A new grant of the user at the same time stays.</summary>
+    public Task RefreshAsync(
+        ulong user,
+        string earlier,
+        string token,
+        DateTimeOffset at,
+        CancellationToken cancellationToken
+    ) =>
+        db
+            .UserGrants.Where(g => g.UserId == (long)user && g.Token == earlier)
+            .ExecuteUpdateAsync(
+                s => s.SetProperty(g => g.Token, token).SetProperty(g => g.RefreshedAt, at),
+                cancellationToken
+            );
+
+    /// <summary>Deletes a grant that ended, while the grant still holds the
+    /// <paramref name="token"/>. A new grant of the user at the same time stays.</summary>
+    public Task EndAsync(ulong user, string token, CancellationToken cancellationToken) =>
+        db
+            .UserGrants.Where(g => g.UserId == (long)user && g.Token == token)
+            .ExecuteDeleteAsync(cancellationToken);
 }
