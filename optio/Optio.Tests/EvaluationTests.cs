@@ -33,6 +33,10 @@ public sealed class EvaluationTests
 
     private static readonly ConcurrentDictionary<string, EvaluationSet> Sets = new();
 
+    /// <summary>The internal tools of Optio. The model gets them in each case, as in a
+    /// query.</summary>
+    private static readonly IInternalTool[] InternalTools = [];
+
     public static IEnumerable<TestCaseData> Cases()
     {
         List<string> files = [Path.Combine(AppContext.BaseDirectory, "evaluation", "custos.json")];
@@ -126,14 +130,32 @@ public sealed class EvaluationTests
                     ],
                     default
                 );
-                var options = new McpServiceOptions
-                {
-                    Name = service.Name,
-                    WriteScope = service.Write ? "write" : null,
-                };
                 tools.AddRange(
-                    McpCatalog.Tools(options, catalog, HiddenTools ?? []).Select(t => t.Tool)
+                    ToolCatalog
+                        .Tools(service.Name, service.Write, catalog, HiddenTools ?? [])
+                        .Select(t => t.Tool)
                 );
+            }
+            var internalTools = ToolCatalog
+                .Tools(
+                    InternalToolSource.Service,
+                    canWrite: true,
+                    InternalToolSource.Catalog(InternalTools),
+                    HiddenTools ?? []
+                )
+                .Select(t => t.Tool)
+                .ToList();
+            if (internalTools.Count > 0)
+            {
+                services.Add(
+                    new ServiceCard(
+                        InternalToolSource.Service,
+                        InternalToolSource.Title,
+                        InternalToolSource.Card,
+                        true
+                    )
+                );
+                tools.AddRange(internalTools);
             }
             return (services, tools);
         }

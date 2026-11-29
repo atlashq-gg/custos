@@ -196,6 +196,12 @@ public sealed class OptioOptions : IValidatableObject
         }
         if (McpServices.DistinctBy(s => s.Name).Count() != McpServices.Count)
             yield return new ValidationResult("Each MCP service needs its own name.");
+        if (McpServices.Any(s => s.Name == Harness.InternalToolSource.Service))
+        {
+            yield return new ValidationResult(
+                $"The name {Harness.InternalToolSource.Service} is for the internal tools."
+            );
+        }
         if (OperatorGuildId is not null && OperatorRoleIds.Length == 0)
             yield return new ValidationResult("The operator guild needs an operator role.");
     }

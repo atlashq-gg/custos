@@ -24,6 +24,7 @@
 - Usage commands. `/optio usage` is for each member and shows percents only. `/optioadmin usage [user]` shows the tokens in the guild to a guild administrator. `/optioctl usage [guild_id] [user_id]` is for an operator. With no option, it shows all guilds and the 5 guilds with the most use.
 - Metrics: `optio.stream.users`, the users with an open stream by guild, and `optio.events.published`, each event one time by guild and source.
 - The query accepts the optional members `time_zone` and `locale` of [spec/06-query.md](../spec/06-query.md). A value that is not valid gets `400`. Optio does not use them yet.
+- A framework for internal tools: the tools of Optio itself, as the service `optio`. They work as the tools of an MCP service, with the question before a change. No MCP service can have the name `optio`.
 
 ## 0.1.0
 

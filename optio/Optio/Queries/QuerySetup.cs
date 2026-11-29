@@ -29,7 +29,13 @@ internal static class QuerySetup
 
         builder.Services.AddHttpClient(McpToolSource.HttpClientName);
         builder.Services.AddSingleton<IModelClient, AnthropicModelClient>();
-        builder.Services.AddSingleton<IToolSource, McpToolSource>();
+        builder.Services.AddSingleton<ToolAudit>();
+        builder.Services.AddSingleton<McpToolSource>();
+        builder.Services.AddSingleton<InternalToolSource>();
+        builder.Services.AddSingleton<IToolSource>(services => new ToolSources([
+            services.GetRequiredService<McpToolSource>(),
+            services.GetRequiredService<InternalToolSource>(),
+        ]));
         builder.Services.AddSingleton<UsageRecorder>();
         builder.Services.AddSingleton<QueryLimits>();
         builder.Services.AddSingleton<QueryHarness>();

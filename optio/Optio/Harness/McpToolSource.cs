@@ -1,73 +1,17 @@
 using System.Collections.Concurrent;
 using System.Globalization;
-using System.Text.Json;
 using Microsoft.Extensions.Options;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
-using Optio.Telemetry;
 using Optio.Tokens;
 
 namespace Optio.Harness;
-
-/// <summary>The user of the tools: the access token of Custos, the guild, and the user.</summary>
-internal sealed record ToolUser(string AccessToken, ulong Guild, ulong User);
-
-/// <summary>A service for the prompt: its name, its title for the user, its card, and whether
-/// its tools are available now.</summary>
-internal sealed record ServiceCard(string Name, string Title, string? Card, bool Available);
-
-/// <summary>
-/// A call of a write tool, as the service gets it after the user accepts. <paramref name="Call"/>
-/// has the name of the tool at the service and the arguments for the service: the guild, and
-/// <c>confirm</c> true. <paramref name="Shown"/> holds the text values that the question must
-/// show, and <paramref name="Ids"/> the values of the ID arguments.
-/// </summary>
-internal sealed record WriteCall(
-    string Service,
-    string Title,
-    string Status,
-    ToolCall Call,
-    List<string?> Shown,
-    List<string> Ids
-);
-
-/// <summary>The services and the tools of one part of a query.</summary>
-internal interface IToolSession : IAsyncDisposable
-{
-    IReadOnlyList<ServiceCard> Services { get; }
-
-    IReadOnlyList<ModelTool> Tools { get; }
-
-    /// <summary>Calls a read tool. A failure of the tool or of its service gives a tool
-    /// error.</summary>
-    Task<ToolResult> CallAsync(ToolCall call, CancellationToken cancellationToken);
-
-    /// <summary>The write call of a call of the model, or null for a read tool.</summary>
-    WriteCall? AsWrite(ToolCall call);
-}
-
-/// <summary>The tools that a query can call for a user.</summary>
-internal interface IToolSource
-{
-    Task<IToolSession> OpenAsync(ToolUser user, CancellationToken cancellationToken);
-
-    /// <summary>
-    /// Calls a write tool after the user accepted it, with a token of the write scope. A refusal
-    /// of the token or an error of the tool gives a tool error. A failure of the service throws:
-    /// the result of the change is then not known.
-    /// </summary>
-    Task<ToolResult> CallWriteAsync(
-        ToolUser user,
-        WriteCall call,
-        CancellationToken cancellationToken
-    );
-}
 
 /// <summary>
 /// The tools of the MCP services of the configuration. Optio keeps the card and the tool list of
 /// each service for <see cref="OptioOptions.CatalogMinutes"/>. It gets them again with the token
 /// of a query, because Optio has no account of its own at a service. A new catalog with a tool that
-/// the earlier catalog did not have writes a warning. <see cref="McpCatalog"/> makes the tools for
+/// the earlier catalog did not have writes a warning. <see cref="ToolCatalog"/> makes the tools for
 /// the model. Code sets the argument <c>guild_id</c> to the guild of the query, and
 /// <c>confirm</c> of a write tool to true. Each call writes an audit line.
 /// </summary>
@@ -75,7 +19,7 @@ internal sealed partial class McpToolSource(
     TokenExchange tokens,
     IHttpClientFactory http,
     IOptions<OptioOptions> options,
-    OptioMetrics metrics,
+    ToolAudit audit,
     TimeProvider time,
     ILogger<McpToolSource> logger
 ) : IToolSource
@@ -83,6 +27,9 @@ internal sealed partial class McpToolSource(
     public const string HttpClientName = "mcp";
 
     private readonly ConcurrentDictionary<string, Catalog> _catalogs = new();
+    private readonly ToolAudit _audit = audit;
+
+    public bool Serves(string service) => options.Value.McpServices.Any(s => s.Name == service);
 
     public async Task<IToolSession> OpenAsync(ToolUser user, CancellationToken cancellationToken)
     {
@@ -143,7 +90,7 @@ internal sealed partial class McpToolSource(
             );
             if (kept is not null)
             {
-                foreach (var tool in McpCatalog.NewTools(kept, catalog))
+                foreach (var tool in ToolCatalog.NewTools(kept, catalog))
                     LogNewTool(logger, service.Name, tool);
             }
             _catalogs[service.Name] = catalog;
@@ -162,7 +109,7 @@ internal sealed partial class McpToolSource(
         CancellationToken cancellationToken
     )
     {
-        var service = options.Value.McpServices.Single(s => s.Name == call.Service);
+        var service = Options(call.Service);
         McpClient client;
         try
         {
@@ -171,7 +118,7 @@ internal sealed partial class McpToolSource(
         catch (TokenRefusedException)
         {
             // No change: the service got no call.
-            Audit(service.Name, call.Call.Name, user, "refused");
+            _audit.Call(user, service.Name, call.Call.Name, "refused");
             return new ToolResult(
                 call.Call.Id,
                 "The service refused the access for this change. The user can lack the access.",
@@ -191,13 +138,21 @@ internal sealed partial class McpToolSource(
             }
             catch
             {
-                Audit(service.Name, call.Call.Name, user, "failed");
+                _audit.Call(user, service.Name, call.Call.Name, "failed");
                 throw;
             }
-            Audit(service.Name, call.Call.Name, user, result.IsError == true ? "error" : "ok");
+            _audit.Call(
+                user,
+                service.Name,
+                call.Call.Name,
+                result.IsError == true ? "error" : "ok"
+            );
             return new ToolResult(call.Call.Id, Text(result), result.IsError == true);
         }
     }
+
+    private McpServiceOptions Options(string service) =>
+        options.Value.McpServices.Single(s => s.Name == service);
 
     /// <summary>A client of a service with a token of the user for the scope.</summary>
     private async Task<McpClient> ConnectAsync(
@@ -230,15 +185,6 @@ internal sealed partial class McpToolSource(
     private static string Text(CallToolResult result) =>
         string.Join("\n", result.Content.OfType<TextContentBlock>().Select(c => c.Text));
 
-    private void LogCallFailed(Exception e, string service, string tool) =>
-        LogCallFailed(logger, e, service, tool);
-
-    private void Audit(string service, string tool, ToolUser user, string outcome)
-    {
-        LogToolCall(logger, user.User, user.Guild, service, tool, outcome);
-        metrics.ToolCall(service, tool, outcome);
-    }
-
     private sealed class TokenRefusedException()
         : Exception("The authorization server refused the token.");
 
@@ -266,7 +212,10 @@ internal sealed partial class McpToolSource(
             );
             if (catalog is null)
                 return;
-            foreach (var (tool, route) in McpCatalog.Tools(service, catalog, hidden))
+            var canWrite = !string.IsNullOrEmpty(service.WriteScope);
+            foreach (
+                var (tool, route) in ToolCatalog.Tools(service.Name, canWrite, catalog, hidden)
+            )
             {
                 _routes[tool.Name] = route;
                 _tools.Add(tool);
@@ -276,22 +225,23 @@ internal sealed partial class McpToolSource(
         public async Task<ToolResult> CallAsync(ToolCall call, CancellationToken cancellationToken)
         {
             if (!_routes.TryGetValue(call.Name, out var route) || route.Write)
-                return new ToolResult(call.Id, $"The tool {call.Name} does not exist.", true);
+                return ToolResult.Unknown(call);
 
-            var service = route.Service.Name;
+            var service = route.Service;
             var arguments = call.Arguments.ToDictionary(a => a.Key, a => (object?)a.Value);
             if (route.HasGuild)
-                arguments[McpCatalog.GuildArgument] = user.Guild.ToString(
+                arguments[ToolCatalog.GuildArgument] = user.Guild.ToString(
                     CultureInfo.InvariantCulture
                 );
             try
             {
                 if (!Clients.TryGetValue(service, out var client))
                 {
+                    var options = source.Options(service);
                     client = await source.ConnectAsync(
-                        route.Service,
+                        options,
                         user,
-                        route.Service.ReadScope,
+                        options.ReadScope,
                         cancellationToken
                     );
                     Clients[service] = client;
@@ -301,68 +251,25 @@ internal sealed partial class McpToolSource(
                     arguments,
                     cancellationToken: cancellationToken
                 );
-                source.Audit(
+                source._audit.Call(
+                    user,
                     service,
                     route.Tool.Name,
-                    user,
                     result.IsError == true ? "error" : "ok"
                 );
                 return new ToolResult(call.Id, Text(result), result.IsError == true);
             }
             catch (Exception e) when (!cancellationToken.IsCancellationRequested)
             {
-                source.Audit(service, route.Tool.Name, user, "failed");
-                source.LogCallFailed(e, service, route.Tool.Name);
+                source._audit.Call(user, service, route.Tool.Name, "failed");
+                source._audit.Failed(e, service, route.Tool.Name);
                 return new ToolResult(call.Id, "The service did not answer. Try later.", true);
             }
         }
 
-        public WriteCall? AsWrite(ToolCall call)
-        {
-            if (!_routes.TryGetValue(call.Name, out var route) || !route.Write)
-                return null;
-            var arguments = call.Arguments.ToDictionary();
-            arguments.Remove(Questions.TextArgument);
-            if (route.HasGuild)
-            {
-                arguments[McpCatalog.GuildArgument] = JsonSerializer.SerializeToElement(
-                    user.Guild.ToString(CultureInfo.InvariantCulture)
-                );
-            }
-            if (route.Confirm)
-                arguments[McpCatalog.ConfirmArgument] = JsonSerializer.SerializeToElement(true);
-            return new WriteCall(
-                route.Service.Name,
-                route.Tool.Title,
-                route.Status,
-                call with
-                {
-                    Name = route.Tool.Name,
-                    Arguments = arguments,
-                },
-                [.. route.Shown.Select(name => Value(arguments, name))],
-                [
-                    .. arguments
-                        .Where(a =>
-                            a.Key != McpCatalog.GuildArgument
-                            && a.Key.EndsWith("_id", StringComparison.Ordinal)
-                            && a.Value.ValueKind == JsonValueKind.String
-                        )
-                        .Select(a => a.Value.GetString()!),
-                ]
-            );
-        }
-
-        /// <summary>The value of an argument as text, or null when the call has no
-        /// value.</summary>
-        private static string? Value(Dictionary<string, JsonElement> arguments, string name) =>
-            arguments.TryGetValue(name, out var value)
-                ? value.ValueKind switch
-                {
-                    JsonValueKind.String => value.GetString(),
-                    JsonValueKind.Null => null,
-                    _ => value.GetRawText(),
-                }
+        public WriteCall? AsWrite(ToolCall call) =>
+            _routes.TryGetValue(call.Name, out var route) && route.Write
+                ? ToolCatalog.AsWrite(route, call, user.Guild)
                 : null;
 
         public async ValueTask DisposeAsync()
@@ -388,26 +295,4 @@ internal sealed partial class McpToolSource(
             + "evaluation set did not run with it"
     )]
     private static partial void LogNewTool(ILogger logger, string service, string tool);
-
-    [LoggerMessage(Level = LogLevel.Warning, Message = "The tool {Tool} of {Service} failed")]
-    private static partial void LogCallFailed(
-        ILogger logger,
-        Exception exception,
-        string service,
-        string tool
-    );
-
-    [LoggerMessage(
-        Level = LogLevel.Information,
-        Message = "Tool call: user {User}, guild {Guild}, service {Service}, tool {Tool}, "
-            + "outcome {Outcome}"
-    )]
-    private static partial void LogToolCall(
-        ILogger logger,
-        ulong user,
-        ulong guild,
-        string service,
-        string tool,
-        string outcome
-    );
 }

@@ -44,7 +44,13 @@ internal sealed record ToolCall(
     IReadOnlyDictionary<string, JsonElement> Arguments
 );
 
-internal sealed record ToolResult(string CallId, string Content, bool IsError);
+internal sealed record ToolResult(string CallId, string Content, bool IsError)
+{
+    /// <summary>The tool error of a call of a tool that does not exist, or that the call cannot
+    /// use.</summary>
+    public static ToolResult Unknown(ToolCall call) =>
+        new(call.Id, $"The tool {call.Name} does not exist.", true);
+}
 
 internal enum ModelStop
 {

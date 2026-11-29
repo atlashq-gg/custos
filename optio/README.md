@@ -83,6 +83,7 @@ The query answers a question of the user in plain language, on the stream ([spec
 - Optio keeps the card and the tool list of each service for `CatalogMinutes`, and gets them again with the token of a query. It gets a token of the user for the read scope of each service by exchange.
 - When a new tool list has a tool that the earlier list did not have, Optio uses the tool at once and writes a warning: the [evaluation set](#evaluation) did not run with it.
 - At its start, Optio closes each query that an earlier instance left open, with the cause `interrupted`. At a normal stop, it closes its running queries the same way.
+- Optio also has internal tools: the tools of Optio itself ([#141](https://github.com/atlashq-gg/custos/issues/141)). They are the service `optio`, with the tool names `optio_{tool}` and a section in the system prompt. `HiddenTools`, the question before a change, the audit line, and `optio.tool.calls` apply to them as to the tools of an MCP service. They need no token of a domain service. With no internal tool, the prompt has no section for `optio`.
 - Each tool call writes an audit line to the log.
 - The system prompt has two parts. The first part is the same for each guild and each user, so the cache of the model keeps it. The second part holds the guild and the text of the guild ([settings](#settings-of-a-guild)). Then it holds the text of each role of the user, in the order of the role IDs. Each part of a query reads the settings and the roles again. When Optio cannot read them, the query fails.
 - Optio sends a notice to the streams of the client (kind `notice`, [spec](../spec/05-stream.md)) when the conversation has `NoticePercent` of `MaxContextTokens` or more, for example `Conversation 80% full.` (reference `conversation`).
@@ -213,7 +214,7 @@ The section `Optio` in `appsettings.json` or environment variables (`Optio__Publ
 | `ModelEffort` | `medium` | The effort of the model: `low`, `medium`, `high`, `xhigh`, or `max`. |
 | `SystemPrompt` | (none) | The system prompt. [docs/system-prompt.example.txt](docs/system-prompt.example.txt) is an example. Without it, Optio answers no query. |
 | `OperatorText` | (none) | The text about the services together: the words that they share, and how their records relate. [docs/operator-text.example.txt](docs/operator-text.example.txt) is an example. |
-| `McpServices` | `[]` | The MCP services of the query. Each item has `Name` (lowercase letters and digits, at most 16), `Url`, `ReadScope`, and optionally `WriteScope`, `Title`, and `Card`. Without `WriteScope`, the query uses no write tool of the service. `Card` replaces the card that the service gives. |
+| `McpServices` | `[]` | The MCP services of the query. Each item has `Name` (lowercase letters and digits, at most 16, not `optio`), `Url`, `ReadScope`, and optionally `WriteScope`, `Title`, and `Card`. Without `WriteScope`, the query uses no write tool of the service. `Card` replaces the card that the service gives. |
 | `HiddenTools` | `[]` | The tools that the model does not get, as `{service}_{tool}`. |
 | `FollowUpMinutes` | `10` | The follow-up window, and the lifetime of a conversation. |
 | `MaxContextTokens` | `100000` | The largest conversation in tokens, from 1000 to 1000000. A follow-up of a larger conversation gets `409`. |
@@ -282,7 +283,7 @@ dotnet test Optio.Tests --filter TestCategory=Evaluation
 
 The repository holds the set of the server: [evaluation/custos.json](evaluation/custos.json). A test of the server makes sure that its card and its tools are equal to those of the server. A set with other services stays with the operator.
 
-The model gets the system prompt and the tools as in a query. The system prompt is the example [docs/system-prompt.example.txt](docs/system-prompt.example.txt), or `Optio__SystemPrompt`. The other options also come from the environment, for example `Optio__ModelId` and `Optio__ModelEffort`.
+The model gets the system prompt and the tools as in a query, with the internal tools of Optio. A case can name an internal tool as `optio_{tool}`. The system prompt is the example [docs/system-prompt.example.txt](docs/system-prompt.example.txt), or `Optio__SystemPrompt`. The other options also come from the environment, for example `Optio__ModelId` and `Optio__ModelEffort`.
 
 | Member | Content |
 |---|---|
