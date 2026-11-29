@@ -43,6 +43,9 @@ internal static class QuerySetup
         builder.Services.AddSingleton<IInternalTool, DiscordTools.SendMessage>();
         builder.Services.AddSingleton<IReminderPublisher, ReminderPublisher>();
         builder.Services.AddSingleton<IInternalTool, StreamNotify>();
+        builder.Services.AddSingleton<IInternalTool, ScheduleTools.Create>();
+        builder.Services.AddSingleton<IInternalTool, ScheduleTools.List>();
+        builder.Services.AddSingleton<IInternalTool, ScheduleTools.Cancel>();
         builder.Services.AddSingleton<IScheduleRunner, ScheduleRunner>();
         builder.Services.AddSingleton<InternalToolSource>();
         builder.Services.AddSingleton<IToolSource>(services => new ToolSources([

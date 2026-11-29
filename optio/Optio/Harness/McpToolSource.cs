@@ -267,10 +267,12 @@ internal sealed partial class McpToolSource(
             }
         }
 
-        public WriteCall? AsWrite(ToolCall call) =>
-            _routes.TryGetValue(call.Name, out var route) && route.Write
-                ? ToolCatalog.AsWrite(route, call, user.Guild)
-                : null;
+        public Task<WriteCall?> AsWriteAsync(ToolCall call, CancellationToken cancellationToken) =>
+            Task.FromResult(
+                _routes.TryGetValue(call.Name, out var route) && route.Write
+                    ? ToolCatalog.AsWrite(route, call, user.Guild)
+                    : null
+            );
 
         public async ValueTask DisposeAsync()
         {

@@ -79,6 +79,39 @@ public sealed class ToolCatalogTests
         Assert.That(ToolCatalog.NewTools(earlier, Custos), Is.EqualTo(new[] { "set_label" }));
     }
 
+    [Test]
+    public void Write_call_has_each_ID_of_its_arguments_at_any_depth()
+    {
+        var catalog = Custos with
+        {
+            Tools = [Tool("send", """{"guild_id":{"type":"string"}}""", readOnly: false)],
+        };
+        var route = ToolCatalog.Tools("optio", canWrite: true, catalog, []).Single().Route;
+        var call = new ToolCall(
+            "c1",
+            "optio_send",
+            JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(
+                """
+                {
+                  "guild_id": "g-1",
+                  "channel_id": "c-1",
+                  "role_ids": ["r-1", "r-2"],
+                  "targets": [
+                    { "kind": "channel", "channel_id": "c-2", "role_ids": ["r-3"] },
+                    { "kind": "stream", "user_id": "u-1", "silent": true }
+                  ],
+                  "text_id": 5,
+                  "tags": ["not-an-id"]
+                }
+                """
+            )!
+        );
+
+        var write = ToolCatalog.AsWrite(route, call, 300000000000000001);
+
+        Assert.That(write.Ids, Is.EqualTo(new[] { "c-1", "r-1", "r-2", "c-2", "r-3", "u-1" }));
+    }
+
     private static List<(ModelTool Tool, ToolRoute Route)> Tools(bool canWrite) =>
         [.. ToolCatalog.Tools("custos", canWrite, Custos, [])];
 

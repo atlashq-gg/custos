@@ -121,13 +121,13 @@ public sealed class InternalToolSourceTests
         );
 
         var direct = await session.CallAsync(call, default);
-        var write = session.AsWrite(call)!;
+        var write = (await session.AsWriteAsync(call, default))!;
         var result = await source.CallWriteAsync(User, write, default);
 
         using (Assert.EnterMultipleScope())
         {
             Assert.That(direct.IsError, Is.True);
-            Assert.That(session.AsWrite(Call("optio_echo", "{}")), Is.Null);
+            Assert.That(await session.AsWriteAsync(Call("optio_echo", "{}"), default), Is.Null);
             Assert.That(write.Service, Is.EqualTo("optio"));
             Assert.That(write.Call.Name, Is.EqualTo("note"));
             Assert.That(write.Call.Arguments.Keys, Is.EquivalentTo(new[] { "target_id", "text" }));
@@ -135,6 +135,24 @@ public sealed class InternalToolSourceTests
             Assert.That(write.Ids, Is.EqualTo(new[] { "t-1" }));
             Assert.That(result, Is.EqualTo(new ToolResult("c1", "Noted.", false)));
             Assert.That(note.Calls, Is.EqualTo(1));
+        }
+    }
+
+    [Test]
+    public async Task Write_tool_can_give_the_values_of_the_question()
+    {
+        var call = Call("optio_note", """{"target_id":"t-1","text":"Bring shirts"}""");
+        await using var shown = await Source(new Note(["#logi", "daily"])).OpenAsync(User, default);
+        await using var broken = await Source(new Note(fails: true)).OpenAsync(User, default);
+
+        var write = (await shown.AsWriteAsync(call, default))!;
+        var fallback = (await broken.AsWriteAsync(call, default))!;
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(write.Shown, Is.EqualTo(new[] { "#logi", "daily" }));
+            Assert.That(write.Ids, Is.EqualTo(new[] { "t-1" }));
+            Assert.That(fallback.Shown, Is.EqualTo(new[] { "Bring shirts" }));
         }
     }
 
@@ -197,8 +215,9 @@ public sealed class InternalToolSourceTests
                 : Task.FromResult(new ToolOutput($"{arguments["text"].GetString()} {user.User}"));
     }
 
-    /// <summary>A write tool that counts its calls.</summary>
-    internal sealed class Note : IInternalTool
+    /// <summary>A write tool that counts its calls. With <paramref name="shown"/>, it gives the
+    /// values of the question.</summary>
+    internal sealed class Note(string[]? shown = null, bool fails = false) : IInternalTool
     {
         public int Calls { get; private set; }
 
@@ -220,5 +239,14 @@ public sealed class InternalToolSourceTests
             Calls++;
             return Task.FromResult(new ToolOutput("Noted."));
         }
+
+        public Task<IReadOnlyList<string?>?> ShownAsync(
+            ToolUser user,
+            IReadOnlyDictionary<string, JsonElement> arguments,
+            CancellationToken cancellationToken
+        ) =>
+            fails
+                ? throw new InvalidOperationException("The names broke.")
+                : Task.FromResult<IReadOnlyList<string?>?>(shown);
     }
 }

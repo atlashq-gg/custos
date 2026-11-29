@@ -24,6 +24,15 @@ internal interface IInternalTool
         IReadOnlyDictionary<string, JsonElement> arguments,
         CancellationToken cancellationToken
     );
+
+    /// <summary>The values that the question of a call of a write tool must show, for example
+    /// the names of the targets. Null: the text arguments of the call
+    /// (<see cref="ToolCatalog.AsWrite"/>).</summary>
+    Task<IReadOnlyList<string?>?> ShownAsync(
+        ToolUser user,
+        IReadOnlyDictionary<string, JsonElement> arguments,
+        CancellationToken cancellationToken
+    ) => Task.FromResult<IReadOnlyList<string?>?>(null);
 }
 
 /// <summary>
@@ -124,10 +133,29 @@ internal sealed class InternalToolSource : IToolSource
             }
         }
 
-        public WriteCall? AsWrite(ToolCall call) =>
-            Route(call) is { Write: true } route
-                ? ToolCatalog.AsWrite(route, call, user.Guild)
-                : null;
+        /// <summary>The write call with the values of <see cref="IInternalTool.ShownAsync"/>.
+        /// A failure of the tool gives the text arguments of the call.</summary>
+        public async Task<WriteCall?> AsWriteAsync(
+            ToolCall call,
+            CancellationToken cancellationToken
+        )
+        {
+            if (Route(call) is not { Write: true } route)
+                return null;
+            var write = ToolCatalog.AsWrite(route, call, user.Guild);
+            try
+            {
+                var shown = await source
+                    ._tools[route.Tool.Name]
+                    .ShownAsync(user, write.Call.Arguments, cancellationToken);
+                return shown is null ? write : write with { Shown = [.. shown] };
+            }
+            catch (Exception e) when (!cancellationToken.IsCancellationRequested)
+            {
+                source._audit.Failed(e, Service, route.Tool.Name);
+                return write;
+            }
+        }
 
         private ToolRoute? Route(ToolCall call) => source._routes.GetValueOrDefault(call.Name);
 

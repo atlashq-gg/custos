@@ -131,7 +131,10 @@ internal sealed class FakeTools : IToolSource
             return Task.FromResult(new ToolResult(call.Id, tools.Result, false));
         }
 
-        public WriteCall? AsWrite(ToolCall call)
+        public Task<WriteCall?> AsWriteAsync(ToolCall call, CancellationToken cancellationToken) =>
+            Task.FromResult(AsWrite(call));
+
+        private static WriteCall? AsWrite(ToolCall call)
         {
             if (call.Name != SetLabel)
                 return null;

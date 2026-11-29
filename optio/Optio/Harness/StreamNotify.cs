@@ -62,8 +62,7 @@ internal sealed class StreamNotify(
                 IsError: true
             );
         }
-        var everyone =
-            arguments.TryGetValue(EveryoneArgument, out var e) && e.ValueKind == JsonValueKind.True;
+        var everyone = DiscordTools.Flag(arguments, EveryoneArgument);
         ulong? target = user.User;
         if (everyone)
         {

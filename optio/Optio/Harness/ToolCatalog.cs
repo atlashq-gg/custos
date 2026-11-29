@@ -104,7 +104,7 @@ internal static class ToolCatalog
     /// The write call of a call of the model to the write tool of <paramref name="route"/>: the
     /// name of the tool at its service, and the arguments without the question of the model, with
     /// the guild and <c>confirm</c> true when the tool has them. It also holds the text values for
-    /// the question, and the values of the ID arguments.
+    /// the question, and the IDs of the arguments at any depth (<see cref="Ids"/>).
     /// </summary>
     public static WriteCall AsWrite(ToolRoute route, ToolCall call, ulong guild)
     {
@@ -128,16 +128,36 @@ internal static class ToolCatalog
                 Arguments = arguments,
             },
             [.. route.Shown.Select(name => Value(arguments, name))],
-            [
-                .. arguments
-                    .Where(a =>
-                        a.Key != GuildArgument
-                        && a.Key.EndsWith("_id", StringComparison.Ordinal)
-                        && a.Value.ValueKind == JsonValueKind.String
-                    )
-                    .Select(a => a.Value.GetString()!),
-            ]
+            [.. arguments.Where(a => a.Key != GuildArgument).SelectMany(a => Ids(a.Key, a.Value))]
         );
+    }
+
+    /// <summary>The IDs in an argument, at any depth: the text of a property whose name ends in
+    /// <c>_id</c>, and each text item of a property whose name ends in <c>_ids</c>.</summary>
+    private static IEnumerable<string> Ids(string name, JsonElement value)
+    {
+        switch (value.ValueKind)
+        {
+            case JsonValueKind.String when name.EndsWith("_id", StringComparison.Ordinal):
+                yield return value.GetString()!;
+                break;
+            case JsonValueKind.Array:
+                var ids = name.EndsWith("_ids", StringComparison.Ordinal);
+                foreach (var item in value.EnumerateArray())
+                {
+                    if (ids && item.ValueKind == JsonValueKind.String)
+                        yield return item.GetString()!;
+                    else
+                        foreach (var id in Ids("", item))
+                            yield return id;
+                }
+                break;
+            case JsonValueKind.Object:
+                foreach (var property in value.EnumerateObject())
+                foreach (var id in Ids(property.Name, property.Value))
+                    yield return id;
+                break;
+        }
     }
 
     /// <summary>The names of the tools of <paramref name="next"/> that
