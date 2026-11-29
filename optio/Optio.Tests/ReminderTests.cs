@@ -157,18 +157,11 @@ public sealed class ReminderTests
     }
 
     [Test]
-    public async Task Reminder_fails_when_each_target_fails_and_a_query_is_not_supported_yet()
+    public async Task Reminder_fails_when_each_target_fails()
     {
         _discord.DirectFails = true;
 
-        var failed = await RunAsync([]);
-        var query = await Runner().RunAsync(Run([]) with { Kind = ScheduleKind.Query }, default);
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(failed, Is.EqualTo("failed"));
-            Assert.That(query, Is.EqualTo("not_supported"));
-        }
+        Assert.That(await RunAsync([]), Is.EqualTo("failed"));
     }
 
     [TestCase(null, "event")]
@@ -199,7 +192,7 @@ public sealed class ReminderTests
         );
 
     private ScheduleRunner Runner() =>
-        new(_targets, _discord, _stream, NullLogger<ScheduleRunner>.Instance);
+        new(_targets, _discord, _stream, null!, NullLogger<ScheduleRunner>.Instance);
 
     private Task<string> RunAsync(ScheduleTarget[] targets) =>
         Runner().RunAsync(Run(targets), default);
@@ -213,6 +206,7 @@ public sealed class ReminderTests
             "Bring shirts",
             DateTimeOffset.UtcNow,
             targets,
-            []
+            [],
+            "UTC"
         );
 }

@@ -188,7 +188,27 @@ The run of a reminder sends its text to each target of the schedule. A reminder 
 - At each run, Optio examines the permissions of the owner and of the bot again, as for a [Discord tool](#discord-tools). A target that they do not permit now gets nothing.
 - The owner gets a direct message for the targets that failed, with the cause of each.
 - The outcome of a run is `ok`, `partial` when some targets failed, or `failed`.
-- A stream reminder has the reference `schedule:<id>`, so that the next run of the schedule replaces it.
+- A stream message of a run has the reference `schedule:<id>`, so that the next run of the schedule replaces it.
+
+The run of a scheduled query asks its question for the owner, with the [grant](#grant) of the owner:
+
+1. Optio examines the membership, the query roles, and the token limits of the owner, as for a query. A refusal stops the run, and the owner gets a direct message with the cause.
+2. Optio refreshes the grant of the owner. With no grant, the run stops with no message.
+3. The model gets the question, the read tools, and only the write tools that the owner approved. The system prompt tells the model that the owner is not present. The run has the budget of one part of a query.
+4. An approved write tool runs with no question. The ID rule applies to it. A write tool that the schedule does not hold gets a tool error. Thus a scheduled run can never make a schedule.
+5. Optio sends the answer to each target of the schedule, as for a reminder. The token use counts in the limits of the owner.
+
+| Target | Text |
+|---|---|
+| A direct message to the owner | `Scheduled query: <question>` and the answer on the next line |
+| A text channel or a public thread | `Scheduled query from @owner: <roles> <question>` and the answer on the next line |
+| The stream of the owner | `Scheduled action: <answer>` |
+| The stream of another member, or of each member | `Scheduled action from <name>: <answer>` |
+
+- A Discord message has at most 2000 characters, and a stream message at most 500. Optio cuts a longer text.
+- A run with no answer sends the owner a direct message with the cause: a failure of the model, the time, or the authorization server.
+- The outcome is that of the delivery, or `refused` (the access or the limits), `no_grant`, `failed`, or `result_unknown` (a write call failed, so the result of the change is not known).
+- A scheduled run stores no conversation. It does not count as the open query of the owner.
 
 ### Schedule tools
 
@@ -229,10 +249,12 @@ A scheduled query runs when its user is not there. Optio then needs a lasting gr
 - The grant requests the scopes of Custos (`Scopes`), `offline_access`, and the read scope and the write scope of each service of `McpServices`. A new service needs a new grant from each user.
 - One grant for each user, for each guild. A new grant replaces the earlier one.
 - `/optio grant` needs the query access of the guild. The reply shows the date of the current grant.
-- `/optio revoke` deletes the grant, and revokes its offline token at Keycloak. The user can also end the offline session in the account console of Keycloak.
+- `/optio revoke` deletes the grant, and revokes its offline token at Keycloak. The user can also end the offline session in the account console of Keycloak. The schedules stay, but the scheduled queries do not run until a new grant.
 - The table `user_grants` holds the offline token as a JWE in the compact serialization (RFC 7516), with direct encryption by AES-256-GCM. Its protected header holds the algorithm (`"alg":"dir"`, `"enc":"A256GCM"`) and the key ID `kid`: the JWK thumbprint of the key (RFC 7638). The user ID is the JWE AAD, so a value does not work in the row of another user.
-- The keys come from `GrantKeys`, not from the database. The first key encrypts, and each key decrypts. To change the key, put the new key first and keep the old key after it. A grant that the old key encrypts works until the user gives it again. A lost key ends each grant.
+- The keys come from `GrantKeys`, not from the database. The first key encrypts, and each key decrypts. To change the key, put the new key first and keep the old key after it. A grant that the old key encrypts works, and its next refresh encrypts it with the new key. A lost key ends each grant.
 - A grant with no use for the Offline Session Idle time of the realm ends ([Keycloak setup](../deploy/keycloak/README.md#2-realm-settings)).
+- Each run of a scheduled query refreshes the offline token with `grant_type=refresh_token`, and keeps the new offline token. The refreshed access token has the audience `optio`, and the token exchange of [ADR 0006](../docs/adr/0006-optio-is-the-service-of-the-contract.md) gives the token of each service. A refresh locks the row of the grant in the database until it keeps the new token. Thus two refreshes of one grant, also in two instances, run one after the other, and each offline token goes to Keycloak one time. This works also with "Revoke Refresh Token" on. A new grant or a revoke waits for the refresh.
+- A refresh that Keycloak refuses with `invalid_grant` ends the grant: the grant was revoked, or it was not used for too long. Optio deletes the grant with no revocation, because its token can share the offline session of a new grant. The user gets one direct message. A token that no key of `GrantKeys` decrypts also ends the grant. Another failure of a refresh leaves the grant, and that run fails.
 - Without a key, the database, or an MCP service, Optio has no grant. `/optio grant` then replies that the grant is not available.
 
 ## Settings of a guild

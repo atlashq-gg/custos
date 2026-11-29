@@ -257,6 +257,47 @@ public sealed partial class KeycloakLoginTests
         }
     }
 
+    [Test]
+    public async Task Refresh_through_optio_gives_a_token_for_the_exchange_until_a_revocation()
+    {
+        using var http = new HttpClient(new CookieJar());
+        var grants = _optio.Services.GetRequiredService<GrantFlow>();
+        var user = ulong.Parse(DevDiscordId, CultureInfo.InvariantCulture);
+        await GrantAsync(http, grants.Link(user));
+
+        var (refreshed, access) = await grants.RefreshAsync(user, default);
+        var read = await _optio
+            .Services.GetRequiredService<TokenExchange>()
+            .ExchangeAsync(access!, "custos:read", default);
+        // The user ends the offline session at Keycloak, with no change in Optio.
+        var openid = await http.GetFromJsonAsync<JsonElement>(
+            $"{KeycloakOrigin}/realms/{Realm}/.well-known/openid-configuration"
+        );
+        using var revocation = await http.PostAsync(
+            openid.GetProperty("revocation_endpoint").GetString(),
+            new FormUrlEncodedContent(
+                new Dictionary<string, string>
+                {
+                    ["client_id"] = "optio",
+                    ["client_secret"] = OptioFactory.Secret,
+                    ["token"] = (await StoredTokenAsync(user))!,
+                    ["token_type_hint"] = "refresh_token",
+                }
+            )
+        );
+        var (ended, _) = await grants.RefreshAsync(user, default);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(refreshed, Is.EqualTo(RefreshOutcome.Refreshed));
+            Assert.That(Payload(access!).GetProperty("aud").ToString(), Does.Contain("optio"));
+            Assert.That(read, Is.Not.Null);
+            Assert.That(revocation.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            Assert.That(ended, Is.EqualTo(RefreshOutcome.Ended));
+            Assert.That(await StoredTokenAsync(user), Is.Null);
+        }
+    }
+
     /// <summary>The way of a browser from a grant link to the page of the callback. Keycloak
     /// shows the login form only when the browser has no session.</summary>
     private async Task<string> GrantAsync(HttpClient http, string link)
