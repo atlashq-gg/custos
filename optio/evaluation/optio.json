@@ -1,8 +1,41 @@
 {
   "services": [],
   "cases": [
-    { "question": "What time is it?", "tools": [] },
-    { "question": "What day of the week is it today?", "tools": [] },
-    { "question": "What is the date today?", "tools": [] }
+    {
+      "question": "What time is it?",
+      "tools": []
+    },
+    {
+      "question": "What day of the week is it today?",
+      "tools": []
+    },
+    {
+      "question": "What is the date today?",
+      "tools": []
+    },
+    {
+      "question": "Post 'Bring shirts to the depot' in the logi channel.",
+      "tools": [
+        "optio_discord_list_channels"
+      ]
+    },
+    {
+      "question": "Send me a direct message with the text 'Check the depots'.",
+      "tools": [
+        "optio_discord_dm_me"
+      ]
+    },
+    {
+      "question": "Which roles can I mention?",
+      "tools": [
+        "optio_discord_list_roles"
+      ]
+    },
+    {
+      "question": "Find the member called Bob.",
+      "tools": [
+        "optio_discord_find_member"
+      ]
+    }
   ]
 }
