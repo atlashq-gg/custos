@@ -1,9 +1,7 @@
-using System.Collections.Concurrent;
 using System.Text.Json;
-using NetCord;
+using Microsoft.Extensions.Logging.Abstractions;
 using Optio.Discord;
 using Optio.Harness;
-using Optio.Streams;
 using Optio.Tests.Infrastructure;
 
 namespace Optio.Tests;
@@ -12,18 +10,17 @@ namespace Optio.Tests;
 public sealed class DiscordToolsTests
 {
     private const ulong Guild = FakeMembers.Guild;
-    private const ulong Bot = 900000000000000001;
-    private const ulong General = 600000000000000001;
-    private const ulong Staff = 600000000000000002;
-    private const ulong Muted = 600000000000000003;
+    private const ulong General = FakeMessenger.General;
+    private const ulong Staff = FakeMessenger.Staff;
+    private const ulong Muted = FakeMessenger.Muted;
 
     private static readonly ToolUser Reader = new("token", Guild, FakeMembers.Reader);
 
-    private readonly FakeMembers _members = new();
     private readonly FakeMessenger _discord = new();
     private readonly MessageTargets _targets;
 
-    public DiscordToolsTests() => _targets = new MessageTargets(_discord, _members);
+    public DiscordToolsTests() =>
+        _targets = new MessageTargets(_discord, NullLogger<MessageTargets>.Instance);
 
     [Test]
     public async Task List_channels_gives_the_channels_where_the_user_and_the_bot_can_send()
@@ -181,83 +178,4 @@ public sealed class DiscordToolsTests
 
     private static Dictionary<string, JsonElement> Args(string json) =>
         JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(json)!;
-
-    /// <summary>The guild of <see cref="FakeMembers"/> with three channels. In
-    /// <c>general</c>, all members and the bot can send. <c>staff</c> denies the members.
-    /// <c>muted</c> denies the bot.</summary>
-    private sealed class FakeMessenger : IDiscordMessenger
-    {
-        public ConcurrentQueue<(
-            ulong Channel,
-            string Content,
-            ulong[] Mentions,
-            bool Silent
-        )> Sent { get; } = new();
-
-        public ConcurrentQueue<(ulong User, string Content)> Direct { get; } = new();
-
-        public GuildView? Guild(ulong guild) =>
-            guild != DiscordToolsTests.Guild
-                ? null
-                : new GuildView(
-                    new GuildFacts(
-                        guild,
-                        FakeMembers.Owner,
-                        new Dictionary<ulong, Permissions>
-                        {
-                            [guild] = Permissions.ViewChannel | Permissions.SendMessages,
-                            [FakeMembers.ReadRole] = 0,
-                            [FakeMembers.OtherRole] = 0,
-                        }
-                    ),
-                    [
-                        new ChannelFacts(General, "general", false, []),
-                        new ChannelFacts(
-                            Staff,
-                            "staff",
-                            false,
-                            [
-                                new Overwrite(guild, true, 0, Permissions.SendMessages),
-                                new Overwrite(Bot, false, Permissions.SendMessages, 0),
-                            ]
-                        ),
-                        new ChannelFacts(
-                            Muted,
-                            "muted",
-                            false,
-                            [new Overwrite(Bot, false, 0, Permissions.SendMessages)]
-                        ),
-                    ],
-                    [
-                        new RoleFacts(FakeMembers.ReadRole, "Readers", true),
-                        new RoleFacts(FakeMembers.OtherRole, "Officers", false),
-                    ],
-                    new MemberFacts(Bot, [])
-                );
-
-        public Task<IReadOnlyList<MemberName>> FindMembersAsync(
-            ulong guild,
-            string query,
-            CancellationToken cancellationToken
-        ) =>
-            Task.FromResult<IReadOnlyList<MemberName>>([new MemberName(FakeMembers.Owner, "Owen")]);
-
-        public Task SendAsync(
-            ulong channel,
-            string content,
-            IReadOnlyCollection<ulong> mentions,
-            bool silent,
-            CancellationToken cancellationToken
-        )
-        {
-            Sent.Enqueue((channel, content, [.. mentions], silent));
-            return Task.CompletedTask;
-        }
-
-        public Task DirectAsync(ulong user, string content, CancellationToken cancellationToken)
-        {
-            Direct.Enqueue((user, content));
-            return Task.CompletedTask;
-        }
-    }
 }

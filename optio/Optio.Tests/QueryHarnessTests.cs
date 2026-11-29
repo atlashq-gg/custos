@@ -45,11 +45,12 @@ public sealed class QueryHarnessTests
     [Test]
     public async Task Query_opens_with_a_call_of_the_current_time_after_the_question()
     {
-        _time.SetUtcNow(new DateTimeOffset(2026, 11, 29, 14, 3, 5, TimeSpan.Zero));
+        // The tool has its own clock: the clock of the part cannot go back.
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 11, 29, 14, 3, 5, TimeSpan.Zero));
         var tools = new ToolSources([
             _tools,
             new InternalToolSource(
-                [new CurrentTime(_time)],
+                [new CurrentTime(clock)],
                 Microsoft.Extensions.Options.Options.Create(Options),
                 new ToolAudit(
                     new OptioMetrics(

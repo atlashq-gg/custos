@@ -1,11 +1,11 @@
 using System.Globalization;
-using Optio.Streams;
+using NetCord;
 
 namespace Optio.Discord;
 
-/// <summary>A member in a guild that the bot holds: the guild, and the facts of the
+/// <summary>A member in a guild that the bot holds: the guild with the bot, and the
 /// member.</summary>
-internal sealed record MemberInGuild(GuildView Guild, MemberFacts Member);
+internal sealed record MemberInGuild(GuildView Guild, PartialGuildUser Member);
 
 /// <summary>
 /// The checks of the targets of a message (#141), for a tool call, for a new schedule, and for
@@ -14,10 +14,18 @@ internal sealed record MemberInGuild(GuildView Guild, MemberFacts Member);
 /// Everyone, for the user and for the bot. Each check gives null, or the cause of a refusal as a
 /// text for the model and the user.
 /// </summary>
-internal sealed class MessageTargets(IDiscordMessenger discord, IMemberDirectory members)
+internal sealed partial class MessageTargets(
+    IDiscordMessenger discord,
+    ILogger<MessageTargets> logger
+)
 {
     /// <summary>The longest text of a message of a user through Optio.</summary>
     public const int MaxText = 500;
+
+    /// <summary>How long a check waits for Discord.</summary>
+    public static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
+
+    private const string Unavailable = "Discord is not available for this guild now. Try later.";
 
     /// <summary>The guild and the user, or the cause when Optio cannot read them.</summary>
     public async Task<(MemberInGuild? Member, string? Error)> MemberAsync(
@@ -27,23 +35,31 @@ internal sealed class MessageTargets(IDiscordMessenger discord, IMemberDirectory
     )
     {
         if (discord.Guild(guild) is not { } view)
-            return (null, "Discord is not available for this guild now. Try later.");
-        var access = await members.AccessAsync(guild, user, cancellationToken);
-        return access.State switch
+            return (null, Unavailable);
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(Timeout);
+        try
         {
-            MemberState.Member => (new(view, new MemberFacts(user, access.RoleIds)), null),
-            MemberState.NotMember => (null, "The user is not a member of this guild."),
-            _ => (null, "Discord is not available for this guild now. Try later."),
-        };
+            return await discord.MemberAsync(guild, user, timeout.Token) is { } member
+                ? (new(view, member), null)
+                : (null, "The user is not a member of this guild.");
+        }
+        catch (Exception e) when (!cancellationToken.IsCancellationRequested)
+        {
+            LogLookupFailed(logger, e, guild);
+            return (null, Unavailable);
+        }
     }
 
     /// <summary>The channels and the public threads where the user and the bot can both
     /// send.</summary>
-    public static IEnumerable<ChannelFacts> Writable(MemberInGuild member) =>
-        member.Guild.Channels.Where(c =>
-            ChannelPermissions.CanSend(member.Guild.Facts, member.Member, c)
-            && ChannelPermissions.CanSend(member.Guild.Facts, member.Guild.Bot, c)
-        );
+    public static IEnumerable<IGuildChannel> Writable(MemberInGuild member) =>
+        ChannelPermissions
+            .Targets(member.Guild.Guild)
+            .Where(c =>
+                ChannelPermissions.CanSend(member.Guild.Guild, member.Member, c)
+                && ChannelPermissions.CanSend(member.Guild.Guild, member.Guild.Bot, c)
+            );
 
     /// <summary>Null when the user and the bot can send to <paramref name="channelId"/> and
     /// mention each role of <paramref name="roleIds"/> there.</summary>
@@ -53,25 +69,29 @@ internal sealed class MessageTargets(IDiscordMessenger discord, IMemberDirectory
         IReadOnlyCollection<ulong> roleIds
     )
     {
-        var (guild, user) = member;
-        if (guild.Channels.FirstOrDefault(c => c.Id == channelId) is not { } channel)
+        var ((guild, bot), user) = member;
+        if (
+            ChannelPermissions.Targets(guild).FirstOrDefault(c => c.Id == channelId)
+            is not { } channel
+        )
             return "The channel is not a text channel or a public thread of this guild.";
-        if (!ChannelPermissions.CanSend(guild.Facts, user, channel))
-            return $"The user cannot send messages in {channel.Name}.";
-        if (!ChannelPermissions.CanSend(guild.Facts, guild.Bot, channel))
-            return $"The bot of Optio cannot send messages in {channel.Name}.";
+        var name = ChannelPermissions.Name(channel);
+        if (!ChannelPermissions.CanSend(guild, user, channel))
+            return $"The user cannot send messages in {name}.";
+        if (!ChannelPermissions.CanSend(guild, bot, channel))
+            return $"The bot of Optio cannot send messages in {name}.";
         foreach (var roleId in roleIds)
         {
-            if (guild.Roles.FirstOrDefault(r => r.Id == roleId) is not { } role)
+            if (roleId == guild.Id || !guild.Roles.TryGetValue(roleId, out var role))
             {
                 return string.Create(
                     CultureInfo.InvariantCulture,
                     $"The role {roleId} is not a role of this guild."
                 );
             }
-            if (!ChannelPermissions.CanMention(guild.Facts, user, channel, role))
+            if (!ChannelPermissions.CanMention(guild, user, channel, role))
                 return $"The user cannot mention the role {role.Name}.";
-            if (!ChannelPermissions.CanMention(guild.Facts, guild.Bot, channel, role))
+            if (!ChannelPermissions.CanMention(guild, bot, channel, role))
                 return $"The bot of Optio cannot mention the role {role.Name}.";
         }
         return null;
@@ -92,4 +112,10 @@ internal sealed class MessageTargets(IDiscordMessenger discord, IMemberDirectory
             $"{label} from <@{user}>: {mentions}{text}"
         );
     }
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "The lookup of a member of guild {GuildId} for a message failed"
+    )]
+    private static partial void LogLookupFailed(ILogger logger, Exception exception, ulong guildId);
 }

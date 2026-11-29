@@ -110,7 +110,7 @@ Optio examines the permissions of Discord before each message:
 
 - A message to a channel needs View Channel and Send Messages, for the user and for the bot. A public thread needs Send Messages in Threads instead. A locked thread also needs Manage Threads. A private thread is not a target.
 - A role mention, silent or not, needs a mentionable role or Mention Everyone, for the user and for the bot.
-- Optio calculates the permissions from the roles and the overwrites of the channel. The owner and an administrator have each permission.
+- NetCord, the Discord library of Optio, calculates the permissions from the roles and the overwrites of the channel. A thread has the permissions of its parent channel. The owner and an administrator have each permission.
 - A message to a channel starts with `Message from @user:`. The mention of the user notifies nobody. Only the roles of the call get a notification, never `@everyone`, `@here`, or a user in the text.
 - A text has 1 to 500 characters.
 

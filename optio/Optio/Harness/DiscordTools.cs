@@ -70,8 +70,8 @@ internal static class DiscordTools
                         .Select(c => new
                         {
                             channel_id = Id(c.Id),
-                            name = c.Name,
-                            thread = c.IsThread,
+                            name = ChannelPermissions.Name(c),
+                            thread = c is NetCord.GuildThread,
                         })
                 )
             );
@@ -103,15 +103,19 @@ internal static class DiscordTools
             );
             if (member is null)
                 return Error(error!);
-            var everyone = ChannelPermissions.CanNotifyGuild(member.Guild.Facts, member.Member);
+            var guild = member.Guild.Guild;
+            var everyone = ChannelPermissions.CanNotifyGuild(guild, member.Member);
             return new(
                 ToolJson.Serialize(
-                    member.Guild.Roles.Select(r => new
-                    {
-                        role_id = Id(r.Id),
-                        name = r.Name,
-                        can_mention = r.Mentionable || everyone,
-                    })
+                    guild
+                        .Roles.Values.Where(r => r.Id != guild.Id)
+                        .OrderByDescending(r => r.Position)
+                        .Select(r => new
+                        {
+                            role_id = Id(r.Id),
+                            name = r.Name,
+                            can_mention = r.Mentionable || everyone,
+                        })
                 )
             );
         }

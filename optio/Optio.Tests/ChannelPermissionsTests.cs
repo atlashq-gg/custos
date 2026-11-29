@@ -1,123 +1,129 @@
 using NetCord;
 using Optio.Discord;
-using Optio.Streams;
+using Optio.Tests.Infrastructure;
+using static Optio.Tests.Infrastructure.DiscordModels;
 
 namespace Optio.Tests;
 
+/// <summary>The rules of a message on the permissions that NetCord calculates.</summary>
 public sealed class ChannelPermissionsTests
 {
-    private const ulong Guild = 1;
+    private const ulong GuildId = 1;
     private const ulong Owner = 2;
     private const ulong Member = 3;
     private const ulong Crew = 10;
     private const ulong Muted = 11;
     private const ulong Admins = 12;
+    private const ulong Mentioners = 13;
 
-    private static readonly GuildFacts Facts = new(
-        Guild,
+    private const ulong General = 100;
+    private const ulong Closed = 101;
+    private const ulong Plans = 200;
+    private const ulong Locked = 201;
+    private const ulong Archive = 202;
+
+    private static readonly NetCord.Gateway.Guild Guild = DiscordModels.Guild(
+        GuildId,
         Owner,
-        new Dictionary<ulong, Permissions>
-        {
-            [Guild] = Permissions.ViewChannel | Permissions.SendMessages,
-            [Crew] = Permissions.SendMessagesInThreads,
-            [Muted] = 0,
-            [Admins] = Permissions.Administrator,
-        }
+        [
+            Role(GuildId, "@everyone", Permissions.ViewChannel | Permissions.SendMessages),
+            Role(Crew, "Crew", Permissions.SendMessagesInThreads, position: 1),
+            Role(Muted, "Muted", 0, mentionable: true, position: 2),
+            Role(Admins, "Admins", Permissions.Administrator, position: 3),
+            Role(Mentioners, "Mentioners", Permissions.MentionEveryone, position: 4),
+        ],
+        [
+            Text(General, "general"),
+            Text(
+                Closed,
+                "closed",
+                Overwrite(GuildId, true, 0, Permissions.SendMessages),
+                Overwrite(Crew, true, Permissions.SendMessages),
+                Overwrite(Muted, true, 0, Permissions.SendMessages | Permissions.ViewChannel)
+            ),
+        ],
+        [
+            Thread(Plans, "plans", General),
+            Thread(Locked, "locked", General, locked: true),
+            Thread(Archive, "archive", 999),
+        ]
     );
 
-    private static readonly RoleFacts Hidden = new(Crew, "Crew", Mentionable: false);
-    private static readonly RoleFacts Open = new(Muted, "Muted", Mentionable: true);
+    [Test]
+    public void Targets_are_the_text_channels_and_the_public_threads_of_a_known_channel()
+    {
+        var names = ChannelPermissions.Targets(Guild).Select(ChannelPermissions.Name);
+
+        Assert.That(names, Is.EquivalentTo(new[] { "general", "closed", "plans", "locked" }));
+    }
 
     [Test]
-    public void Member_sends_with_the_permissions_of_the_roles()
+    public void Member_sends_after_the_overwrites_of_the_channel()
     {
-        var channel = Channel();
-
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(ChannelPermissions.CanSend(Facts, Of(), channel), Is.True);
-            Assert.That(ChannelPermissions.CanSend(Facts, Of(), Thread()), Is.False);
-            Assert.That(ChannelPermissions.CanSend(Facts, Of(Crew), Thread()), Is.True);
+            Assert.That(CanSend(General), Is.True);
+            Assert.That(CanSend(Closed), Is.False);
+            Assert.That(CanSend(Closed, Crew), Is.True);
+            Assert.That(CanSend(Closed, Muted), Is.False);
         }
     }
 
     [Test]
-    public void Overwrites_apply_in_the_order_of_everyone_roles_and_member()
+    public void Thread_needs_send_in_threads_and_a_locked_thread_needs_manage_threads()
     {
-        var everyoneDenied = Channel(new Overwrite(Guild, true, 0, Permissions.SendMessages));
-        var roleAllows = Channel(
-            new Overwrite(Guild, true, 0, Permissions.SendMessages),
-            new Overwrite(Crew, true, Permissions.SendMessages, 0)
-        );
-        var roleDenies = Channel(
-            new Overwrite(Crew, true, Permissions.SendMessages, 0),
-            new Overwrite(Muted, true, 0, Permissions.SendMessages)
-        );
-        var memberAllows = Channel(
-            new Overwrite(Muted, true, 0, Permissions.SendMessages),
-            new Overwrite(Member, false, Permissions.SendMessages, 0)
-        );
-
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(ChannelPermissions.CanSend(Facts, Of(), everyoneDenied), Is.False);
-            Assert.That(ChannelPermissions.CanSend(Facts, Of(Crew), roleAllows), Is.True);
-            // The allows of the roles come after the denies of the roles.
-            Assert.That(ChannelPermissions.CanSend(Facts, Of(Crew, Muted), roleDenies), Is.True);
-            Assert.That(ChannelPermissions.CanSend(Facts, Of(Muted), roleDenies), Is.False);
-            Assert.That(ChannelPermissions.CanSend(Facts, Of(Muted), memberAllows), Is.True);
+            Assert.That(CanSend(Plans), Is.False);
+            Assert.That(CanSend(Plans, Crew), Is.True);
+            Assert.That(CanSend(Locked, Crew), Is.False);
+            Assert.That(CanSend(Locked, Admins), Is.True);
         }
     }
 
     [Test]
-    public void No_view_gives_no_send_and_the_owner_and_an_administrator_can_send()
+    public void Owner_and_administrator_can_send_everywhere()
     {
-        var hidden = Channel(new Overwrite(Guild, true, 0, Permissions.ViewChannel));
-
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(ChannelPermissions.CanSend(Facts, Of(), hidden), Is.False);
-            Assert.That(ChannelPermissions.CanSend(Facts, new(Owner, []), hidden), Is.True);
-            Assert.That(ChannelPermissions.CanSend(Facts, Of(Admins), hidden), Is.True);
-        }
-    }
-
-    [Test]
-    public void Locked_thread_needs_manage_threads()
-    {
-        var locked = Thread() with { Locked = true };
-        var managers = Thread(new Overwrite(Crew, true, Permissions.ManageThreads, 0)) with
-        {
-            Locked = true,
-        };
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(ChannelPermissions.CanSend(Facts, Of(Crew), locked), Is.False);
-            Assert.That(ChannelPermissions.CanSend(Facts, Of(Crew), managers), Is.True);
+            Assert.That(
+                ChannelPermissions.CanSend(Guild, User(GuildId, Owner), Channel(Closed)),
+                Is.True
+            );
+            Assert.That(CanSend(Closed, Admins), Is.True);
         }
     }
 
     [Test]
     public void Mention_needs_a_mentionable_role_or_mention_everyone()
     {
-        var mentions = Channel(new Overwrite(Crew, true, Permissions.MentionEveryone, 0));
+        var crew = Guild.Roles[Crew];
+        var muted = Guild.Roles[Muted];
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(ChannelPermissions.CanMention(Facts, Of(), Channel(), Open), Is.True);
-            Assert.That(ChannelPermissions.CanMention(Facts, Of(), Channel(), Hidden), Is.False);
-            Assert.That(ChannelPermissions.CanMention(Facts, Of(Crew), mentions, Hidden), Is.True);
-            Assert.That(ChannelPermissions.CanNotifyGuild(Facts, Of(Crew)), Is.False);
-            Assert.That(ChannelPermissions.CanNotifyGuild(Facts, Of(Admins)), Is.True);
+            Assert.That(CanMention(muted), Is.True);
+            Assert.That(CanMention(crew), Is.False);
+            Assert.That(CanMention(crew, Mentioners), Is.True);
+            Assert.That(ChannelPermissions.CanNotifyGuild(Guild, User(GuildId, Member)), Is.False);
+            Assert.That(
+                ChannelPermissions.CanNotifyGuild(Guild, User(GuildId, Member, Mentioners)),
+                Is.True
+            );
+            Assert.That(
+                ChannelPermissions.CanNotifyGuild(Guild, User(GuildId, Member, Admins)),
+                Is.True
+            );
+            Assert.That(ChannelPermissions.CanNotifyGuild(Guild, User(GuildId, Owner)), Is.True);
         }
     }
 
-    private static MemberFacts Of(params ulong[] roles) => new(Member, roles);
+    private static IGuildChannel Channel(ulong id) =>
+        ChannelPermissions.Targets(Guild).Single(c => c.Id == id);
 
-    private static ChannelFacts Channel(params Overwrite[] overwrites) =>
-        new(100, "general", false, overwrites);
+    private static bool CanSend(ulong channel, params ulong[] roles) =>
+        ChannelPermissions.CanSend(Guild, User(GuildId, Member, roles), Channel(channel));
 
-    private static ChannelFacts Thread(params Overwrite[] overwrites) =>
-        new(101, "plans", true, overwrites);
+    private static bool CanMention(Role role, params ulong[] roles) =>
+        ChannelPermissions.CanMention(Guild, User(GuildId, Member, roles), Channel(General), role);
 }

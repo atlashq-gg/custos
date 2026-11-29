@@ -1,18 +1,12 @@
+using System.Net;
 using NetCord;
 using NetCord.Gateway;
 using NetCord.Rest;
-using Optio.Streams;
 
 namespace Optio.Discord;
 
-/// <summary>A guild as the cache of the bot holds it: the facts of the policy, the text channels
-/// and the public threads, the roles without <c>@everyone</c>, and the bot as a member.</summary>
-internal sealed record GuildView(
-    GuildFacts Facts,
-    IReadOnlyList<ChannelFacts> Channels,
-    IReadOnlyList<RoleFacts> Roles,
-    MemberFacts Bot
-);
+/// <summary>A guild from the cache of the bot, and the bot as a member of it.</summary>
+internal sealed record GuildView(Guild Guild, PartialGuildUser Bot);
 
 /// <summary>A member of a guild with the name that the guild shows.</summary>
 internal sealed record MemberName(ulong UserId, string Name);
@@ -23,6 +17,14 @@ internal interface IDiscordMessenger
     /// <summary>The guild from the cache. Null when the bot is not in the guild, or the guild is
     /// not ready.</summary>
     GuildView? Guild(ulong guild);
+
+    /// <summary>A member of the guild, from the cache or from Discord. Null when the user is not
+    /// a member. A failure of Discord throws.</summary>
+    Task<PartialGuildUser?> MemberAsync(
+        ulong guild,
+        ulong user,
+        CancellationToken cancellationToken
+    );
 
     /// <summary>The members of the guild whose name starts with <paramref name="query"/>, 10 at
     /// most.</summary>
@@ -53,55 +55,40 @@ internal sealed class DiscordMessenger(DiscordGateway gateway) : IDiscordMesseng
 {
     private GatewayClient Client => gateway.Client;
 
-    public GuildView? Guild(ulong guild)
+    public GuildView? Guild(ulong guild) =>
+        Client.Cache.Guilds.TryGetValue(guild, out var cached)
+        && Client.Cache.User is { } self
+        && cached.Users.TryGetValue(self.Id, out var bot)
+            ? new GuildView(cached, bot)
+            : null;
+
+    public async Task<PartialGuildUser?> MemberAsync(
+        ulong guild,
+        ulong user,
+        CancellationToken cancellationToken
+    )
     {
         if (
-            !Client.Cache.Guilds.TryGetValue(guild, out var cached)
-            || Client.Cache.User is not { } self
-            || !cached.Users.TryGetValue(self.Id, out var bot)
+            Client.Cache.Guilds.TryGetValue(guild, out var cached)
+            && cached.Users.TryGetValue(user, out var member)
         )
+        {
+            return member;
+        }
+        try
+        {
+            // No rate limit wait: the user gets an answer now and asks again.
+            return await Client.Rest.GetGuildUserAsync(
+                guild,
+                user,
+                new RestRequestProperties { RateLimitHandling = RestRateLimitHandling.NoRetry },
+                cancellationToken
+            );
+        }
+        catch (RestException e) when (e.StatusCode == HttpStatusCode.NotFound)
         {
             return null;
         }
-
-        var facts = new GuildFacts(
-            cached.Id,
-            cached.OwnerId,
-            cached.Roles.ToDictionary(r => r.Key, r => r.Value.Permissions)
-        );
-        List<ChannelFacts> channels =
-        [
-            .. cached
-                .Channels.Values.Where(c => c is TextGuildChannel)
-                .OrderBy(c => c.Position)
-                .Select(c => new ChannelFacts(c.Id, ((INamedChannel)c).Name, false, Overwrites(c))),
-        ];
-        foreach (var thread in cached.ActiveThreads.Values.OfType<PublicGuildThread>())
-        {
-            if (cached.Channels.TryGetValue(thread.ParentId, out var parent))
-            {
-                channels.Add(
-                    new ChannelFacts(
-                        thread.Id,
-                        thread.Name,
-                        true,
-                        Overwrites(parent),
-                        thread.Metadata.Locked
-                    )
-                );
-            }
-        }
-        return new GuildView(
-            facts,
-            channels,
-            [
-                .. cached
-                    .Roles.Values.Where(r => r.Id != cached.Id)
-                    .OrderByDescending(r => r.Position)
-                    .Select(r => new RoleFacts(r.Id, r.Name, r.Mentionable)),
-            ],
-            new MemberFacts(bot.Id, [.. bot.RoleIds])
-        );
     }
 
     public async Task<IReadOnlyList<MemberName>> FindMembersAsync(
@@ -166,14 +153,4 @@ internal sealed class DiscordMessenger(DiscordGateway gateway) : IDiscordMesseng
             },
             Flags = silent ? MessageFlags.SuppressNotifications : null,
         };
-
-    private static List<Overwrite> Overwrites(IGuildChannel channel) =>
-        [
-            .. channel.PermissionOverwrites.Values.Select(o => new Overwrite(
-                o.Id,
-                o.Type == PermissionOverwriteType.Role,
-                o.Allowed,
-                o.Denied
-            )),
-        ];
 }
