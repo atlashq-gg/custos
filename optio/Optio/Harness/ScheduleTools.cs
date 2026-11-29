@@ -33,6 +33,13 @@ internal static class ScheduleTools
 
     private static ToolOutput Error(string text) => new(text, IsError: true);
 
+    /// <summary>The zone of the query request, else UTC. The zone of the request is only a
+    /// default: a zone that is not known gives UTC.</summary>
+    private static string UserZone(ToolUser user) =>
+        user.TimeZone is { } zone && TimeZoneInfo.TryFindSystemTimeZoneById(zone, out _)
+            ? zone
+            : "UTC";
+
     /// <summary>Runs <paramref name="work"/> with the store of a new scope: the tools are
     /// singletons, and the store is scoped.</summary>
     private static async Task<T> WithStoreAsync<T>(
@@ -203,8 +210,8 @@ internal static class ScheduleTools
                 : new(ToolJson.Serialize(await ViewAsync(targets, user, row, cancellationToken)));
         }
 
-        /// <summary>The text, the first run in its zone, the repeat, and the name of each
-        /// target. Null for arguments that the call refuses.</summary>
+        /// <summary>The text, the first run in the zone of the user who asks, the repeat, and the
+        /// name of each target. Null for arguments that the call refuses.</summary>
         public async Task<IReadOnlyList<string?>?> ShownAsync(
             ToolUser user,
             IReadOnlyDictionary<string, JsonElement> arguments,
@@ -215,13 +222,12 @@ internal static class ScheduleTools
                 return null;
             var local = TimeZoneInfo.ConvertTime(
                 schedule.FirstRun,
-                TimeZoneInfo.FindSystemTimeZoneById(schedule.TimeZone)
+                TimeZoneInfo.FindSystemTimeZoneById(UserZone(user))
             );
             return
             [
                 schedule.Text,
-                $"{local.ToString("ddd yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)} "
-                    + schedule.TimeZone,
+                local.ToString("ddd yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture),
                 RepeatText(schedule.Repeat, schedule.RepeatHours),
                 .. await TargetNamesAsync(targets, user, schedule.Targets!, cancellationToken),
             ];
@@ -255,11 +261,7 @@ internal static class ScheduleTools
             }
             else
             {
-                // The zone of the request is only a default: ignore a zone that is not known.
-                zone =
-                    user.TimeZone is { } own && TimeZoneInfo.TryFindSystemTimeZoneById(own, out _)
-                        ? own
-                        : "UTC";
+                zone = UserZone(user);
             }
 
             if (

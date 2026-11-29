@@ -202,7 +202,7 @@ A user makes, lists, and cancels the own reminders in a query, with the internal
 - The first run is a local date and time with no offset. Its zone is the argument `time_zone`, else the `time_zone` of the query request, else UTC.
 - A reminder has at most 5 targets. With no target, it is a direct message to the user.
 - The arguments of each target are fixed: the channel or the public thread, the roles, silent or not, the member, or the guild. At a run, the model does not choose them.
-- The question before a create shows the text, the first run, the repeat, and the name of each target. The question before a cancel shows the text of the schedule.
+- The question before a create shows the text, the first run in the time zone of the user who asks, the repeat, and the name of each target. The question before a cancel shows the text of the schedule.
 - Each channel, role, member, and schedule ID must come from a tool result of the query, also in a target.
 - The create examines the permissions of each target after the user accepts. The run examines them again.
 - A user cancels only the own schedules.

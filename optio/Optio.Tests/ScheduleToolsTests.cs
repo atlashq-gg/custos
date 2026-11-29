@@ -207,7 +207,7 @@ public sealed class ScheduleToolsTests : IDisposable
     }
 
     [Test]
-    public async Task Question_shows_the_text_the_time_the_repeat_and_each_target()
+    public async Task Question_shows_the_time_in_the_zone_of_the_user_and_each_target()
     {
         var shown = await _create.ShownAsync(
             User(Reader, "Europe/Oslo"),
@@ -216,6 +216,7 @@ public sealed class ScheduleToolsTests : IDisposable
                 {
                   "text": "Bring shirts",
                   "first_run": "{{Tomorrow}}",
+                  "time_zone": "UTC",
                   "repeat": "hours",
                   "repeat_hours": 6,
                   "targets": [{ "kind": "stream", "user_id": "{{Owner}}" }]
@@ -235,20 +236,19 @@ public sealed class ScheduleToolsTests : IDisposable
             default
         );
 
-        var day = _now.AddDays(1).ToString("ddd yyyy-MM-dd", CultureInfo.InvariantCulture);
+        // A first run at 09:00 UTC shows in the zone of the user, with no zone name.
+        var local = TimeZoneInfo
+            .ConvertTime(
+                _now.Date.AddDays(1).AddHours(9),
+                TimeZoneInfo.Utc,
+                TimeZoneInfo.FindSystemTimeZoneById("Europe/Oslo")
+            )
+            .ToString("ddd yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
         using (Assert.EnterMultipleScope())
         {
             Assert.That(
                 shown,
-                Is.EqualTo(
-                    new[]
-                    {
-                        "Bring shirts",
-                        $"{day} 09:00 Europe/Oslo",
-                        "each 6 hours",
-                        "Stream of Owen",
-                    }
-                )
+                Is.EqualTo(new[] { "Bring shirts", local, "each 6 hours", "Stream of Owen" })
             );
             Assert.That(refused, Is.Null);
             Assert.That(noTarget![^1], Is.EqualTo("Direct message to you"));
