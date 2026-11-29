@@ -84,8 +84,16 @@ public sealed class ScheduledQueryTests : IDisposable
                 Is.EqualTo(
                     new[]
                     {
-                        ((ulong?)Reader, "Answer: We have 40 rifles.", (string?)"schedule:q1"),
-                        ((ulong?)Owner, "Answer from Rea: We have 40 rifles.", "schedule:q1"),
+                        (
+                            (ulong?)Reader,
+                            "Scheduled action: We have 40 rifles.",
+                            (string?)"schedule:q1"
+                        ),
+                        (
+                            (ulong?)Owner,
+                            "Scheduled action from Rea: We have 40 rifles.",
+                            "schedule:q1"
+                        ),
                     }
                 )
             );

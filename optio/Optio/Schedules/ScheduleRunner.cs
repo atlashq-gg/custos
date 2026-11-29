@@ -47,7 +47,7 @@ internal sealed partial class ScheduleRunner(
                 $"the answer of the scheduled query {run.Id}",
                 "Scheduled query",
                 $"{run.Text}\n{text}",
-                "Answer",
+                "Scheduled action",
                 text
             );
         }

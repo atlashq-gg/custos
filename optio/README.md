@@ -202,8 +202,8 @@ The run of a scheduled query asks its question for the owner, with the [grant](#
 |---|---|
 | A direct message to the owner | `Scheduled query: <question>` and the answer on the next line |
 | A text channel or a public thread | `Scheduled query from @owner: <roles> <question>` and the answer on the next line |
-| The stream of the owner | `Answer: <answer>` |
-| The stream of another member, or of each member | `Answer from <name>: <answer>` |
+| The stream of the owner | `Scheduled action: <answer>` |
+| The stream of another member, or of each member | `Scheduled action from <name>: <answer>` |
 
 - A Discord message has at most 2000 characters, and a stream message at most 500. Optio cuts a longer text.
 - A run with no answer sends the owner a direct message with the cause: a failure of the model, the time, or the authorization server.
