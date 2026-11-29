@@ -200,6 +200,13 @@ namespace Optio.Storage.Migrations
                         .HasColumnType("character varying(8)")
                         .HasColumnName("id");
 
+                    b.PrimitiveCollection<string[]>("ApprovedTools")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text[]")
+                        .HasColumnName("approved_tools")
+                        .HasDefaultValueSql("'{}'::text[]");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");

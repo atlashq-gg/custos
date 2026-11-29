@@ -66,6 +66,18 @@
       "tools": [
         "optio_schedule_list"
       ]
+    },
+    {
+      "question": "Each morning at 08:00, find out how many rifles we have and send me the answer.",
+      "tools": [
+        "optio_schedule_create"
+      ]
+    },
+    {
+      "question": "Each day at 18:00, check the depots and post the low items in the logi channel.",
+      "tools": [
+        "optio_discord_list_channels"
+      ]
     }
   ]
 }

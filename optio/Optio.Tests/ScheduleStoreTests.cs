@@ -127,7 +127,8 @@ public sealed class ScheduleStoreTests : IDisposable
             "Daily",
             _now.AddMinutes(5).ToOffset(TimeSpan.FromHours(1)),
             ScheduleRepeat.Daily,
-            zone: "Europe/Oslo"
+            zone: "Europe/Oslo",
+            approved: ["optio_discord_dm_me"]
         );
         // Optio was down for 3 days: the daily schedule runs one time, then at its next time.
         _factory.Time.Advance(TimeSpan.FromDays(3));
@@ -147,6 +148,14 @@ public sealed class ScheduleStoreTests : IDisposable
                 Is.EquivalentTo(new[] { "Once", "Daily" })
             );
             Assert.That(second, Is.Empty);
+            Assert.That(
+                claims.SelectMany(c => c).Single(r => r.Text == "Daily").ApprovedTools,
+                Is.EqualTo(new[] { "optio_discord_dm_me" })
+            );
+            Assert.That(
+                claims.SelectMany(c => c).Single(r => r.Text == "Once").ApprovedTools,
+                Is.Empty
+            );
             Assert.That(rows[once!.Id].State, Is.EqualTo(ScheduleState.Done));
             Assert.That(rows[daily!.Id].State, Is.EqualTo(ScheduleState.Active));
             Assert.That(
@@ -193,7 +202,8 @@ public sealed class ScheduleStoreTests : IDisposable
         ScheduleRepeat repeat = ScheduleRepeat.None,
         int? hours = null,
         string zone = "UTC",
-        int? minRepeatMinutes = null
+        int? minRepeatMinutes = null,
+        string[]? approved = null
     )
     {
         await using var scope = _factory.Services.CreateAsyncScope();
@@ -215,12 +225,13 @@ public sealed class ScheduleStoreTests : IDisposable
             new NewSchedule(
                 Guild,
                 User,
-                ScheduleKind.Reminder,
+                approved is null ? ScheduleKind.Reminder : ScheduleKind.Query,
                 text,
                 firstRun,
                 repeat,
                 hours,
-                zone
+                zone,
+                ApprovedTools: approved
             ),
             default
         );
