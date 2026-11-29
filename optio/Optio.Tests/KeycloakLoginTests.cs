@@ -15,14 +15,16 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Optio.Endpoints;
 using Optio.Tests.Infrastructure;
+using Optio.Tokens;
 
 namespace Optio.Tests;
 
 /// <summary>
-/// The login of spec/02-authentication.md against Keycloak with the development realm of the
-/// server: Keycloak gets the Client ID Metadata Document of Custos from Optio. Optio then
-/// exchanges the token of Custos for a token of the upload API. The browser part is done with
-/// plain HTTP requests. Needs Docker.
+/// The logins against Keycloak with the development realm. The login of
+/// spec/02-authentication.md: Keycloak gets the Client ID Metadata Document of Custos from Optio,
+/// and Optio exchanges the token of Custos for a token of the upload API. The offline grant of a
+/// user to Optio (#141): a refresh of the offline token gives a token that Optio can exchange.
+/// The browser part is done with plain HTTP requests. Needs Docker.
 /// </summary>
 [Category("Integration")]
 public sealed partial class KeycloakLoginTests
@@ -37,6 +39,8 @@ public sealed partial class KeycloakLoginTests
     private KestrelFactory _optio = null!;
 
     private string KeycloakOrigin => $"http://localhost:{_keycloak.GetMappedPublicPort(8080)}";
+
+    private string GrantRedirect => $"http://localhost:{_port}/grant/callback";
 
     [OneTimeSetUp]
     public async Task StartAsync()
@@ -55,6 +59,7 @@ public sealed partial class KeycloakLoginTests
             .WithEnvironment("CUSTOS_CIMD_HOST", ContainerHost)
             .WithEnvironment("CUSTOS_MCP_RESOURCE", ServerResource)
             .WithEnvironment("OPTIO_CLIENT_SECRET", OptioFactory.Secret)
+            .WithEnvironment("OPTIO_GRANT_REDIRECT", GrantRedirect)
             .WithEnvironment("KC_BOOTSTRAP_ADMIN_USERNAME", "admin")
             .WithEnvironment("KC_BOOTSTRAP_ADMIN_PASSWORD", "admin")
             .WithPortBinding(8080, assignRandomHostPort: true)
@@ -93,12 +98,17 @@ public sealed partial class KeycloakLoginTests
             discovery.GetProperty("scopes").EnumerateArray().Select(s => s.GetString())
         );
 
-        var token = await LoginAsync(
-            http,
-            openid,
-            discovery.GetProperty("client_id").GetString()!,
-            scopes
-        );
+        var token = (
+            await LoginAsync(
+                http,
+                openid,
+                discovery.GetProperty("client_id").GetString()!,
+                scopes,
+                "custos://oauth2callback"
+            )
+        )
+            .GetProperty("access_token")
+            .GetString()!;
         Assert.That(Payload(token).GetProperty("aud").ToString(), Does.Contain("optio"));
 
         var body = new ByteArrayContent([.. "GVAS"u8]);
@@ -129,17 +139,115 @@ public sealed partial class KeycloakLoginTests
         }
     }
 
+    [Test]
+    public async Task Refresh_of_the_offline_grant_gives_a_token_that_optio_can_exchange()
+    {
+        using var http = new HttpClient(new CookieJar());
+        var openid = await http.GetFromJsonAsync<JsonElement>(
+            $"{KeycloakOrigin}/realms/{Realm}/.well-known/openid-configuration"
+        );
+
+        var grant = await LoginAsync(
+            http,
+            openid,
+            "optio",
+            "openid offline_access custos:client custos:read custos:write",
+            GrantRedirect,
+            OptioFactory.Secret
+        );
+        var offline = grant.GetProperty("refresh_token").GetString()!;
+        var refreshed = await OptioTokenAsync(
+            http,
+            openid,
+            new() { ["grant_type"] = "refresh_token", ["refresh_token"] = offline }
+        );
+        var access = refreshed.GetProperty("access_token").GetString()!;
+        var exchange = _optio.Services.GetRequiredService<TokenExchange>();
+        var read = await exchange.ExchangeAsync(access, "custos:read", default);
+        var write = await exchange.ExchangeAsync(access, "custos:write", default);
+
+        // The revocation of the offline token ends the offline session.
+        using var revocation = await http.PostAsync(
+            openid.GetProperty("revocation_endpoint").GetString(),
+            new FormUrlEncodedContent(
+                new Dictionary<string, string>
+                {
+                    ["client_id"] = "optio",
+                    ["client_secret"] = OptioFactory.Secret,
+                    ["token"] = refreshed.GetProperty("refresh_token").GetString()!,
+                    ["token_type_hint"] = "refresh_token",
+                }
+            )
+        );
+        using var after = await http.PostAsync(
+            openid.GetProperty("token_endpoint").GetString(),
+            new FormUrlEncodedContent(
+                new Dictionary<string, string>
+                {
+                    ["client_id"] = "optio",
+                    ["client_secret"] = OptioFactory.Secret,
+                    ["grant_type"] = "refresh_token",
+                    ["refresh_token"] = offline,
+                }
+            )
+        );
+
+        Assert.That(read, Is.Not.Null, "Keycloak refused the exchange for custos:read.");
+        Assert.That(write, Is.Not.Null, "Keycloak refused the exchange for custos:write.");
+        var accessClaims = Payload(access);
+        var readClaims = Payload(read!);
+        var writeClaims = Payload(write!);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Payload(offline).GetProperty("typ").GetString(), Is.EqualTo("Offline"));
+            Assert.That(accessClaims.GetProperty("aud").ToString(), Does.Contain("optio"));
+            Assert.That(accessClaims.GetProperty("azp").GetString(), Is.EqualTo("optio"));
+            Assert.That(
+                accessClaims.GetProperty("discord_id").GetString(),
+                Is.EqualTo(DevDiscordId)
+            );
+            Assert.That(readClaims.GetProperty("aud").GetString(), Is.EqualTo(ServerResource));
+            Assert.That(readClaims.GetProperty("azp").GetString(), Is.EqualTo("optio"));
+            Assert.That(readClaims.GetProperty("scope").GetString(), Is.EqualTo("custos:read"));
+            Assert.That(readClaims.GetProperty("discord_id").GetString(), Is.EqualTo(DevDiscordId));
+            Assert.That(writeClaims.GetProperty("scope").GetString(), Is.EqualTo("custos:write"));
+            Assert.That(revocation.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            Assert.That(after.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        }
+    }
+
+    /// <summary>A request of the client optio to the token endpoint. Gives the
+    /// response.</summary>
+    private static async Task<JsonElement> OptioTokenAsync(
+        HttpClient http,
+        JsonElement openid,
+        Dictionary<string, string> form
+    )
+    {
+        form["client_id"] = "optio";
+        form["client_secret"] = OptioFactory.Secret;
+        using var response = await http.PostAsync(
+            openid.GetProperty("token_endpoint").GetString(),
+            new FormUrlEncodedContent(form)
+        );
+        var token = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.That(token.TryGetProperty("access_token", out _), Is.True, $"{token}");
+        return token;
+    }
+
     /// <summary>
-    /// The login of a browser and the code exchange, with PKCE. Gives the access token.
+    /// The login of a browser and the code exchange, with PKCE, and the secret of a confidential
+    /// client. Gives the response of the token endpoint.
     /// </summary>
-    private async Task<string> LoginAsync(
+    private async Task<JsonElement> LoginAsync(
         HttpClient http,
         JsonElement openid,
         string clientId,
-        string scope
+        string scope,
+        string redirectUri,
+        string? secret = null
     )
     {
-        const string redirectUri = "custos://oauth2callback";
         var verifier = Base64Url(RandomNumberGenerator.GetBytes(32));
         var challenge = Base64Url(SHA256.HashData(Encoding.ASCII.GetBytes(verifier)));
 
@@ -167,22 +275,23 @@ public sealed partial class KeycloakLoginTests
         Assert.That(location, Does.StartWith(redirectUri));
 
         var code = System.Web.HttpUtility.ParseQueryString(new Uri(location).Query)["code"]!;
+        var form = new Dictionary<string, string>
+        {
+            ["grant_type"] = "authorization_code",
+            ["client_id"] = clientId,
+            ["redirect_uri"] = redirectUri,
+            ["code"] = code,
+            ["code_verifier"] = verifier,
+        };
+        if (secret is not null)
+            form["client_secret"] = secret;
         using var response = await http.PostAsync(
             openid.GetProperty("token_endpoint").GetString(),
-            new FormUrlEncodedContent(
-                new Dictionary<string, string>
-                {
-                    ["grant_type"] = "authorization_code",
-                    ["client_id"] = clientId,
-                    ["redirect_uri"] = redirectUri,
-                    ["code"] = code,
-                    ["code_verifier"] = verifier,
-                }
-            )
+            new FormUrlEncodedContent(form)
         );
         var token = await response.Content.ReadFromJsonAsync<JsonElement>();
-        Assert.That(token.TryGetProperty("access_token", out var access), Is.True, $"{token}");
-        return access.GetString()!;
+        Assert.That(token.TryGetProperty("access_token", out _), Is.True, $"{token}");
+        return token;
     }
 
     /// <summary>Sets the user attribute <c>discord_id</c> of the user dev.</summary>

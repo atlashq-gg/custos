@@ -73,6 +73,15 @@
   },
   "clientScopes": [
     {
+      "name": "offline_access",
+      "description": "OpenID Connect built-in scope: offline_access",
+      "protocol": "openid-connect",
+      "attributes": {
+        "consent.screen.text": "${offlineAccessScopeConsentText}",
+        "display.on.consent.screen": "true"
+      }
+    },
+    {
       "name": "basic",
       "description": "OpenID Connect scope for add all basic claims to the token",
       "protocol": "openid-connect",
@@ -223,24 +232,29 @@
       ]
     }
   ],
+  "scopeMappings": [{ "clientScope": "offline_access", "roles": ["offline_access"] }],
   "defaultDefaultClientScopes": ["basic", "custos-discord"],
   "defaultOptionalClientScopes": ["custos:client", "custos:read", "custos:write"],
   "clients": [
     {
       "clientId": "optio",
       "name": "Optio",
-      "description": "Exchanges the token of Custos for a token of a domain service.",
+      "description": "Exchanges the token of Custos for a token of a domain service, and gets the offline grant of a user for the scheduled queries.",
       "enabled": true,
       "publicClient": false,
       "clientAuthenticatorType": "client-secret",
       "secret": "${OPTIO_CLIENT_SECRET}",
-      "standardFlowEnabled": false,
+      "standardFlowEnabled": true,
+      "redirectUris": ["${OPTIO_GRANT_REDIRECT:http://localhost:5090/grant/callback}"],
       "directAccessGrantsEnabled": false,
       "serviceAccountsEnabled": false,
       "consentRequired": false,
-      "attributes": { "standard.token.exchange.enabled": "true" },
+      "attributes": {
+        "standard.token.exchange.enabled": "true",
+        "pkce.code.challenge.method": "S256"
+      },
       "defaultClientScopes": ["basic", "custos-discord"],
-      "optionalClientScopes": ["custos:read", "custos:write"]
+      "optionalClientScopes": ["offline_access", "custos:client", "custos:read", "custos:write"]
     }
   ],
   "components": {

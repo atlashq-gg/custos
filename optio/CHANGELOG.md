@@ -11,6 +11,7 @@
 
 ### Changes
 
+- Keycloak: [step 5](../deploy/keycloak/README.md#5-client-optio) changed. The client `optio` has the standard flow, the redirect URI of the grant callback of Optio, PKCE with `S256`, and the optional client scopes `offline_access` and `custos:client`. Optio uses them for the offline grant of a user ([#141](https://github.com/atlashq-gg/custos/issues/141)). Step 2 and step 8 name the grant too.
 - [deploy/nats/nats.conf](../deploy/nats/nats.conf): the user `optio` no longer has `$JS.API.STREAM.INFO.KV_OPTIO_QUERIES` and `$JS.API.CONSUMER.DELETE.KV_OPTIO_QUERIES.>`. Optio does not use them. A broker with the old file still works.
 - The settings of a guild are one versioned document, as in the Server. It holds the roles that can ask Optio a question, the text of the guild and of each role for the system prompt, and the tokens in one hour for each role and each member. The migration moves the prompt of each guild into the document. Two changes at the same time both stay.
 - `/optioadmin` has the commands `settings view`, `settings update [file]`, `prompt guild`, `prompt role`, `access add`, `access remove`, `limit role`, and `limit user`. They replace `/optioadmin settings`.
