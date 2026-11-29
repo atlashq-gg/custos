@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text.Encodings.Web;
 using System.Text.Json;
 
 namespace Optio.Harness;
@@ -17,13 +16,6 @@ internal sealed class CurrentTime(TimeProvider time) : IInternalTool
     public const string ModelName = $"{InternalToolSource.Service}_{Name}";
 
     public const string ZoneArgument = "time_zone";
-
-    /// <summary>The output is text for the model, not HTML: an offset keeps its plus
-    /// sign.</summary>
-    private static readonly JsonSerializerOptions Json = new()
-    {
-        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
-    };
 
     public CatalogTool Tool { get; } =
         new(
@@ -97,6 +89,6 @@ internal sealed class CurrentTime(TimeProvider time) : IInternalTool
                 );
             }
         }
-        return Task.FromResult(new ToolOutput(JsonSerializer.Serialize(output, Json)));
+        return Task.FromResult(new ToolOutput(ToolJson.Serialize(output)));
     }
 }
