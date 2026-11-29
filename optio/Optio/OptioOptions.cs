@@ -166,6 +166,19 @@ public sealed class OptioOptions : IValidatableObject
     [Range(1, 3650)]
     public int UsageRetentionDays { get; set; } = 90;
 
+    /// <summary>The largest number of active schedules of one member in one guild.</summary>
+    [Range(1, 1_000)]
+    public int MaxSchedulesPerUser { get; set; } = 10;
+
+    /// <summary>The shortest interval of a recurring schedule.</summary>
+    [Range(1, 10_080)]
+    public int MinRepeatMinutes { get; set; } = 60;
+
+    /// <summary>How often the scheduler looks for due schedules. A run can start this
+    /// late.</summary>
+    [Range(1, 300)]
+    public int SchedulePollSeconds { get; set; } = 15;
+
     /// <summary>The default pool of a guild: the tokens of all its members in one hour. An
     /// operator limit of the guild replaces it. Without either, a guild has no pool.</summary>
     [Range(1, long.MaxValue)]

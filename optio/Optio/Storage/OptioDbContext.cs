@@ -5,7 +5,8 @@ namespace Optio.Storage;
 
 /// <summary>
 /// The database of Optio, PostgreSQL. It holds the settings of Optio for each guild, the operator
-/// limits, and the token use of the queries, and no records of a domain service. The names of
+/// limits, the token use of the queries, and the schedules of the members, and no records of a
+/// domain service. The names of
 /// tables and columns are in snake_case.
 /// </summary>
 public sealed class OptioDbContext(DbContextOptions<OptioDbContext> options) : DbContext(options)
@@ -18,6 +19,8 @@ public sealed class OptioDbContext(DbContextOptions<OptioDbContext> options) : D
     public DbSet<QueryUsageRow> QueryUsage => Set<QueryUsageRow>();
 
     public DbSet<OperatorLimitRow> OperatorLimits => Set<OperatorLimitRow>();
+
+    public DbSet<ScheduleRow> Schedules => Set<ScheduleRow>();
 
     /// <summary>Adds the options that Optio and the design-time factory share.</summary>
     public static void Configure(DbContextOptionsBuilder options) =>
@@ -49,6 +52,19 @@ public sealed class OptioDbContext(DbContextOptions<OptioDbContext> options) : D
             e.ToTable("operator_limits");
             e.HasKey(l => new { l.Scope, l.TargetId });
             e.Property(l => l.Scope).HasConversion<string>().HasMaxLength(10);
+        });
+        model.Entity<ScheduleRow>(e =>
+        {
+            e.ToTable("schedules");
+            e.Property(s => s.Id).HasMaxLength(8);
+            e.Property(s => s.Kind).HasConversion<string>().HasMaxLength(10);
+            e.Property(s => s.Text).HasMaxLength(ScheduleStore.MaxText);
+            e.Property(s => s.TimeZone).HasMaxLength(64);
+            e.Property(s => s.Repeat).HasConversion<string>().HasMaxLength(10);
+            e.Property(s => s.State).HasConversion<string>().HasMaxLength(10);
+            e.Property(s => s.LastOutcome).HasMaxLength(20);
+            e.HasIndex(s => new { s.State, s.NextRun });
+            e.HasIndex(s => new { s.GuildId, s.UserId });
         });
     }
 }
