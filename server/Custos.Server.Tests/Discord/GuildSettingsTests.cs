@@ -7,7 +7,7 @@ public sealed class GuildSettingsTests
     private const ulong GuildId = 300000000000000000;
 
     [Test]
-    public void Default_document_has_empty_lists()
+    public void Default_document_has_empty_lists_and_the_leaderboard_on()
     {
         Assert.That(
             GuildSettings.Default.ToJson(),
@@ -23,6 +23,9 @@ public sealed class GuildSettingsTests
                   },
                   "Sharing": {
                     "ReadGuildIds": []
+                  },
+                  "Leaderboard": {
+                    "Enabled": true
                   }
                 }
                 """.ReplaceLineEndings("\n")
@@ -43,7 +46,8 @@ public sealed class GuildSettingsTests
                 "LabelRoleIds": ["18446744073709551615"],
                 "TargetRoleIds": ["222222222222222222"]
               },
-              "Sharing": { "ReadGuildIds": ["333333333333333333"] }
+              "Sharing": { "ReadGuildIds": ["333333333333333333"] },
+              "Leaderboard": { "Enabled": false }
             }
             """,
             GuildId
@@ -57,6 +61,7 @@ public sealed class GuildSettingsTests
             Assert.That(settings.Access.LabelRoleIds, Is.EqualTo(new[] { ulong.MaxValue }));
             Assert.That(settings.Access.TargetRoleIds, Is.EqualTo(new[] { 222222222222222222UL }));
             Assert.That(settings.Sharing.ReadGuildIds, Is.EqualTo(new[] { 333333333333333333UL }));
+            Assert.That(settings.Leaderboard.Enabled, Is.False);
             Assert.That(
                 GuildSettings.Parse(settings.ToJson(), GuildId).Settings,
                 Is.EqualTo(settings).Using<GuildSettings>((a, b) => a.ToJson() == b.ToJson())

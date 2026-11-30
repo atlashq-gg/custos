@@ -116,24 +116,32 @@ internal sealed class StockpileWorkflow(CustosDbContext db, StockpileEvents? eve
         var entries = EntriesJson(content.Entries);
         var hash = Observations.Hash(entries);
 
-        switch (Observations.Compare(stockpile?.LastSeenAt, stockpile?.ContentHash, seenAt, hash))
+        var observation = Observations.Compare(
+            stockpile?.LastSeenAt,
+            stockpile?.ContentHash,
+            seenAt,
+            hash
+        );
+        if (observation == Observation.Stale)
+            return null;
+
+        // Each stockpile that the upload makes newer gives the uploader one point.
+        upload.StockpilesRefreshed++;
+        if (observation == Observation.Seen)
         {
-            case Observation.Stale:
-                return null;
-            case Observation.Seen:
-                stockpile!.LastSeenAt = seenAt;
-                await db
-                    .StockpileChanges.Where(c =>
-                        c.GuildId == upload.GuildId
-                        && c.WarId == upload.WarId
-                        && c.StockpileId == stockpileId
-                        && c.ObservedAt == stockpile.ObservedAt
-                    )
-                    .ExecuteUpdateAsync(
-                        c => c.SetProperty(x => x.LastSeenAt, seenAt),
-                        cancellationToken
-                    );
-                return null;
+            stockpile!.LastSeenAt = seenAt;
+            await db
+                .StockpileChanges.Where(c =>
+                    c.GuildId == upload.GuildId
+                    && c.WarId == upload.WarId
+                    && c.StockpileId == stockpileId
+                    && c.ObservedAt == stockpile.ObservedAt
+                )
+                .ExecuteUpdateAsync(
+                    c => c.SetProperty(x => x.LastSeenAt, seenAt),
+                    cancellationToken
+                );
+            return null;
         }
 
         Dictionary<EntryKey, int>? before = null;

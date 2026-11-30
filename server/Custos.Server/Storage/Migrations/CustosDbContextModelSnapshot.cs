@@ -672,6 +672,10 @@ namespace Custos.Server.Storage.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("size_bytes");
 
+                    b.Property<int>("StockpilesRefreshed")
+                        .HasColumnType("integer")
+                        .HasColumnName("stockpiles_refreshed");
+
                     b.Property<string>("UserId")
                         .IsRequired()
                         .HasColumnType("text")
@@ -683,7 +687,34 @@ namespace Custos.Server.Storage.Migrations
                     b.HasIndex("WarId")
                         .HasDatabaseName("ix_uploads_war_id");
 
+                    b.HasIndex("GuildId", "WarId", "ReceivedAt")
+                        .HasDatabaseName("ix_uploads_guild_id_war_id_received_at");
+
                     b.ToTable("uploads", (string)null);
+                });
+
+            modelBuilder.Entity("Custos.Server.Storage.UploaderPoints", b =>
+                {
+                    b.Property<long>("GuildId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("guild_id");
+
+                    b.Property<long>("DiscordUserId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("discord_user_id");
+
+                    b.Property<DateTimeOffset>("LastUploadAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_upload_at");
+
+                    b.Property<long>("Points")
+                        .HasColumnType("bigint")
+                        .HasColumnName("points");
+
+                    b.HasKey("GuildId", "DiscordUserId")
+                        .HasName("pk_uploader_points");
+
+                    b.ToTable("uploader_points", (string)null);
                 });
 
             modelBuilder.Entity("Custos.Server.Storage.War", b =>

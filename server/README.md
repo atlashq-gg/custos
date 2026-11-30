@@ -125,6 +125,9 @@ The document:
   },
   "Sharing": {
     "ReadGuildIds": ["333333333333333333"]
+  },
+  "Leaderboard": {
+    "Enabled": true
   }
 }
 ```
@@ -136,11 +139,12 @@ The document:
 | `Access.LabelRoleIds` | The roles that can change the label of a structure. Empty: an administrator only. |
 | `Access.TargetRoleIds` | The roles that can change the targets of a stockpile and the target templates ([Stockpile targets](#stockpile-targets)). Empty: an administrator only. |
 | `Sharing.ReadGuildIds` | The other guilds that can read the records of this guild. |
+| `Leaderboard.Enabled` | Turns the [leaderboard](#leaderboard) on or off. Default: `true`. |
 
 - An administrator is the guild owner, or a member with the Administrator permission. An administrator has each kind of access.
 - Each ID is a string. The server refuses a document with a `SchemaVersion` other than `1`, an unknown member, an ID that is not a snowflake, this guild in `ReadGuildIds`, or more than 25 entries in one list.
 - The server accepts a role that the guild does not have, and names it in the reply.
-- A guild without settings has the document with empty lists.
+- A guild without settings has the document with empty lists and the leaderboard on.
 - The server writes one audit line to the log for each change, with the guild and the user.
 - The server reads the roles of a member from Discord for each request, and keeps no cache. Thus a role change applies to the next request.
 
@@ -199,6 +203,18 @@ A file is a JSON array of entries, as `view` attaches it. `crated` is `false` wh
   { "code_name": "Cloth", "minimum": 500 }
 ]
 ```
+
+## Leaderboard
+
+The leaderboard gives members an incentive to upload. Issue #152 holds the design.
+
+- An upload gets one point for each stockpile that it makes newer. This is a new stockpile, a changed stockpile, or the same content with a newer time. A stockpile with older or equal data gives no point, so a repeat upload gets nothing.
+- The upload row keeps its points in `stockpiles_refreshed`. The points go to the Discord user of the upload, in the guild of the upload, also when other guilds read the records. An upload without a Discord user ID gives no points.
+- `uploader_points` keeps the all-time points of each member in each guild. The table has no `war_id`, so the purge of a war does not remove the points.
+- The board has the period `war` (the current war), `week` (the last 7 days of the current war), or `all` (all wars). A row has the rank, the member, the points of the period, and the all-time points. Equal points share a rank (1, 1, 3). In a shared rank, the member with the earlier last upload comes first.
+- The board shows the top 10, and the row of the caller when the caller is not in the top 10.
+- The board needs the access `read` ([Guild settings](#guild-settings)). `Leaderboard.Enabled` turns it off for a guild. The server counts the points also when the board is off.
+- The points start with the release that added the leaderboard. Older uploads have no points.
 
 ## MCP endpoint
 
@@ -344,7 +360,7 @@ The tech workflow ([Pins/Tech/](Custos.Server/Pins/Tech/)) reads `Values` of a b
 
 The server keeps the parsed data in PostgreSQL. It applies its migrations when it starts. Issue #1 holds the design ("Extension: guild storage in `server/`").
 
-- `guild_id`, then `war_id`, start the key of each table of guild data. `wars`, `guild_settings`, `target_templates`, and `target_template_changes` are the tables without `war_id`. `wars` is the only table without `guild_id`.
+- `guild_id`, then `war_id`, start the key of each table of guild data. `wars`, `guild_settings`, `target_templates`, `target_template_changes`, and `uploader_points` are the tables without `war_id`. `wars` is the only table without `guild_id`.
 - `guild_settings` holds the settings document of each guild as `jsonb` ([Guild settings](#guild-settings)).
 - `stockpile_targets` and `target_templates` hold the target entries as `jsonb` ([Stockpile targets](#stockpile-targets)). `stockpile_targets` has no foreign key to `stockpiles`, because the stockpile can be a record of another guild. A unique index on `lower(name)` keeps a template name unique in one guild. The history is in `stockpile_target_changes`, with one partition for each war, and in `target_template_changes`, without partitions, because a template stays across wars.
 - `structures` has `generated_label` and `label` ([Structure labels](#structure-labels)). A unique index on `lower(coalesce(label, generated_label))` keeps the label that shows unique in one guild and one war.
