@@ -99,7 +99,7 @@ internal sealed partial class UploadStore(
         await workflows.PublishAsync(upload, cancellationToken);
     }
 
-    /// <summary>Adds the points of the upload to the all-time points of the uploader. An upload
+    /// <summary>Adds the points of the upload to the all-time points of the member. An upload
     /// without a Discord user ID gives no points. The lock of the guild orders the
     /// changes.</summary>
     private async Task AddPointsAsync(Upload upload, CancellationToken cancellationToken)
@@ -107,14 +107,14 @@ internal sealed partial class UploadStore(
         if (upload.DiscordUserId is not { } userId || upload.StockpilesRefreshed == 0)
             return;
 
-        var points = await db.UploaderPoints.FindAsync([upload.GuildId, userId], cancellationToken);
+        var points = await db.MemberPoints.FindAsync([upload.GuildId, userId], cancellationToken);
         if (points is null)
         {
-            points = new UploaderPoints { GuildId = upload.GuildId, DiscordUserId = userId };
-            db.UploaderPoints.Add(points);
+            points = new MemberPoints { GuildId = upload.GuildId, DiscordUserId = userId };
+            db.MemberPoints.Add(points);
         }
         points.Points += upload.StockpilesRefreshed;
-        points.LastUploadAt = upload.ReceivedAt;
+        points.LastEarnedAt = upload.ReceivedAt;
     }
 
     private async Task ObserveStructureAsync(

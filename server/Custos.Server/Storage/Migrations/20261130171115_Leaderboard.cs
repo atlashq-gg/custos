@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace Custos.Server.Storage.Migrations
 {
     /// <inheritdoc />
-    public partial class UploadLeaderboard : Migration
+    public partial class Leaderboard : Migration
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
@@ -20,20 +20,20 @@ namespace Custos.Server.Storage.Migrations
             );
 
             migrationBuilder.CreateTable(
-                name: "uploader_points",
+                name: "member_points",
                 columns: table => new
                 {
                     guild_id = table.Column<long>(type: "bigint", nullable: false),
                     discord_user_id = table.Column<long>(type: "bigint", nullable: false),
                     points = table.Column<long>(type: "bigint", nullable: false),
-                    last_upload_at = table.Column<DateTimeOffset>(
+                    last_earned_at = table.Column<DateTimeOffset>(
                         type: "timestamp with time zone",
                         nullable: false
                     ),
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("pk_uploader_points", x => new
+                    table.PrimaryKey("pk_member_points", x => new
                     {
                         x.guild_id,
                         x.discord_user_id,
@@ -51,7 +51,7 @@ namespace Custos.Server.Storage.Migrations
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.DropTable(name: "uploader_points");
+            migrationBuilder.DropTable(name: "member_points");
 
             migrationBuilder.DropIndex(
                 name: "ix_uploads_guild_id_war_id_received_at",
