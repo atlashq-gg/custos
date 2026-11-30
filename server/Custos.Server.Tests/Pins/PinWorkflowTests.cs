@@ -65,7 +65,8 @@ public sealed class PinWorkflowTests
     {
         await UploadAsync(Pin("StorageFacility", 0.25f), Pin(Tunnel, 0.5f));
 
-        var rows = (await FindStructuresAsync()).GetProperty("items").EnumerateArray().ToList();
+        var result = await FindStructuresAsync();
+        var rows = result.GetProperty("items").EnumerateArray().ToList();
 
         var tunnel = rows.Single(r => r.GetProperty("code_name").GetString() == Tunnel);
         var depot = rows.Single(r => r.GetProperty("code_name").GetString() != Tunnel);
@@ -76,6 +77,10 @@ public sealed class PinWorkflowTests
                 Is.EqualTo("128")
             );
             Assert.That(depot.TryGetProperty("details", out _), Is.False);
+            Assert.That(
+                result.GetProperty("details_legend").GetProperty("fake").GetString(),
+                Is.EqualTo("flags is a number.")
+            );
         }
     }
 
@@ -115,6 +120,9 @@ public sealed class PinWorkflowTests
     internal sealed class FakeWorkflow(CustosDbContext db, Recorder recorder) : PinWorkflow<string>
     {
         public override string Name => "fake";
+
+        public override PinSection Section { get; } =
+            new("the flags of the tunnels", "flags is a number.");
 
         public override IReadOnlySet<string> CodeNames { get; } = new HashSet<string> { Tunnel };
 

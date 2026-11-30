@@ -1,4 +1,5 @@
 using Custos.Server.Discord;
+using Custos.Server.Pins;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
@@ -34,6 +35,17 @@ internal static partial class McpSetup
         + "come from the map data files that players upload, and each record belongs to a war. "
         + "Custos does not hold players, crews, tasks, orders, or plans. It does not know the "
         + "war map, the front lines, or the production of items.";
+
+    /// <summary>The card with the sections of the pin workflows, so that the model knows the data
+    /// before a call. The legend of each section comes with the result of
+    /// <c>find_structures</c>.</summary>
+    public static string CardWith(IReadOnlyDictionary<string, PinSection> sections) =>
+        sections.Count == 0
+            ? Card
+            : Card
+                + " find_structures gives more data of some structures in details: "
+                + string.Join(", ", sections.Select(s => $"{s.Key} ({s.Value.Summary})"))
+                + ".";
 
     public static IHostApplicationBuilder AddCustosMcp(this IHostApplicationBuilder builder)
     {
@@ -112,6 +124,20 @@ internal static partial class McpSetup
                     .RequireClaim(custos.DiscordIdClaim)
             );
 
+        // The workflows are scoped. A scope at the start gives their sections, and opens no
+        // connection.
+        builder
+            .Services.AddOptions<McpServerOptions>()
+            .Configure<IServiceScopeFactory>(
+                (options, scopes) =>
+                {
+                    using var scope = scopes.CreateScope();
+                    options.ServerInstructions = CardWith(
+                        scope.ServiceProvider.GetRequiredService<PinWorkflows>().Sections
+                    );
+                }
+            );
+
         builder
             .Services.AddMcpServer(options =>
             {
@@ -121,7 +147,6 @@ internal static partial class McpSetup
                     Title = "Custos",
                     Version = ServerVersion.Value,
                 };
-                options.ServerInstructions = Card;
             })
             // Stateless: one HTTP request is one tool call, and a scoped service lives for one
             // call.

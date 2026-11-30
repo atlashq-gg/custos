@@ -24,6 +24,12 @@ public sealed class PinWorkflows(IEnumerable<IPinWorkflow> workflows)
 
     public IEnumerable<Type> HistoryEntities => _workflows.SelectMany(w => w.HistoryEntities);
 
+    /// <summary>The workflows with a section, by name.</summary>
+    public IReadOnlyDictionary<string, PinSection> Sections =>
+        _workflows
+            .Where(w => w.Section is not null)
+            .ToDictionary(w => w.Name, w => w.Section!, StringComparer.Ordinal);
+
     /// <summary>Gives each pin to each workflow that reads its code name.</summary>
     /// <exception cref="GvasFormatException">A pin has an invalid value.</exception>
     public IReadOnlyList<ReadPin> Read(IReadOnlyList<PinnedItem> items) =>

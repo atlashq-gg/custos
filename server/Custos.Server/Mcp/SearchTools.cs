@@ -75,11 +75,14 @@ public sealed record StructureRow(
     IReadOnlyDictionary<string, object>? Details = null
 );
 
+/// <summary>A page of structures. <paramref name="DetailsLegend"/> explains each section of
+/// <c>details</c> on the page, by name.</summary>
 public sealed record StructureSearch(
     SearchApplied Applied,
     IReadOnlyList<StructureRow> Items,
     int Total,
-    string? NextCursor
+    string? NextCursor,
+    IReadOnlyDictionary<string, string>? DetailsLegend = null
 );
 
 /// <summary>
@@ -187,7 +190,7 @@ public sealed class SearchTools(
             + "of a label), structure_categories, "
             + "items (code name or name), and stockpiles (ID, part of a name, or public). war is a "
             + "war number, and the default is the current war. details holds more data of some "
-            + "structures: tech gives the progress of each tech item in percent (100 is unlocked)."
+            + "structures, by kind, and details_legend in the result explains each kind."
     )]
     public Task<CallToolResult> FindStructures(
         [Description("The ID of the Discord guild.")] string guild_id,
@@ -265,12 +268,8 @@ public sealed class SearchTools(
                 .ThenBy(r => r.StructureId, StringComparer.Ordinal)
                 .ToList();
             var (page, next) = Page(rows, limit, cursor);
-            return new StructureSearch(
-                applied,
-                await WithDetailsAsync(view, page, cancellationToken),
-                rows.Count,
-                next
-            );
+            var shown = await WithDetailsAsync(view, page, cancellationToken);
+            return new StructureSearch(applied, shown, rows.Count, next, Legend(shown));
         });
 
     /// <summary>The war, the records, and the filter of a search. Without a war, the records are
@@ -342,6 +341,17 @@ public sealed class SearchTools(
                     : r
             ),
         ];
+    }
+
+    /// <summary>The legend of each section on the page, or <c>null</c> when the page has
+    /// none.</summary>
+    private IReadOnlyDictionary<string, string>? Legend(IReadOnlyList<StructureRow> items)
+    {
+        var names = items.SelectMany(r => r.Details?.Keys ?? []).ToHashSet(StringComparer.Ordinal);
+        var legend = workflows
+            .Sections.Where(s => names.Contains(s.Key))
+            .ToDictionary(s => s.Key, s => s.Value.Legend, StringComparer.Ordinal);
+        return legend.Count == 0 ? null : legend;
     }
 
     private ItemName Name(string codeName)

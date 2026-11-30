@@ -261,12 +261,15 @@ To add a workflow:
 1. Make a folder in `Custos.Server/Pins/`.
 2. Add the entities to [Storage/Entities.cs](Custos.Server/Storage/Entities.cs), and their configuration and sets to [CustosDbContext.cs](Custos.Server/Storage/CustosDbContext.cs). All table definitions stay in `Storage/`.
 3. Add a migration. Write the partitioned history table, and its partitions for the existing wars, with SQL.
-4. Add a class that extends `PinWorkflow<TContent>`. Set `Name` and `CodeNames`, and write `Read` and `ObserveAsync`. Override `HistoryEntities`, `BeginAsync`, `PublishAsync`, and `SectionsAsync` when the workflow needs them.
+4. Add a class that extends `PinWorkflow<TContent>`. Set `Name` and `CodeNames`, and write `Read` and `ObserveAsync`. Override `HistoryEntities`, `BeginAsync`, and `PublishAsync` when the workflow needs them. For a section in `find_structures`, override `SectionsAsync` and `Section`.
 5. Register the workflow in `Program.cs` with `AddPinWorkflow<T>()`.
-6. Document a new event type in [optio/docs/producers.md](../optio/docs/producers.md) and in [Events](#events). A section in `find_structures` needs the change in `optio/evaluation/custos.json`.
+6. Document a new event type in [Events](#events). A new section changes the card, so copy the card into `optio/evaluation/custos.json` (`EvaluationSetTests` gives it).
 7. Add tests for `Read`, the storage, and the events.
 
-`find_structures` shows the section of each workflow in `details`, by the name of the workflow. A structure without a section has no `details`.
+`find_structures` shows the section of each workflow in `details`, by the name of the workflow. A structure without a section has no `details`. The tool description does not name the sections, so it does not grow with each workflow:
+
+- `Section.Summary` names the section in the card of the server, for example `tech (the tech of the bunker bases)`. The server makes the card from the registered workflows when it starts. Thus the model knows the data before a call.
+- `Section.Legend` explains the members of the section. The result of `find_structures` holds `details_legend` with the legend of each section on its page only.
 
 ### Tech
 

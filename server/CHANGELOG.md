@@ -3,7 +3,7 @@
 ## Unreleased
 
 - Pin workflows: each kind of pin data has its own workflow in `Custos.Server/Pins/`, and the stockpiles are the first. A new workflow needs no change of the upload pipeline or of the search tools ([Pin workflows](README.md#pin-workflows)). The behavior of the stockpiles does not change.
-- `find_structures` can show the data of a workflow in `details` of a row.
+- `find_structures` can show the data of a workflow in `details` of a row. `details_legend` in the result explains each section on the page, and the card of the server names the sections. The tool description does not grow with each workflow.
 - The debug log of a saved upload no longer counts the changed stockpiles.
 - Bunker tech: the Server keeps the progress of each tech item of a bunker base (`FortBaseT1` to `FortBaseT3`), with a tech version, and its history ([Tech](README.md#tech)). The tables are `structure_tech` and `structure_tech_changes`.
 - `find_structures` shows the tech of a structure in `details.tech`.

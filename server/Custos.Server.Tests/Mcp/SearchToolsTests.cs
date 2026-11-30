@@ -182,6 +182,8 @@ public sealed class SearchToolsTests
             var rifle = stockpile.GetProperty("entries")[0].GetProperty("item");
             Assert.That(rifle.GetProperty("crate_size").GetInt32(), Is.EqualTo(20));
             Assert.That(rifle.GetProperty("pallet_size").GetInt32(), Is.EqualTo(120));
+            // A page without a section of a workflow has no legend.
+            Assert.That(result.TryGetProperty("details_legend", out _), Is.False);
         }
     }
 
