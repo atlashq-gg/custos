@@ -6,12 +6,12 @@ namespace Custos.Server.Events;
 
 /// <summary>
 /// The text of a stockpile change for a person. The first line names the place. Each next line
-/// gives one change as a signed difference and the new total, the most important change first. A
-/// new total below the minimum of a target also gives the minimum. The last line gives the number
-/// of changes that the text leaves out:
+/// gives one change as a signed difference and the new total, the most important change first. An
+/// entry with a minimum also gives the minimum after the total, and <c>low!</c> when the total is
+/// below it. The last line gives the number of changes that the text leaves out:
 /// <code>
 /// Fort Barley Seaport, Main
-/// Rifle crates -10 (30, below 40)
+/// Rifle crates -10 (30/40, low!)
 /// Basic Materials -400 (0)
 /// +5 more
 /// </code>
@@ -94,10 +94,12 @@ internal static class ChangeText
             .ThenBy(c => c.Name, StringComparer.OrdinalIgnoreCase);
     }
 
+    /// <summary>A line of a change: <c>name change (current)</c>. With a minimum, the current
+    /// total also gives the minimum, and <c>low!</c> when the total is below it.</summary>
     private static string Line(EntryChange c)
     {
-        var total = c.Below
-            ? $"{Number(c.After)}, below {Number(c.Target!.Minimum!.Value)}"
+        var total = c.Target?.Minimum is { } minimum
+            ? $"{Number(c.After)}/{Number(minimum)}{(c.Below ? ", low!" : "")}"
             : Number(c.After);
         return $"{c.Name} {Signed(c.After - c.Before)} ({total})";
     }

@@ -158,10 +158,10 @@ public sealed class EventTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(first[Sharer], Does.EndWith("\nTest Rifle +2 (7, below 10)"));
-            Assert.That(first[Reader], Does.EndWith("\nTest Rifle +2 (7, below 10)"));
-            Assert.That(second[Sharer], Does.EndWith("\nTest Rifle +1 (8, below 10)"));
-            Assert.That(second[Reader], Does.EndWith("\nTest Rifle +1 (8)"));
+            Assert.That(first[Sharer], Does.EndWith("\nTest Rifle +2 (7/10, low!)"));
+            Assert.That(first[Reader], Does.EndWith("\nTest Rifle +2 (7/10, low!)"));
+            Assert.That(second[Sharer], Does.EndWith("\nTest Rifle +1 (8/10, low!)"));
+            Assert.That(second[Reader], Does.EndWith("\nTest Rifle +1 (8/3)"));
         }
     }
 

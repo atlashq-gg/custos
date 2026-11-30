@@ -108,8 +108,22 @@ public sealed class ChangeTextTests
                 )
             ),
             Is.EqualTo(
-                new[] { "Depot, Main", "Test Rifle crates -20 (30, below 40)", "Test Truck -8 (1)" }
+                new[] { "Depot, Main", "Test Rifle crates -20 (30/40, low!)", "Test Truck -8 (1)" }
             )
+        );
+
+    [Test]
+    public void Total_at_the_minimum_gives_the_minimum_without_low() =>
+        Assert.That(
+            Lines(
+                Make(
+                    "Depot",
+                    Entries([("item_crate", "RifleC", 30)]),
+                    Entries([("item_crate", "RifleC", 40)]),
+                    new TargetEntry("RifleC", true, Minimum: 40)
+                )
+            ),
+            Is.EqualTo(new[] { "Depot, Main", "Test Rifle crates +10 (40/40)" })
         );
 
     [Test]
