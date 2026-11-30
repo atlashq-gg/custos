@@ -3,7 +3,7 @@
     {
       "name": "custos",
       "title": "Custos",
-      "card": "Custos holds the logistics records of Foxhole guilds. It knows the stockpiles, the items in each stockpile with their quantities, and the structures that hold the stockpiles, such as storage depots and seaports, with their labels. The records come from the map data files that players upload, and each record belongs to a war. Custos does not hold players, crews, tasks, orders, or plans. It does not know the war map, the front lines, or the production of items. find_structures gives more data of some structures in details: tech (the tech of the bunker bases).",
+      "card": "Custos holds the logistics records of Foxhole guilds. It knows the stockpiles, the items in each stockpile with their quantities, and the structures that hold the stockpiles, such as storage depots and seaports, with their labels. The records come from the map data files that players upload, and each record belongs to a war. Custos does not hold players, crews, tasks, orders, or plans. It does not know the war map, the front lines, or the production of items. find_structures gives more data of some structures in details: tech (bunker tech).",
       "write": true,
       "tools": [
         {

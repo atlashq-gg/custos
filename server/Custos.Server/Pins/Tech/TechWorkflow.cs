@@ -61,7 +61,7 @@ internal sealed class TechWorkflow(
 
     public override PinSection Section { get; } =
         new(
-            "the tech of the bunker bases",
+            "bunker tech",
             "items gives the progress of each tech item in percent, and 100 is unlocked. version "
                 + "is the tech version of the structure."
         );

@@ -268,7 +268,7 @@ To add a workflow:
 
 `find_structures` shows the section of each workflow in `details`, by the name of the workflow. A structure without a section has no `details`. The tool description does not name the sections, so it does not grow with each workflow:
 
-- `Section.Summary` names the section in the card of the server, for example `tech (the tech of the bunker bases)`. The server makes the card from the registered workflows when it starts. Thus the model knows the data before a call.
+- `Section.Summary` names the section in the card of the server, for example `tech (bunker tech)`. The server makes the card from the registered workflows when it starts. Thus the model knows the data before a call.
 - `Section.Legend` explains the members of the section. The result of `find_structures` holds `details_legend` with the legend of each section on its page only.
 
 ### Tech
