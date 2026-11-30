@@ -1,8 +1,13 @@
 # Changelog
 
-## Unreleased
+## 0.2.0-alpha.1
 
 ### Upgrade
+
+- Update [deploy/nats/nats.conf](../deploy/nats/nats.conf) before the upgrade: the user `optio` publishes below `events.optio.>`.
+- Change the client `optio` in Keycloak as in [step 5 of the guide](../deploy/keycloak/README.md#5-client-optio), for the offline grant.
+- The Discord tools and the schedules send messages through the bot of Optio. Give the bot View Channel and Send Messages in each channel that the members use with Optio ([Discord tools](README.md#discord-tools)).
+- To let members who are not administrators moderate Optio, add their roles with `/optioadmin moderators add`.
 
 - For the offline grant, set `GrantKeys` (for example `/run/secrets/Optio__GrantKeys__0`, from `openssl rand -base64 32`). Without a key, Optio has no grant.
 - Before the upgrade, add a query role in each guild with `/optioadmin access add`. With no query role, only the administrators of a guild can ask Optio a question.
@@ -35,6 +40,16 @@
 - The producer event has the optional member `message.kind`: `event` or `reminder` ([docs/producers.md](docs/producers.md)).
 - [deploy/nats/nats.conf](../deploy/nats/nats.conf): the user `optio` can publish below `events.optio.>`. Update the broker configuration before the upgrade.
 - The delivery of a reminder to its targets. A target is a direct message to the owner, or a channel or a public thread with role mentions. It can also be the stream of a member or of the guild. The owner gets a direct message for each target that fails. The scheduler runs when the query runs.
+- The schedule tools `optio_schedule_create`, `optio_schedule_list`, and `optio_schedule_cancel`. A user makes, lists, and cancels the own reminders and scheduled queries in a query. Each channel, role, member, and schedule ID must come from a tool result, also in a target. The question before a create shows the first run in the time zone of the user, and the name of each target.
+- The claim of a daily or weekly schedule in a time zone other than UTC failed, because PostgreSQL accepts only UTC. Optio now keeps each next run in UTC.
+- Scheduled queries ([#141](https://github.com/atlashq-gg/custos/issues/141)). At each run, Optio asks the question for its owner with the offline grant. It examines the access and the limits of the owner, and refreshes the grant. Then it runs the model with the read tools and the write tools that the owner approved. An approved write tool runs with no question, and a run can never make a schedule. Optio sends the answer to the targets of the schedule. With no grant, the create sends the link of the grant in a direct message.
+- The column `approved_tools` of the table `schedules`.
+- The refresh of a grant locks the grant in the database. Thus each offline token goes to Keycloak one time, also with more than one instance. A refusal with `invalid_grant` ends the grant, and the owner gets one direct message.
+- Moderators of Optio in a guild: administrators, and the roles of the new member `Access.ModeratorRoleIds` of the settings. `/optioadmin moderators add` and `remove` change the list.
+- Timeouts. `/optiomod timeout set`, `remove`, and `list` in the new table `member_timeouts`. A timeout of Optio or of Discord blocks the queries, the schedule creation, and the runs of the member. A query of such a member gets `403` with the type `urn:custos:problem:member-timeout`. The member gets a direct message when a moderator gives or removes a timeout.
+- `/optio schedules list`, `view`, and `cancel` for the owner. `/optiomod schedules list`, `search`, `view`, and `cancel` for a moderator. A moderator cancel sends the owner a direct message with the reason. Each cancel writes an audit line.
+- The metric `optio.schedules.runs` by `guild`, `kind`, and `outcome`.
+- A case of the evaluation set can be a run of a scheduled query, with the member `approved`.
 
 ## 0.1.0
 
