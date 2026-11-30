@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.4.0-alpha.1
+
+A pre-release, with the pin workflows (bunker tech and maintenance tunnels), the stockpile targets, the level events of the stockpiles, and the leaderboard.
 
 - Pin workflows: each kind of pin data has its own workflow in `Custos.Server/Pins/`, and the stockpiles are the first. A new workflow needs no change of the upload pipeline or of the search tools ([Pin workflows](README.md#pin-workflows)). The behavior of the stockpiles does not change.
 - `find_structures` can show the data of a workflow in `details` of a row. `details_legend` in the result explains each section on the page, and the card of the server names the sections. The tool description does not grow with each workflow.
