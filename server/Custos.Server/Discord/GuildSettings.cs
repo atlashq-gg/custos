@@ -20,6 +20,7 @@ public sealed record GuildSettings
     public int SchemaVersion { get; init; } = CurrentSchemaVersion;
     public AccessSettings Access { get; init; } = new();
     public SharingSettings Sharing { get; init; } = new();
+    public LeaderboardSettings Leaderboard { get; init; } = new();
 
     /// <summary>
     /// The JSON of the document: PascalCase members, each ID as a string, and no member that the
@@ -123,6 +124,13 @@ public sealed record SharingSettings
 {
     /// <summary>The other guilds that can read the records of this guild.</summary>
     public IReadOnlyList<ulong> ReadGuildIds { get; init; } = [];
+}
+
+public sealed record LeaderboardSettings
+{
+    /// <summary>Members with the access <c>read</c> can see the leaderboard. The server counts
+    /// the points also when the leaderboard is off.</summary>
+    public bool Enabled { get; init; } = true;
 }
 
 /// <summary>The settings, or the reason why the server refused the document.</summary>

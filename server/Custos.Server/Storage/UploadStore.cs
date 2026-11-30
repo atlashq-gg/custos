@@ -90,12 +90,31 @@ internal sealed partial class UploadStore(
             .Select(e => e.Entity)
             .ToList();
         await labels.GenerateAsync(guildId, warId, created, cancellationToken);
+        await AddPointsAsync(upload, cancellationToken);
 
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         LogSaved(logger, upload.UploadId, guildId, pins.Count, observed.Count);
 
         await workflows.PublishAsync(upload, cancellationToken);
+    }
+
+    /// <summary>Adds the points of the upload to the all-time points of the uploader. An upload
+    /// without a Discord user ID gives no points. The lock of the guild orders the
+    /// changes.</summary>
+    private async Task AddPointsAsync(Upload upload, CancellationToken cancellationToken)
+    {
+        if (upload.DiscordUserId is not { } userId || upload.StockpilesRefreshed == 0)
+            return;
+
+        var points = await db.UploaderPoints.FindAsync([upload.GuildId, userId], cancellationToken);
+        if (points is null)
+        {
+            points = new UploaderPoints { GuildId = upload.GuildId, DiscordUserId = userId };
+            db.UploaderPoints.Add(points);
+        }
+        points.Points += upload.StockpilesRefreshed;
+        points.LastUploadAt = upload.ReceivedAt;
     }
 
     private async Task ObserveStructureAsync(

@@ -15,6 +15,7 @@ public sealed class CustosDbContext(DbContextOptions<CustosDbContext> options) :
 
     public DbSet<War> Wars => Set<War>();
     public DbSet<Upload> Uploads => Set<Upload>();
+    public DbSet<UploaderPoints> UploaderPoints => Set<UploaderPoints>();
     public DbSet<Structure> Structures => Set<Structure>();
     public DbSet<Stockpile> Stockpiles => Set<Stockpile>();
     public DbSet<StockpileEntry> StockpileEntries => Set<StockpileEntry>();
@@ -55,6 +56,18 @@ public sealed class CustosDbContext(DbContextOptions<CustosDbContext> options) :
                 .WithMany()
                 .HasForeignKey(u => u.WarId)
                 .OnDelete(DeleteBehavior.NoAction);
+            // The leaderboard of a war and of the last 7 days.
+            e.HasIndex(u => new
+            {
+                u.GuildId,
+                u.WarId,
+                u.ReceivedAt,
+            });
+        });
+
+        model.Entity<UploaderPoints>(e =>
+        {
+            e.HasKey(p => new { p.GuildId, p.DiscordUserId });
         });
 
         model.Entity<Structure>(e =>
