@@ -421,7 +421,7 @@ The connection string of the broker is `ConnectionStrings:events` (`ConnectionSt
 | `optio.queries` | The queries that closed, by `cause` of [spec/06-query.md](../spec/06-query.md), for example `answer`, `failed`, or `interrupted`. |
 | `optio.tool.calls` | The tool calls of the queries, by `service`, `tool`, and `outcome`: `ok`, `error` (the tool gave an error), or `failed` (no result from the service). |
 | `optio.model.tokens` | The tokens of the requests to the model, by `guild` and `type`: `input`, `output`, `cache_read`, or `cache_write`. |
-| `optio.schedules.runs` | The runs of the [schedules](#schedules), by `kind` (`reminder` or `query`) and `outcome`: `ok`, `partial`, `failed`, `refused`, `no_grant`, `result_unknown`, or `timeout`. |
+| `optio.schedules.runs` | The runs of the [schedules](#schedules), by `guild`, `kind` (`reminder` or `query`), and `outcome`: `ok`, `partial`, `failed`, `refused`, `no_grant`, `result_unknown`, or `timeout`. |
 
 ## Format
 

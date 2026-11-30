@@ -48,7 +48,7 @@
 - Moderators of Optio in a guild: administrators, and the roles of the new member `Access.ModeratorRoleIds` of the settings. `/optioadmin moderators add` and `remove` change the list.
 - Timeouts. `/optiomod timeout set`, `remove`, and `list` in the new table `member_timeouts`. A timeout of Optio or of Discord blocks the queries, the schedule creation, and the runs of the member. A query of such a member gets `403` with the type `urn:custos:problem:member-timeout`. The member gets a direct message when a moderator gives or removes a timeout.
 - `/optio schedules list`, `view`, and `cancel` for the owner. `/optiomod schedules list`, `search`, `view`, and `cancel` for a moderator. A moderator cancel sends the owner a direct message with the reason. Each cancel writes an audit line.
-- The metric `optio.schedules.runs` by `kind` and `outcome`.
+- The metric `optio.schedules.runs` by `guild`, `kind`, and `outcome`.
 - A case of the evaluation set can be a run of a scheduled query, with the member `approved`.
 
 ## 0.1.0

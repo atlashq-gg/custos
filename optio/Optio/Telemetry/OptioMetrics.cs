@@ -82,8 +82,8 @@ internal sealed class OptioMetrics
         _scheduleRuns = Meter.CreateCounter<long>(
             ScheduleRuns,
             "{run}",
-            "The runs of the schedules, by kind (reminder or query) and outcome, for example ok, "
-                + "partial, failed, refused, no_grant, result_unknown, or timeout."
+            "The runs of the schedules, by guild, kind (reminder or query), and outcome, for "
+                + "example ok, partial, failed, refused, no_grant, result_unknown, or timeout."
         );
     }
 
@@ -106,9 +106,10 @@ internal sealed class OptioMetrics
     public void EventPublished(ulong guild, string source) =>
         _eventsPublished.Add(1, Guild(guild), new(SourceTag, source));
 
-    public void ScheduleRun(string kind, string outcome) =>
+    public void ScheduleRun(ulong guild, string kind, string outcome) =>
         _scheduleRuns.Add(
             1,
+            Guild(guild),
             new KeyValuePair<string, object?>(KindTag, kind),
             new KeyValuePair<string, object?>(OutcomeTag, outcome)
         );

@@ -77,7 +77,7 @@ internal sealed partial class Scheduler(
             outcome = "failed";
         }
         LogRun(logger, run.Id, run.Guild, run.User, run.Kind, outcome);
-        metrics.ScheduleRun(ScheduleTools.KindName(run.Kind), outcome);
+        metrics.ScheduleRun(run.Guild, ScheduleTools.KindName(run.Kind), outcome);
         try
         {
             await using var scope = scopes.CreateAsyncScope();

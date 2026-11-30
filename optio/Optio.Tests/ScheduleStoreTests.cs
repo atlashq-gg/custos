@@ -200,9 +200,19 @@ public sealed class ScheduleStoreTests : IDisposable
             Assert.That(outcomes[fails!.Id], Is.EqualTo("failed"));
             Assert.That(
                 runs.GetMeasurementSnapshot()
-                    .Select(m => (m.Tags[OptioMetrics.KindTag], m.Tags[OptioMetrics.OutcomeTag])),
+                    .Select(m =>
+                        (
+                            m.Tags[OptioMetrics.GuildTag],
+                            m.Tags[OptioMetrics.KindTag],
+                            m.Tags[OptioMetrics.OutcomeTag]
+                        )
+                    ),
                 Is.EquivalentTo(
-                    new (object?, object?)[] { ("reminder", "ok"), ("reminder", "failed") }
+                    new (object?, object?, object?)[]
+                    {
+                        (Guild.ToString(), "reminder", "ok"),
+                        (Guild.ToString(), "reminder", "failed"),
+                    }
                 )
             );
         }
