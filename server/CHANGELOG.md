@@ -17,6 +17,7 @@
 - The settings document has `Access.TargetRoleIds` for the new access `targets`. A document without it stays valid, with `SchemaVersion` 1.
 - Leaderboard: the members of a guild ranked by their points, and the all-time points of each member in each guild ([Leaderboard](README.md#leaderboard)). An upload gets one point for each stockpile that it makes newer. The upload row has `stockpiles_refreshed`, and the table is `member_points`. The points start with this release.
 - MCP tool `get_leaderboard`: the board of the current war, of the last 7 days, or of all wars. The card names the leaderboard ([MCP endpoint](README.md#mcp-endpoint)).
+- Discord: `/custos leaderboard`, with the options `period` and `public` ([Leaderboard](README.md#leaderboard)).
 - The settings document has `Leaderboard.Enabled` (default `true`). A document without it stays valid, with `SchemaVersion` 1.
 
 ## 0.3.0

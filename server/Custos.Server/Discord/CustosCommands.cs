@@ -16,6 +16,7 @@ namespace Custos.Server.Discord;
 public sealed partial class CustosCommands(
     StructureLabels labels,
     WarRegistry wars,
+    Leaderboard leaderboard,
     ActivitySource activities
 ) : ApplicationCommandModule<ApplicationCommandContext>
 {

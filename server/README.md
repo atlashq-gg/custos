@@ -99,7 +99,7 @@ The server connects to Discord as a bot when the configuration has `Discord:Toke
    https://discord.com/oauth2/authorize?client_id=<application ID>&scope=bot%20applications.commands&permissions=0
    ```
 
-The bot sends no message to a channel, so the link asks for no permission. The server registers the commands `/custosadmin` and `/custos` when it starts ([Structure labels](#structure-labels), [Target commands](#target-commands)).
+The bot sends no message to a channel, so the link asks for no permission. A public leaderboard is the response to a command, not a message of the bot. The server registers the commands `/custosadmin` and `/custos` when it starts ([Structure labels](#structure-labels), [Target commands](#target-commands), [Leaderboard](#leaderboard)).
 
 NOTE: The Discord connection was tested on 2026-11-20 in one guild where the bot has a role with the Administrator permission: the commands, the access rule for uploads, and the MCP tools. A guild where the bot has no permission was not tested.
 
@@ -222,6 +222,7 @@ The leaderboard ranks the members of a guild by their points, as an incentive to
 - The board has the period `war` (the current war), `week` (the last 7 days of the current war), or `all` (all wars). A row has the rank, the member, the points of the period, and the all-time points. Equal points share a rank (1, 1, 3). In a shared rank, the member with the earlier last points comes first.
 - The board shows the top 10, and the row of the caller when the caller is not in the top 10.
 - The MCP tool `get_leaderboard` gives the board ([MCP endpoint](#mcp-endpoint)).
+- `/custos leaderboard` gives the board in Discord, with the option `period` (`War` by default, `Week`, or `All`). The reply is ephemeral, with the row of the caller. With the option `public` true, the board is the response in the channel, without the row of the caller. Each member is a mention that does not notify.
 - The board needs the access `read` ([Guild settings](#guild-settings)). `Leaderboard.Enabled` turns it off for a guild. The server counts the points also when the board is off.
 
 ## MCP endpoint
