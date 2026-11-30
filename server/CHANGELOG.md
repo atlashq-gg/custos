@@ -15,6 +15,8 @@
 - Discord: `/custos targets view, set, apply, history` and `/custos template list, view, create, update, rename, delete, history`, with autocomplete on the stockpiles and the templates, and the targets as a JSON file ([Target commands](README.md#target-commands)).
 - `/custosadmin settings update` names a role of `Access.TargetRoleIds` that the guild does not have, as for the other role lists.
 - The settings document has `Access.TargetRoleIds` for the new access `targets`. A document without it stays valid, with `SchemaVersion` 1.
+- Leaderboard: an upload gets one point for each stockpile that it makes newer, and the Server keeps the all-time points of each member in each guild ([Leaderboard](README.md#leaderboard)). The upload row has `stockpiles_refreshed`, and the table is `uploader_points`. The points start with this release.
+- The settings document has `Leaderboard.Enabled` (default `true`). A document without it stays valid, with `SchemaVersion` 1.
 
 ## 0.3.0
 
