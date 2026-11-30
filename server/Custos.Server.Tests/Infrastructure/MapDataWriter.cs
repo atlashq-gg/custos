@@ -7,6 +7,8 @@ namespace Custos.Server.Tests.Infrastructure;
 /// <param name="Public">The entries of the public stockpile, by member, for example
 /// <c>("ItemCrates", "RifleC", 20)</c>.</param>
 /// <param name="Reserves">The reserve stockpiles and their entries.</param>
+/// <param name="WithInitial">The item has <c>InitalMapItemDetails</c> too, with the same
+/// members, and a <c>RenderState</c>.</param>
 internal sealed record Pinned(
     string Region,
     float X,
@@ -14,7 +16,8 @@ internal sealed record Pinned(
     string CodeName,
     DateTimeOffset LastUpdated,
     (string Member, string CodeName, short Quantity)[] Public,
-    (string Name, (string Member, string CodeName, short Quantity)[] Entries)[]? Reserves = null
+    (string Name, (string Member, string CodeName, short Quantity)[] Entries)[]? Reserves = null,
+    bool WithInitial = false
 );
 
 /// <summary>
@@ -65,37 +68,46 @@ internal static class MapDataWriter
             .. Int32(0),
         ];
 
-    private static byte[] Item(Pinned item) =>
-        Properties(
+    private static byte[] Item(Pinned item)
+    {
+        var details = Details(item);
+        return Properties([
             Struct("NormalizedMapCoords", "Vector2D", [.. Single(item.X), .. Single(item.Y)]),
             Enum("MapId", "EWorldConquestMapId", $"EWorldConquestMapId::{item.Region}"),
-            Struct(
-                "RecentMapItemDetails",
-                "MapItemDetails",
-                Properties(
-                    Int("Flags", 128),
-                    Struct("StockpileInfo", "MapDetailStockpileInfo", StockpileInfo(item.Public)),
-                    StructArray(
-                        "ReserveStockpileInfoList",
-                        "ReserveStockpileMapDetailInfo",
-                        [
-                            .. (item.Reserves ?? []).Select(r =>
-                                Properties(
-                                    Str("StockpileName", r.Name),
-                                    Struct(
-                                        "StockpileInfo",
-                                        "MapDetailStockpileInfo",
-                                        StockpileInfo(r.Entries)
-                                    )
-                                )
-                            ),
-                        ]
-                    ),
-                    StructArray("RefineryStorages", "MapDetailRefineryStorage", [])
-                )
-            ),
+            .. item.WithInitial
+                ? new[]
+                {
+                    Struct("InitalMapItemDetails", "MapItemDetails", details),
+                    Enum("RenderState", "EMapItemRenderState", "EMapItemRenderState::Visible"),
+                }
+                : [],
+            Struct("RecentMapItemDetails", "MapItemDetails", details),
             Name("CodeName", item.CodeName),
-            Struct("LastUpdated", "DateTime", Int64(item.LastUpdated.UtcTicks))
+            Struct("LastUpdated", "DateTime", Int64(item.LastUpdated.UtcTicks)),
+        ]);
+    }
+
+    private static byte[] Details(Pinned item) =>
+        Properties(
+            Int("Flags", 128),
+            Struct("StockpileInfo", "MapDetailStockpileInfo", StockpileInfo(item.Public)),
+            StructArray(
+                "ReserveStockpileInfoList",
+                "ReserveStockpileMapDetailInfo",
+                [
+                    .. (item.Reserves ?? []).Select(r =>
+                        Properties(
+                            Str("StockpileName", r.Name),
+                            Struct(
+                                "StockpileInfo",
+                                "MapDetailStockpileInfo",
+                                StockpileInfo(r.Entries)
+                            )
+                        )
+                    ),
+                ]
+            ),
+            StructArray("RefineryStorages", "MapDetailRefineryStorage", [])
         );
 
     private static byte[] StockpileInfo(

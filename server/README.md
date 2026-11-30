@@ -229,6 +229,33 @@ An event of the type `stockpile.changed` has these members in `data`, after `pol
 
 The `time` of the event is the time when the server received the upload. The text gives the most important change first. An entry that goes to 0 comes first, then the largest change in crates. A decrease comes before an increase of the same size. A loose entry counts as its quantity divided by the crate size of the catalog. When only an entry with the quantity 0 changed, the server publishes no event.
 
+## Pin workflows
+
+A pin workflow reads one kind of data in the pins of an upload, stores it, publishes its events, and shows it in `find_structures`. The stockpiles are a workflow. The workflows are in [Custos.Server/Pins/](Custos.Server/Pins/). A workflow does not know the other workflows, and the upload pipeline does not know what a workflow reads.
+
+The parser ([MapDataFile.cs](Custos.Server/MapData/MapDataFile.cs)) reads only the identity of each pin: the region, the coordinates, the code name, `LastUpdated`, and `RenderState`. It gives the recent and the initial item details to the workflows as JSON, with all members. Each workflow reads the members that it needs, also members that another workflow reads.
+
+An upload goes through these steps:
+
+1. The parser reads the file.
+2. Each workflow whose code names match a pin reads its content in the pin. An invalid value gives the status 422.
+3. In one transaction, the store records the structure of each pin. Then it gives the content of the pin to each workflow. The workflow compares it with its current state ([Observations.cs](Custos.Server/Pins/Observations.cs)), and writes its current and history rows.
+4. After the commit, each workflow publishes its events. [EventAudience.cs](Custos.Server/Events/EventAudience.cs) gives the guilds that read the upload, their policies, and their labels.
+
+`structures.details` keeps the detail members that no workflow holds in its own tables. For a new war, the server creates the partitions of the history tables of all workflows.
+
+To add a workflow:
+
+1. Make a folder in `Custos.Server/Pins/`.
+2. Add the entities and an `IEntityTypeConfiguration` for each. The database context applies each configuration in the assembly.
+3. Add a migration. Write the partitioned history table, and its partitions for the existing wars, with SQL.
+4. Add a class that extends `PinWorkflow<TContent>`. Set `Name` and `CodeNames`, and write `Read` and `ObserveAsync`. Override `HistoryEntities`, `BeginAsync`, `PublishAsync`, and `SectionsAsync` when the workflow needs them.
+5. Register the workflow in `Program.cs` with `AddPinWorkflow<T>()`.
+6. Document a new event type in [optio/docs/producers.md](../optio/docs/producers.md) and in [Events](#events). A section in `find_structures` needs the change in `optio/evaluation/custos.json`.
+7. Add tests for `Read`, the storage, and the events.
+
+`find_structures` shows the section of each workflow in `details`, by the name of the workflow. A structure without a section has no `details`.
+
 ## Storage
 
 The server keeps the parsed data in PostgreSQL. It applies its migrations when it starts. Issue #1 holds the design ("Extension: guild storage in `server/`").
@@ -244,7 +271,7 @@ The server keeps the parsed data in PostgreSQL. It applies its migrations when i
 
 ### Wars
 
-The war monitor asks the war API for the current war on an interval. An upload does the same. For a new war, the server adds the row to `wars`, creates the partitions of the two history tables, and sets `ended_at` on the earlier war. Then the war monitor gets the static map data and the public dynamic map data of each region one time for the war. The request for the static data has `If-None-Match` with the `ETag` of the earlier war. A region that does not answer gets a new request at the next interval. A partition name has the war number, for example `stockpile_changes_w142`. The archive and the purge of a war are not automated.
+The war monitor asks the war API for the current war on an interval. An upload does the same. For a new war, the server adds the row to `wars`, creates the partitions of the history tables, and sets `ended_at` on the earlier war. Then the war monitor gets the static map data and the public dynamic map data of each region one time for the war. The request for the static data has `If-None-Match` with the `ETag` of the earlier war. A region that does not answer gets a new request at the next interval. A partition name has the war number, for example `stockpile_changes_w142`. The archive and the purge of a war are not automated.
 
 ### Migrations
 

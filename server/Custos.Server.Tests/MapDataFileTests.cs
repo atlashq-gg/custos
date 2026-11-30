@@ -17,7 +17,7 @@ public sealed class MapDataFileTests
     );
 
     [Test]
-    public void Parses_a_pinned_item_with_its_stockpiles()
+    public void Parses_the_identity_of_a_pin_and_keeps_all_detail_members()
     {
         var file = MapDataWriter.File(
             new Pinned(
@@ -26,13 +26,20 @@ public sealed class MapDataFileTests
                 0.7751747f,
                 "StorageFacility",
                 LastUpdated,
-                [("ItemCrates", "RifleC", 20), ("Vehicles", "TruckC", 3)],
-                [("ÅSGARD", [("Structures", "MaterialPlatform", 1)])]
+                [("ItemCrates", "RifleC", 20)],
+                WithInitial: true
             )
         );
 
         var item = MapDataFile.Parse(file).Single();
 
+        string[] members =
+        [
+            "Flags",
+            "StockpileInfo",
+            "ReserveStockpileInfoList",
+            "RefineryStorages",
+        ];
         using (Assert.EnterMultipleScope())
         {
             Assert.That(item.Region, Is.EqualTo("OriginHex"));
@@ -40,46 +47,26 @@ public sealed class MapDataFileTests
             Assert.That(item.Y, Is.EqualTo(0.7751747f));
             Assert.That(item.CodeName, Is.EqualTo("StorageFacility"));
             Assert.That(item.LastUpdated, Is.EqualTo(LastUpdated));
-            Assert.That(
-                item.Details.ToJsonString(),
-                Is.EqualTo("""{"Flags":128,"RefineryStorages":[]}""")
-            );
-            Assert.That(item.Stockpiles.Select(s => s.Name), Is.EqualTo(new[] { null, "ÅSGARD" }));
-            Assert.That(
-                item.Stockpiles[0].Entries,
-                Is.EqualTo(
-                    new[]
-                    {
-                        new StockpileEntryContent("item_crate", "RifleC", 20),
-                        new StockpileEntryContent("vehicle", "TruckC", 3),
-                    }
-                )
-            );
-            Assert.That(
-                item.Stockpiles[1].Entries.Single(),
-                Is.EqualTo(new StockpileEntryContent("structure", "MaterialPlatform", 1))
-            );
+            Assert.That(item.RenderState, Is.EqualTo("EMapItemRenderState::Visible"));
+            Assert.That(item.Details.Select(m => m.Key), Is.EqualTo(members));
+            Assert.That(item.InitialDetails!.Select(m => m.Key), Is.EqualTo(members));
         }
     }
 
     [Test]
-    public void Sums_two_entries_with_the_same_code_name()
+    public void Pin_without_initial_details_has_none()
     {
         var file = MapDataWriter.File(
-            new Pinned(
-                "OriginHex",
-                0,
-                0,
-                "Seaport",
-                LastUpdated,
-                [("Items", "Water", 5), ("Items", "Water", 7)]
-            )
+            new Pinned("OriginHex", 0, 0, "Seaport", LastUpdated, [("Items", "Water", 5)])
         );
 
-        Assert.That(
-            MapDataFile.Parse(file).Single().Stockpiles[0].Entries.Single().Quantity,
-            Is.EqualTo(12)
-        );
+        var item = MapDataFile.Parse(file).Single();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(item.InitialDetails, Is.Null);
+            Assert.That(item.RenderState, Is.Null);
+        }
     }
 
     [Test]

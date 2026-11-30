@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Globalization;
 using Custos.Server.Catalog;
 using Custos.Server.Discord;
+using Custos.Server.Pins;
 using Custos.Server.Storage;
 using ModelContextProtocol;
 using ModelContextProtocol.Protocol;
@@ -70,7 +71,8 @@ public sealed record StructureRow(
     string Region,
     string? Place,
     string? OriginGuild,
-    IReadOnlyList<StockpileRow> Stockpiles
+    IReadOnlyList<StockpileRow> Stockpiles,
+    IReadOnlyDictionary<string, object>? Details = null
 );
 
 public sealed record StructureSearch(
@@ -91,7 +93,8 @@ public sealed class SearchTools(
     IServiceProvider services,
     GuildRecords records,
     WarRegistry wars,
-    GameCatalog catalog
+    GameCatalog catalog,
+    PinWorkflows workflows
 ) : McpTools(context, services)
 {
     public const int DefaultLimit = 50;
@@ -261,7 +264,12 @@ public sealed class SearchTools(
                 .ThenBy(r => r.StructureId, StringComparer.Ordinal)
                 .ToList();
             var (page, next) = Page(rows, limit, cursor);
-            return new StructureSearch(applied, page, rows.Count, next);
+            return new StructureSearch(
+                applied,
+                await WithDetailsAsync(view, page, cancellationToken),
+                rows.Count,
+                next
+            );
         });
 
     /// <summary>The war, the records, and the filter of a search. Without a war, the records are
@@ -304,6 +312,35 @@ public sealed class SearchTools(
             view,
             filter
         );
+    }
+
+    /// <summary>Adds the sections of the pin workflows to the rows of a page. Each section comes
+    /// from the record of the guild that the row shows.</summary>
+    private async Task<IReadOnlyList<StructureRow>> WithDetailsAsync(
+        ReadableRecords view,
+        IReadOnlyList<StructureRow> page,
+        CancellationToken cancellationToken
+    )
+    {
+        var sections = await workflows.SectionsAsync(
+            view.WarId,
+            [
+                .. page.Select(r => view.Structures[Guid.Parse(r.StructureId)])
+                    .Select(s => (s.OriginGuild, s.StructureId)),
+            ],
+            cancellationToken
+        );
+        return
+        [
+            .. page.Select(r =>
+                sections.TryGetValue(Guid.Parse(r.StructureId), out var details)
+                    ? r with
+                    {
+                        Details = details,
+                    }
+                    : r
+            ),
+        ];
     }
 
     private ItemName Name(string codeName)
