@@ -206,16 +206,23 @@ A file is a JSON array of entries, as `view` attaches it. `crated` is `false` wh
 
 ## Leaderboard
 
-The leaderboard gives members an incentive to upload. Issue #152 holds the design.
+The leaderboard ranks the members of a guild by their points, as an incentive to keep the records current. Issue #152 holds the design.
+
+- `member_points` keeps the all-time points of each member in each guild, from each source of points. The table has no `war_id`, so the purge of a war does not remove the points. Each source also keeps its own rows, for the points of a war or a week.
+- The source of points is the upload.
+
+### Points of an upload
 
 - An upload gets one point for each stockpile that it makes newer. This is a new stockpile, a changed stockpile, or the same content with a newer time. A stockpile with older or equal data gives no point, so a repeat upload gets nothing.
 - The upload row keeps its points in `stockpiles_refreshed`. The points go to the Discord user of the upload, in the guild of the upload, also when other guilds read the records. An upload without a Discord user ID gives no points.
-- `uploader_points` keeps the all-time points of each member in each guild. The table has no `war_id`, so the purge of a war does not remove the points.
-- The board has the period `war` (the current war), `week` (the last 7 days of the current war), or `all` (all wars). A row has the rank, the member, the points of the period, and the all-time points. Equal points share a rank (1, 1, 3). In a shared rank, the member with the earlier last upload comes first.
+- The points start with the release that added the leaderboard. Older uploads have no points.
+
+### Board
+
+- The board has the period `war` (the current war), `week` (the last 7 days of the current war), or `all` (all wars). A row has the rank, the member, the points of the period, and the all-time points. Equal points share a rank (1, 1, 3). In a shared rank, the member with the earlier last points comes first.
 - The board shows the top 10, and the row of the caller when the caller is not in the top 10.
 - The MCP tool `get_upload_leaderboard` gives the board ([MCP endpoint](#mcp-endpoint)).
 - The board needs the access `read` ([Guild settings](#guild-settings)). `Leaderboard.Enabled` turns it off for a guild. The server counts the points also when the board is off.
-- The points start with the release that added the leaderboard. Older uploads have no points.
 
 ## MCP endpoint
 
@@ -363,7 +370,7 @@ The tech workflow ([Pins/Tech/](Custos.Server/Pins/Tech/)) reads `Values` of a b
 
 The server keeps the parsed data in PostgreSQL. It applies its migrations when it starts. Issue #1 holds the design ("Extension: guild storage in `server/`").
 
-- `guild_id`, then `war_id`, start the key of each table of guild data. `wars`, `guild_settings`, `target_templates`, `target_template_changes`, and `uploader_points` are the tables without `war_id`. `wars` is the only table without `guild_id`.
+- `guild_id`, then `war_id`, start the key of each table of guild data. `wars`, `guild_settings`, `target_templates`, `target_template_changes`, and `member_points` are the tables without `war_id`. `wars` is the only table without `guild_id`.
 - `guild_settings` holds the settings document of each guild as `jsonb` ([Guild settings](#guild-settings)).
 - `stockpile_targets` and `target_templates` hold the target entries as `jsonb` ([Stockpile targets](#stockpile-targets)). `stockpile_targets` has no foreign key to `stockpiles`, because the stockpile can be a record of another guild. A unique index on `lower(name)` keeps a template name unique in one guild. The history is in `stockpile_target_changes`, with one partition for each war, and in `target_template_changes`, without partitions, because a template stays across wars.
 - `structures` has `generated_label` and `label` ([Structure labels](#structure-labels)). A unique index on `lower(coalesce(label, generated_label))` keeps the label that shows unique in one guild and one war.

@@ -12,8 +12,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Custos.Server.Storage.Migrations
 {
     [DbContext(typeof(CustosDbContext))]
-    [Migration("20261130155405_UploadLeaderboard")]
-    partial class UploadLeaderboard
+    [Migration("20261130171115_Leaderboard")]
+    partial class Leaderboard
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -147,6 +147,30 @@ namespace Custos.Server.Storage.Migrations
                         .HasName("pk_map_regions");
 
                     b.ToTable("map_regions", (string)null);
+                });
+
+            modelBuilder.Entity("Custos.Server.Storage.MemberPoints", b =>
+                {
+                    b.Property<long>("GuildId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("guild_id");
+
+                    b.Property<long>("DiscordUserId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("discord_user_id");
+
+                    b.Property<DateTimeOffset>("LastEarnedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_earned_at");
+
+                    b.Property<long>("Points")
+                        .HasColumnType("bigint")
+                        .HasColumnName("points");
+
+                    b.HasKey("GuildId", "DiscordUserId")
+                        .HasName("pk_member_points");
+
+                    b.ToTable("member_points", (string)null);
                 });
 
             modelBuilder.Entity("Custos.Server.Storage.Stockpile", b =>
@@ -694,30 +718,6 @@ namespace Custos.Server.Storage.Migrations
                         .HasDatabaseName("ix_uploads_guild_id_war_id_received_at");
 
                     b.ToTable("uploads", (string)null);
-                });
-
-            modelBuilder.Entity("Custos.Server.Storage.UploaderPoints", b =>
-                {
-                    b.Property<long>("GuildId")
-                        .HasColumnType("bigint")
-                        .HasColumnName("guild_id");
-
-                    b.Property<long>("DiscordUserId")
-                        .HasColumnType("bigint")
-                        .HasColumnName("discord_user_id");
-
-                    b.Property<DateTimeOffset>("LastUploadAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("last_upload_at");
-
-                    b.Property<long>("Points")
-                        .HasColumnType("bigint")
-                        .HasColumnName("points");
-
-                    b.HasKey("GuildId", "DiscordUserId")
-                        .HasName("pk_uploader_points");
-
-                    b.ToTable("uploader_points", (string)null);
                 });
 
             modelBuilder.Entity("Custos.Server.Storage.War", b =>
