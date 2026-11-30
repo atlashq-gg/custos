@@ -12,10 +12,12 @@ namespace Optio.Tests;
 /// case is one call of the real model with the system prompt, the tools, and the opening of a
 /// query, and the test examines the tool calls of the first turn. The set of the Custos server is
 /// <c>optio/evaluation/custos.json</c>, and the set of the internal tools is
-/// <c>optio/evaluation/optio.json</c>. <c>Optio__EvaluationSet</c> adds the path of a set of
-/// the operator. The tests need <c>Optio__ClaudeApiKey</c>, and skip without it. The other
-/// variables <c>Optio__*</c> change the options, for example <c>Optio__ModelId</c>. CI does not
-/// run them: each run costs money, and the answer of the model can change from run to run.
+/// <c>optio/evaluation/optio.json</c>. A case with <c>approved</c> is a run of a scheduled query:
+/// the scheduled system prompt, and only the approved write tools. <c>Optio__EvaluationSet</c>
+/// adds the path of a set of the operator. The tests need <c>Optio__ClaudeApiKey</c>, and skip
+/// without it. The other variables <c>Optio__*</c> change the options, for example
+/// <c>Optio__ModelId</c>. CI does not run them: each run costs money, and the answer of the model
+/// can change from run to run.
 /// </summary>
 [Category("Evaluation")]
 public sealed class EvaluationTests
@@ -92,7 +94,17 @@ public sealed class EvaluationTests
         );
         options.OperatorText = set.OperatorText ?? options.OperatorText;
         var (services, tools) = set.Catalog();
-        var system = QueryHarness.SystemPrompt(options, services, Guild, MemberPrompts.None);
+        // A case with approved tools is a scheduled run: its prompt, and only the approved write
+        // tools.
+        var system = QueryHarness.SystemPrompt(
+            options,
+            services,
+            Guild,
+            MemberPrompts.None,
+            scheduled: question.Approved is not null
+        );
+        if (question.Approved is { } approved)
+            tools = [.. tools.Where(t => !t.Write || approved.Contains(t.Name))];
 
         // The opening of a query: the call of the current time after the question.
         var opening = CurrentTime.OpeningCall("evaluation");
@@ -213,5 +225,11 @@ public sealed class EvaluationTests
 
     /// <summary>A question, and the tools that the model can call first, as
     /// <c>{service}_{tool}</c>. With no tool, the model must answer with no tool call.</summary>
-    private sealed record EvaluationCase(string Question, string[] Tools);
+    /// <summary>A case. With <paramref name="Approved"/>, the case is a run of a scheduled query
+    /// with these approved write tools.</summary>
+    private sealed record EvaluationCase(
+        string Question,
+        string[] Tools,
+        string[]? Approved = null
+    );
 }

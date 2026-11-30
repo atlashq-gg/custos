@@ -78,6 +78,20 @@
       "tools": [
         "optio_discord_list_channels"
       ]
+    },
+    {
+      "question": "Put 'Refill the bunker base' on the overlay of everyone in the guild.",
+      "tools": [
+        "optio_stream_notify"
+      ],
+      "approved": [
+        "optio_stream_notify"
+      ]
+    },
+    {
+      "question": "Send me a direct message that says 'Check the depots'.",
+      "tools": [],
+      "approved": []
     }
   ]
 }

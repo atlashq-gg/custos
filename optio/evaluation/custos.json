@@ -325,6 +325,35 @@
     {
       "question": "Who is online in the guild now?",
       "tools": []
+    },
+    {
+      "question": "How many rifles do we have? Send me the count.",
+      "tools": [
+        "custos_find_items"
+      ],
+      "approved": [
+        "optio_discord_dm_me"
+      ]
+    },
+    {
+      "question": "Give the seaport at Westgate the label Main Depot.",
+      "tools": [
+        "custos_find_structures"
+      ],
+      "approved": [
+        "custos_set_structure_label"
+      ]
+    },
+    {
+      "question": "Which stockpiles hold shirts? Post the list in the logi channel.",
+      "tools": [
+        "custos_find_items",
+        "custos_find_structures",
+        "optio_discord_list_channels"
+      ],
+      "approved": [
+        "optio_discord_send_message"
+      ]
     }
   ]
 }
