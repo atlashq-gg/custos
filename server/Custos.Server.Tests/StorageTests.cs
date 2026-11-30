@@ -221,8 +221,10 @@ public sealed class StorageTests
                     {
                         "stockpile_changes_w142",
                         "structure_changes_w142",
+                        "structure_tech_changes_w142",
                         "stockpile_changes_w143",
                         "structure_changes_w143",
+                        "structure_tech_changes_w143",
                     }
                 )
             );

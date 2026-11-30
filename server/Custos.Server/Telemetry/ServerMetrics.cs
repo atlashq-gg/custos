@@ -14,6 +14,7 @@ internal sealed class ServerMetrics
     public const string McpToolCalls = "custos.mcp.tool.calls";
     public const string McpToolDuration = "custos.mcp.tool.duration";
     public const string Events = "custos.events";
+    public const string UnknownVersions = "custos.pins.unknown_versions";
     public const string OutcomeTag = "outcome";
 
     private readonly Counter<long> _uploads;
@@ -23,6 +24,7 @@ internal sealed class ServerMetrics
     private readonly Counter<long> _mcpToolCalls;
     private readonly Histogram<double> _mcpToolDuration;
     private readonly Counter<long> _events;
+    private readonly Counter<long> _unknownVersions;
 
     public ServerMetrics(Meter meter)
     {
@@ -64,7 +66,15 @@ internal sealed class ServerMetrics
             "The events for the broker, by outcome: published, no_stream (no stream has the "
                 + "subject), dropped (the queue was full), or failed (no acknowledgement)."
         );
+        _unknownVersions = meter.CreateCounter<long>(
+            UnknownVersions,
+            "{pin}",
+            "The pins whose values match no known version of their structure, by workflow."
+        );
     }
+
+    public void UnknownVersion(string workflow) =>
+        _unknownVersions.Add(1, new KeyValuePair<string, object?>("workflow", workflow));
 
     public void Event(EventOutcome outcome) =>
         _events.Add(

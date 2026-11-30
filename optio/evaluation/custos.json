@@ -148,7 +148,7 @@
         {
           "name": "find_structures",
           "title": "Find structures",
-          "description": "The structures, with their labels, places, stockpiles, and items. One row for each structure. An item with crated true counts crates: crate_size is the number in one crate, and pallet_size is the number in one pallet. Filters: structures (ID or part of a label), structure_categories, items (code name or name), and stockpiles (ID, part of a name, or public). war is a war number, and the default is the current war.",
+          "description": "The structures, with their labels, places, stockpiles, and items. One row for each structure. An item with crated true counts crates: crate_size is the number in one crate, and pallet_size is the number in one pallet. Filters: structures (ID or part of a label), structure_categories, items (code name or name), and stockpiles (ID, part of a name, or public). war is a war number, and the default is the current war. details holds more data of some structures: tech gives the progress of each tech item in percent (100 is unlocked).",
           "read_only": true,
           "input_schema": {
             "type": "object",
