@@ -33,6 +33,8 @@ internal static partial class McpSetup
         + "items in each stockpile with their quantities, and the structures that hold the "
         + "stockpiles, such as storage depots and seaports, with their labels. The records "
         + "come from the map data files that players upload, and each record belongs to a war. "
+        + "A guild also keeps targets for its stockpiles: a minimum quantity and a priority rank "
+        + "for an item, and named templates of targets, with the history of each change. "
         + "Custos does not hold players, crews, tasks, orders, or plans. It does not know the "
         + "war map, the front lines, or the production of items.";
 
