@@ -3,6 +3,7 @@ using System.Text.Json;
 using Custos.Server.Events;
 using Custos.Server.MapData;
 using Custos.Server.Pins.Tech;
+using Custos.Server.Storage;
 using Custos.Server.Tests.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 using static Custos.Server.Tests.Infrastructure.UploadRequests;
@@ -89,8 +90,8 @@ public sealed class TechWorkflowTests
         await UploadAsync(factory, Base(T3, Advanced));
 
         await using var db = factory.CreateDb();
-        var tech = await db.Set<StructureTech>().SingleAsync();
-        var changes = await db.Set<StructureTechChange>().OrderBy(c => c.ObservedAt).ToListAsync();
+        var tech = await db.StructureTech.SingleAsync();
+        var changes = await db.StructureTechChanges.OrderBy(c => c.ObservedAt).ToListAsync();
         using (Assert.EnterMultipleScope())
         {
             Assert.That(tech.Version, Is.EqualTo("fort_base.1"));
@@ -130,7 +131,7 @@ public sealed class TechWorkflowTests
         await UploadAsync(factory, Base(T1, [100, 50]));
 
         await using var db = factory.CreateDb();
-        var tech = await db.Set<StructureTech>().SingleAsync();
+        var tech = await db.StructureTech.SingleAsync();
         var items = (await FindStructuresAsync(factory))
             .GetProperty("items")[0]
             .GetProperty("details")

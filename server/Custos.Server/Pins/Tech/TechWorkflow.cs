@@ -84,8 +84,8 @@ internal sealed class TechWorkflow(
             .Wars.Where(w => w.WarId == upload.WarId)
             .Select(w => w.WarNumber)
             .SingleAsync(cancellationToken);
-        _current = await db.Set<StructureTech>()
-            .Where(t =>
+        _current = await db
+            .StructureTech.Where(t =>
                 t.GuildId == upload.GuildId
                 && t.WarId == upload.WarId
                 && structureIds.Contains(t.StructureId)
@@ -113,8 +113,8 @@ internal sealed class TechWorkflow(
                 return;
             case Observation.Seen:
                 current!.LastSeenAt = seenAt;
-                await db.Set<StructureTechChange>()
-                    .Where(c =>
+                await db
+                    .StructureTechChanges.Where(c =>
                         c.GuildId == upload.GuildId
                         && c.WarId == upload.WarId
                         && c.StructureId == structureId
@@ -129,7 +129,7 @@ internal sealed class TechWorkflow(
 
         if (current is null)
         {
-            db.Add(
+            db.StructureTech.Add(
                 new StructureTech
                 {
                     GuildId = upload.GuildId,
@@ -154,7 +154,7 @@ internal sealed class TechWorkflow(
             current.ContentHash = hash;
         }
 
-        db.Add(
+        db.StructureTechChanges.Add(
             new StructureTechChange
             {
                 GuildId = upload.GuildId,
@@ -193,8 +193,8 @@ internal sealed class TechWorkflow(
         var guilds = structures.Select(s => s.GuildId).Distinct().ToList();
         var ids = structures.Select(s => s.StructureId).ToList();
         var keys = structures.ToHashSet();
-        var rows = await db.Set<StructureTech>()
-            .AsNoTracking()
+        var rows = await db
+            .StructureTech.AsNoTracking()
             .Where(t =>
                 t.WarId == warId && guilds.Contains(t.GuildId) && ids.Contains(t.StructureId)
             )

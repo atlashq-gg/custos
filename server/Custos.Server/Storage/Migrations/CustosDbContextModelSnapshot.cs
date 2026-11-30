@@ -22,89 +22,6 @@ namespace Custos.Server.Storage.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
-            modelBuilder.Entity("Custos.Server.Pins.Tech.StructureTech", b =>
-                {
-                    b.Property<long>("GuildId")
-                        .HasColumnType("bigint")
-                        .HasColumnName("guild_id");
-
-                    b.Property<Guid>("WarId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("war_id");
-
-                    b.Property<Guid>("StructureId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("structure_id");
-
-                    b.Property<byte[]>("ContentHash")
-                        .IsRequired()
-                        .HasColumnType("bytea")
-                        .HasColumnName("content_hash");
-
-                    b.Property<DateTimeOffset>("LastSeenAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("last_seen_at");
-
-                    b.Property<DateTimeOffset>("ObservedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("observed_at");
-
-                    b.PrimitiveCollection<short[]>("Progress")
-                        .IsRequired()
-                        .HasColumnType("smallint[]")
-                        .HasColumnName("progress");
-
-                    b.Property<string>("Version")
-                        .HasColumnType("text")
-                        .HasColumnName("version");
-
-                    b.HasKey("GuildId", "WarId", "StructureId")
-                        .HasName("pk_structure_tech");
-
-                    b.ToTable("structure_tech", (string)null);
-                });
-
-            modelBuilder.Entity("Custos.Server.Pins.Tech.StructureTechChange", b =>
-                {
-                    b.Property<long>("GuildId")
-                        .HasColumnType("bigint")
-                        .HasColumnName("guild_id");
-
-                    b.Property<Guid>("WarId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("war_id");
-
-                    b.Property<Guid>("StructureId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("structure_id");
-
-                    b.Property<DateTimeOffset>("ObservedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("observed_at");
-
-                    b.Property<DateTimeOffset>("LastSeenAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("last_seen_at");
-
-                    b.PrimitiveCollection<short[]>("Progress")
-                        .IsRequired()
-                        .HasColumnType("smallint[]")
-                        .HasColumnName("progress");
-
-                    b.Property<Guid>("UploadId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("upload_id");
-
-                    b.Property<string>("Version")
-                        .HasColumnType("text")
-                        .HasColumnName("version");
-
-                    b.HasKey("GuildId", "WarId", "StructureId", "ObservedAt")
-                        .HasName("pk_structure_tech_changes");
-
-                    b.ToTable("structure_tech_changes", (string)null);
-                });
-
             modelBuilder.Entity("Custos.Server.Storage.GuildSettingsRow", b =>
                 {
                     b.Property<long>("GuildId")
@@ -451,6 +368,89 @@ namespace Custos.Server.Storage.Migrations
                     b.ToTable("structure_changes", (string)null);
                 });
 
+            modelBuilder.Entity("Custos.Server.Storage.StructureTech", b =>
+                {
+                    b.Property<long>("GuildId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("guild_id");
+
+                    b.Property<Guid>("WarId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("war_id");
+
+                    b.Property<Guid>("StructureId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("structure_id");
+
+                    b.Property<byte[]>("ContentHash")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("content_hash");
+
+                    b.Property<DateTimeOffset>("LastSeenAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_seen_at");
+
+                    b.Property<DateTimeOffset>("ObservedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("observed_at");
+
+                    b.PrimitiveCollection<short[]>("Progress")
+                        .IsRequired()
+                        .HasColumnType("smallint[]")
+                        .HasColumnName("progress");
+
+                    b.Property<string>("Version")
+                        .HasColumnType("text")
+                        .HasColumnName("version");
+
+                    b.HasKey("GuildId", "WarId", "StructureId")
+                        .HasName("pk_structure_tech");
+
+                    b.ToTable("structure_tech", (string)null);
+                });
+
+            modelBuilder.Entity("Custos.Server.Storage.StructureTechChange", b =>
+                {
+                    b.Property<long>("GuildId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("guild_id");
+
+                    b.Property<Guid>("WarId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("war_id");
+
+                    b.Property<Guid>("StructureId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("structure_id");
+
+                    b.Property<DateTimeOffset>("ObservedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("observed_at");
+
+                    b.Property<DateTimeOffset>("LastSeenAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_seen_at");
+
+                    b.PrimitiveCollection<short[]>("Progress")
+                        .IsRequired()
+                        .HasColumnType("smallint[]")
+                        .HasColumnName("progress");
+
+                    b.Property<Guid>("UploadId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("upload_id");
+
+                    b.Property<string>("Version")
+                        .HasColumnType("text")
+                        .HasColumnName("version");
+
+                    b.HasKey("GuildId", "WarId", "StructureId", "ObservedAt")
+                        .HasName("pk_structure_tech_changes");
+
+                    b.ToTable("structure_tech_changes", (string)null);
+                });
+
             modelBuilder.Entity("Custos.Server.Storage.Upload", b =>
                 {
                     b.Property<long>("GuildId")
@@ -533,16 +533,6 @@ namespace Custos.Server.Storage.Migrations
                     b.ToTable("wars", (string)null);
                 });
 
-            modelBuilder.Entity("Custos.Server.Pins.Tech.StructureTech", b =>
-                {
-                    b.HasOne("Custos.Server.Storage.Structure", null)
-                        .WithMany()
-                        .HasForeignKey("GuildId", "WarId", "StructureId")
-                        .OnDelete(DeleteBehavior.NoAction)
-                        .IsRequired()
-                        .HasConstraintName("fk_structure_tech_structures_guild_id_war_id_structure_id");
-                });
-
             modelBuilder.Entity("Custos.Server.Storage.MapItem", b =>
                 {
                     b.HasOne("Custos.Server.Storage.MapRegion", null)
@@ -601,6 +591,16 @@ namespace Custos.Server.Storage.Migrations
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired()
                         .HasConstraintName("fk_structures_wars_war_id");
+                });
+
+            modelBuilder.Entity("Custos.Server.Storage.StructureTech", b =>
+                {
+                    b.HasOne("Custos.Server.Storage.Structure", null)
+                        .WithMany()
+                        .HasForeignKey("GuildId", "WarId", "StructureId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("fk_structure_tech_structures_guild_id_war_id_structure_id");
                 });
 
             modelBuilder.Entity("Custos.Server.Storage.Upload", b =>
