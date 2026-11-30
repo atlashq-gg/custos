@@ -123,8 +123,9 @@ Optio examines the permissions of Discord before each message:
 Before a query starts, Optio examines the user in the guild of the token:
 
 1. The user must be a member of the guild. Optio has the roles of a user with an open stream. For another user, it gets the member from Discord.
-2. An administrator (the owner, or a role with the permission Administrator) can always ask. Another member needs a role in `Access.QueryRoleIds` ([settings](#settings-of-a-guild)). A limit of a user gives no access.
-3. The use is the sum of the input, output, and cache write tokens of the [usage rows](#token-use) in the last hour. Cache reads are free. Optio admits the query while each use is below its limit:
+2. The user must have no timeout in Optio and no timeout in Discord ([moderation](#moderation)). A user in a timeout gets `403` with the type `urn:custos:problem:member-timeout`.
+3. An administrator (the owner, or a role with the permission Administrator) can always ask. Another member needs a role in `Access.QueryRoleIds` ([settings](#settings-of-a-guild)). A limit of a user gives no access.
+4. The use is the sum of the input, output, and cache write tokens of the [usage rows](#token-use) in the last hour. Cache reads are free. Optio admits the query while each use is below its limit:
 
 | Limit | Use | Value |
 |---|---|---|
@@ -187,6 +188,7 @@ The run of a reminder sends its text to each target of the schedule. A reminder 
 
 - At each run, Optio examines the permissions of the owner and of the bot again, as for a [Discord tool](#discord-tools). A target that they do not permit now gets nothing.
 - The owner gets a direct message for the targets that failed, with the cause of each.
+- A run of an owner in a [timeout](#moderation) does not start. Its outcome is `timeout`, and the owner gets no message.
 - The outcome of a run is `ok`, `partial` when some targets failed, or `failed`.
 - A stream message of a run has the reference `schedule:<id>`, so that the next run of the schedule replaces it.
 
@@ -257,6 +259,23 @@ A scheduled query runs when its user is not there. Optio then needs a lasting gr
 - A refresh that Keycloak refuses with `invalid_grant` ends the grant: the grant was revoked, or it was not used for too long. Optio deletes the grant with no revocation, because its token can share the offline session of a new grant. The user gets one direct message. A token that no key of `GrantKeys` decrypts also ends the grant. Another failure of a refresh leaves the grant, and that run fails.
 - Without a key, the database, or an MCP service, Optio has no grant. `/optio grant` then replies that the grant is not available.
 
+## Moderation
+
+A moderator of Optio in a guild is an administrator, or a member with a role in `Access.ModeratorRoleIds` ([settings](#settings-of-a-guild)). A moderator is not always an administrator. Thus Discord shows `/optiomod` to each member, and each command examines the role. Each reply is ephemeral, and each change writes an audit line to the log.
+
+| Command | Result |
+|---|---|
+| `timeout set user:@U [seconds] [reason]` | Gives the member a timeout in Optio. With no `seconds`, the timeout has no end: it stays until a moderator removes it. A new timeout replaces the earlier one. |
+| `timeout remove user:@U` | Removes the timeout of the member. |
+| `timeout list` | The members of the guild in a timeout of Optio, with the end and the reason of each. |
+
+- A member in a timeout cannot ask Optio and cannot make a schedule. The schedules of the member stay, but they do not run.
+- A timeout of the member in Discord (`communication_disabled_until`) applies in Optio too. Optio reads it at each query, schedule creation, and run.
+- A moderator cannot give a timeout to a bot, to an administrator or the owner of the guild, or to another moderator.
+- The member gets a direct message when a moderator gives or removes a timeout, with the end and the reason. The message does not name the moderator.
+- The longest timeout with an end is 10 years.
+- Optio keeps the timeouts in the table `member_timeouts`. A timeout with an end in the past has no effect.
+
 ## Settings of a guild
 
 The database of Optio holds one settings document for each guild. Its members are in PascalCase, and each ID is a string. A guild without a document has the default.
@@ -264,7 +283,10 @@ The database of Optio holds one settings document for each guild. Its members ar
 ```json
 {
   "SchemaVersion": 1,
-  "Access": { "QueryRoleIds": ["500000000000000001"] },
+  "Access": {
+    "QueryRoleIds": ["500000000000000001"],
+    "ModeratorRoleIds": ["500000000000000003"]
+  },
   "Prompts": {
     "Guild": "Answer in French.",
     "Roles": { "500000000000000001": "The member leads a logistics crew." }
@@ -279,6 +301,7 @@ The database of Optio holds one settings document for each guild. Its members ar
 | Member | Content |
 |---|---|
 | `Access.QueryRoleIds` | The roles that can ask Optio a question, 25 at most. Empty: an administrator only. |
+| `Access.ModeratorRoleIds` | The roles of the [moderators](#moderation), 25 at most. Empty: an administrator only. |
 | `Prompts.Guild` | The text of the guild for the system prompt, 1000 characters at most. |
 | `Prompts.Roles` | The text of each role for the system prompt, 500 characters at most, 25 roles at most. |
 | `Limits.Roles` | The tokens in one hour for a member with the role, 25 roles at most. |
@@ -293,6 +316,7 @@ An administrator of the guild changes the settings with `/optioadmin` in Discord
 | `prompt guild` | A form with the text of the guild. An empty form removes the text. |
 | `prompt role role:@R` | A form with the text of a role. An empty form removes the text. |
 | `access add role:@R`, `access remove role:@R` | Adds or removes a role in `Access.QueryRoleIds`. |
+| `moderators add role:@R`, `moderators remove role:@R` | Adds or removes a role in `Access.ModeratorRoleIds`. |
 | `limit role role:@R [tokens]` | Sets the limit of a role. No value removes it. |
 | `limit user user:@U [tokens]` | Sets the limit of a member. No value removes it. |
 | `usage [user:@U]` | Shows the use of the guild against its pool in tokens. With a member, also the use of that member in this guild and the source of the member limit. It does not show the cap of the member, because the cap counts the use in other guilds. |

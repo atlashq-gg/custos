@@ -1,5 +1,6 @@
 using NetCord;
 using Optio.Discord;
+using Optio.Storage;
 using Optio.Streams;
 
 namespace Optio.Tests.Infrastructure;
@@ -21,6 +22,9 @@ internal sealed class FakeMembers : IMemberDirectory
 
     public Dictionary<(ulong Guild, ulong User), ulong[]> Members { get; } =
         new() { [(Guild, Owner)] = [], [(Guild, Reader)] = [ReadRole] };
+
+    /// <summary>The end of the Discord timeout of a member.</summary>
+    public Dictionary<(ulong Guild, ulong User), DateTimeOffset?> TimeOuts { get; } = [];
 
     public HashSet<ulong> BotGuilds { get; } = [Guild];
 
@@ -91,7 +95,8 @@ internal sealed class FakeMembers : IMemberDirectory
                 ? new MemberAccess(
                     MemberState.Member,
                     roles,
-                    AccessPolicy.IsAdministrator(Facts(guild), new MemberFacts(user, roles))
+                    AccessPolicy.IsAdministrator(Facts(guild), new MemberFacts(user, roles)),
+                    TimeOuts.GetValueOrDefault((guild, user))
                 )
             : MemberAccess.Not(MemberState.NotMember)
         );
@@ -109,4 +114,18 @@ internal sealed class FakeMembers : IMemberDirectory
                 [OtherRole] = Permissions.ViewChannel,
             }
         );
+}
+
+/// <summary>The timeout check for the tests: <see cref="Refusal"/> for each member, or
+/// null.</summary>
+internal sealed class FakeTimeouts : IMemberTimeouts
+{
+    public string? Refusal { get; set; }
+
+    public Task<string?> RefusalAsync(
+        ulong guild,
+        ulong user,
+        DateTimeOffset? discordUntil,
+        CancellationToken cancellationToken
+    ) => Task.FromResult(Refusal);
 }

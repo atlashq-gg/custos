@@ -11,13 +11,15 @@ namespace Optio.Schedules;
 /// schedule with no target is a direct message to the owner. The owner gets a direct message for
 /// each target that fails, with the cause. The outcome is <c>ok</c>, <c>partial</c> when some
 /// targets fail, or <c>failed</c> when each target fails. A scheduled query with no answer gives
-/// the outcome of <see cref="ScheduledQuery"/>.
+/// the outcome of <see cref="ScheduledQuery"/>. A run of an owner in a timeout gives the outcome
+/// <c>timeout</c>, and sends nothing.
 /// </summary>
 internal sealed partial class ScheduleRunner(
     MessageTargets targets,
     IDiscordMessenger discord,
     IReminderPublisher publisher,
     ScheduledQuery query,
+    IMemberTimeouts timeouts,
     ILogger<ScheduleRunner> logger
 ) : IScheduleRunner
 {
@@ -61,6 +63,19 @@ internal sealed partial class ScheduleRunner(
         {
             LogNoOwner(logger, run.Id, error!);
             return "failed";
+        }
+        // A member in a timeout gets nothing, and no message for each run.
+        if (
+            await timeouts.RefusalAsync(
+                run.Guild,
+                run.User,
+                member.Member.TimeOutUntil,
+                cancellationToken
+            )
+            is not null
+        )
+        {
+            return "timeout";
         }
 
         var list = run.Targets.Count == 0 ? Owner : run.Targets;

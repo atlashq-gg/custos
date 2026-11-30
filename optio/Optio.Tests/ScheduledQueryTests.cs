@@ -47,7 +47,14 @@ public sealed class ScheduledQueryTests : IDisposable
             _factory.Time,
             NullLogger<ScheduledQuery>.Instance
         );
-        _runner = new(targets, _discord, _stream, query, NullLogger<ScheduleRunner>.Instance);
+        _runner = new(
+            targets,
+            _discord,
+            _stream,
+            query,
+            services.GetRequiredService<IMemberTimeouts>(),
+            NullLogger<ScheduleRunner>.Instance
+        );
     }
 
     public void Dispose() => _factory.Dispose();
@@ -220,6 +227,23 @@ public sealed class ScheduledQueryTests : IDisposable
             Assert.That(outcome, Is.EqualTo("refused"));
             Assert.That(_discord.Direct.Single().User, Is.EqualTo(Reader));
             Assert.That(_discord.Direct.Single().Content, Does.Contain("no role that may ask"));
+            Assert.That(_factory.Model.Requests, Is.Empty);
+            Assert.That(RefreshCount, Is.Zero);
+        }
+    }
+
+    [Test]
+    public async Task Run_of_an_owner_in_a_timeout_sends_no_message()
+    {
+        await GrantAsync();
+        await ModerationTests.SetAsync(_factory, Reader, null);
+
+        var outcome = await RunAsync();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(outcome, Is.EqualTo("timeout"));
+            Assert.That(_discord.Direct, Is.Empty);
             Assert.That(_factory.Model.Requests, Is.Empty);
             Assert.That(RefreshCount, Is.Zero);
         }

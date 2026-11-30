@@ -79,7 +79,8 @@ public sealed record GuildSettings
     public GuildSettingsResult Check()
     {
         var ids = Access
-            .QueryRoleIds.Concat(Prompts.Roles.Keys)
+            .QueryRoleIds.Concat(Access.ModeratorRoleIds)
+            .Concat(Prompts.Roles.Keys)
             .Concat(Limits.Roles.Keys)
             .Concat(Limits.Users.Keys);
         if (
@@ -93,6 +94,7 @@ public sealed record GuildSettings
         }
 
         var queryRoleIds = Access.QueryRoleIds.Distinct().ToList();
+        var moderatorRoleIds = Access.ModeratorRoleIds.Distinct().ToList();
         var guildPrompt = Text(Prompts.Guild);
         var rolePrompts = Prompts
             .Roles.Select(p => (p.Key, Text: Text(p.Value)))
@@ -100,6 +102,7 @@ public sealed record GuildSettings
             .ToDictionary(p => p.Key, p => p.Text!);
 
         var refusal = Entries("Access.QueryRoleIds", queryRoleIds.Count)
+            ?? Entries("Access.ModeratorRoleIds", moderatorRoleIds.Count)
             ?? Entries("Prompts.Roles", rolePrompts.Count)
             ?? Entries("Limits.Roles", Limits.Roles.Count)
             ?? (
@@ -124,7 +127,11 @@ public sealed record GuildSettings
         return GuildSettingsResult.Accepted(
             this with
             {
-                Access = new AccessSettings { QueryRoleIds = queryRoleIds },
+                Access = new AccessSettings
+                {
+                    QueryRoleIds = queryRoleIds,
+                    ModeratorRoleIds = moderatorRoleIds,
+                },
                 Prompts = new PromptSettings { Guild = guildPrompt, Roles = rolePrompts },
             }
         );
@@ -143,6 +150,10 @@ public sealed record AccessSettings
 {
     /// <summary>The roles that can ask Optio a question. Empty: an administrator only.</summary>
     public IReadOnlyList<ulong> QueryRoleIds { get; init; } = [];
+
+    /// <summary>The roles of the moderators of the schedules and the timeouts. Empty: an
+    /// administrator only. An administrator is always a moderator.</summary>
+    public IReadOnlyList<ulong> ModeratorRoleIds { get; init; } = [];
 }
 
 public sealed record PromptSettings

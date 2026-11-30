@@ -48,6 +48,7 @@ internal sealed partial class DiscordGateway : IHostedService, IDisposable
 
         _commands.AddModule<AdminCommands>();
         _commands.AddModule<MemberCommands>();
+        _commands.AddModule<ModeratorCommands>();
         _modals.AddModules(typeof(DiscordGateway).Assembly);
         if (options.Value.OperatorGuildId is { } operatorGuild)
         {

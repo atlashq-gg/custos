@@ -55,7 +55,13 @@ public sealed class ScheduleToolsTests : IDisposable
         _factory.Time.SetUtcNow(_now);
         _targets = new MessageTargets(_discord, NullLogger<MessageTargets>.Instance);
         var scopes = _factory.Services.GetRequiredService<IServiceScopeFactory>();
-        _create = new(scopes, _targets, _discord, () => _tools!);
+        _create = new(
+            scopes,
+            _targets,
+            _discord,
+            _factory.Services.GetRequiredService<IMemberTimeouts>(),
+            () => _tools!
+        );
         _list = new(scopes, _targets);
         _cancel = new(scopes);
         _tools = Tools();
@@ -304,6 +310,21 @@ public sealed class ScheduleToolsTests : IDisposable
             Assert.That(cancelled, Is.EqualTo(new ToolOutput("Cancelled.")));
             Assert.That(await ListAsync(Reader), Is.Empty);
             Assert.That(await ListAsync(Owner), Has.Count.EqualTo(1));
+        }
+    }
+
+    [Test]
+    public async Task Member_in_a_timeout_makes_no_schedule()
+    {
+        await ModerationTests.SetAsync(_factory, Reader, null);
+
+        var output = await CreateAsync($$"""{"text":"Shirts","first_run":"{{Tomorrow}}"}""");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(output.IsError, Is.True);
+            Assert.That(output.Content, Does.Contain("timeout in Optio"));
+            Assert.That(await ListAsync(Reader), Is.Empty);
         }
     }
 

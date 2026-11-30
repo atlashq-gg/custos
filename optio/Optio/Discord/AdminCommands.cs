@@ -130,7 +130,10 @@ public sealed class AdminCommands(UsageReport report)
                 s =>
                     s with
                     {
-                        Access = new() { QueryRoleIds = [.. s.Access.QueryRoleIds, role.Id] },
+                        Access = s.Access with
+                        {
+                            QueryRoleIds = [.. s.Access.QueryRoleIds, role.Id],
+                        },
                     },
                 $"Members with the role <@&{role.Id}> can ask Optio a question."
             );
@@ -146,12 +149,58 @@ public sealed class AdminCommands(UsageReport report)
                 s =>
                     s with
                     {
-                        Access = new()
+                        Access = s.Access with
                         {
                             QueryRoleIds = [.. s.Access.QueryRoleIds.Where(id => id != role.Id)],
                         },
                     },
                 $"The role <@&{role.Id}> gives no access to the questions."
+            );
+    }
+
+    [SubSlashCommand("moderators", "The roles of the moderators of Optio")]
+    public sealed class ModeratorRoleCommands(GuildSettingsStore store)
+        : ApplicationCommandModule<ApplicationCommandContext>
+    {
+        [RequireUserPermissions<ApplicationCommandContext>(Permissions.Administrator)]
+        [SubSlashCommand("add", "Make the members with a role moderators of Optio")]
+        public Task<InteractionMessageProperties> AddAsync(
+            [SlashCommandParameter(Name = "role", Description = "The role")] Role role
+        ) =>
+            SettingsReplies.UpdateAsync(
+                store,
+                Context,
+                s =>
+                    s with
+                    {
+                        Access = s.Access with
+                        {
+                            ModeratorRoleIds = [.. s.Access.ModeratorRoleIds, role.Id],
+                        },
+                    },
+                $"Members with the role <@&{role.Id}> are moderators of Optio."
+            );
+
+        [RequireUserPermissions<ApplicationCommandContext>(Permissions.Administrator)]
+        [SubSlashCommand("remove", "Stop the moderation of the members with a role")]
+        public Task<InteractionMessageProperties> RemoveAsync(
+            [SlashCommandParameter(Name = "role", Description = "The role")] Role role
+        ) =>
+            SettingsReplies.UpdateAsync(
+                store,
+                Context,
+                s =>
+                    s with
+                    {
+                        Access = s.Access with
+                        {
+                            ModeratorRoleIds =
+                            [
+                                .. s.Access.ModeratorRoleIds.Where(id => id != role.Id),
+                            ],
+                        },
+                    },
+                $"The role <@&{role.Id}> gives no moderation of Optio."
             );
     }
 

@@ -17,7 +17,8 @@ internal sealed record ScheduledAnswer(string? Answer, string Outcome);
 /// of the owner, as a query does. Then it refreshes the grant of the owner (ADR 0009), and runs
 /// one part of the harness with the read tools and the approved write tools, with no question.
 /// The owner gets a direct message when the run gives no answer, with the cause. A run with no
-/// grant gives no message: the owner got one when the grant ended.
+/// grant gives no message: the owner got one when the grant ended. A run of an owner in a
+/// timeout gives no message either.
 /// </summary>
 internal sealed partial class ScheduledQuery(
     QueryLimits limits,
@@ -48,6 +49,9 @@ internal sealed partial class ScheduledQuery(
         var check = await limits.CheckAsync(client, cancellationToken);
         if (check.Refusal is { } refusal)
         {
+            // A member in a timeout gets no message for each run.
+            if (refusal.Type == MemberTimeouts.ProblemType)
+                return new(null, "timeout");
             await NotifyAsync(run, refusal.Problem!, cancellationToken);
             return new(
                 null,

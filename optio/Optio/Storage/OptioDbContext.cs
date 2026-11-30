@@ -24,6 +24,8 @@ public sealed class OptioDbContext(DbContextOptions<OptioDbContext> options) : D
 
     public DbSet<Grants.UserGrantRow> UserGrants => Set<Grants.UserGrantRow>();
 
+    public DbSet<MemberTimeoutRow> MemberTimeouts => Set<MemberTimeoutRow>();
+
     /// <summary>Adds the options that Optio and the design-time factory share.</summary>
     public static void Configure(DbContextOptionsBuilder options) =>
         options.UseSnakeCaseNamingConvention();
@@ -76,6 +78,12 @@ public sealed class OptioDbContext(DbContextOptions<OptioDbContext> options) : D
             e.HasKey(g => g.UserId);
             e.Property(g => g.UserId).ValueGeneratedNever();
             e.Property(g => g.Subject).HasMaxLength(255);
+        });
+        model.Entity<MemberTimeoutRow>(e =>
+        {
+            e.ToTable("member_timeouts");
+            e.HasKey(t => new { t.GuildId, t.UserId });
+            e.Property(t => t.Reason).HasMaxLength(MemberTimeoutStore.MaxReason);
         });
     }
 }
