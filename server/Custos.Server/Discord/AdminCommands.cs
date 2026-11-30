@@ -23,7 +23,7 @@ public sealed class AdminCommands : ApplicationCommandModule<ApplicationCommandC
     [SubSlashCommand("settings", "The settings of Custos for this guild")]
     public sealed class SettingsCommands(
         GuildSettingsStore store,
-        SettingsAttachmentReader reader,
+        AttachmentReader reader,
         ActivitySource activities
     ) : ApplicationCommandModule<ApplicationCommandContext>
     {
@@ -60,7 +60,11 @@ public sealed class AdminCommands : ApplicationCommandModule<ApplicationCommandC
             await Context.Interaction.SendResponseAsync(
                 InteractionCallback.DeferredMessage(MessageFlags.Ephemeral)
             );
-            var document = await reader.ReadAsync(file, CancellationToken.None);
+            var document = await reader.ReadAsync(
+                file,
+                AttachmentReader.SettingsMaxBytes,
+                CancellationToken.None
+            );
             var reply = document.Text is null
                 ? SettingsReplies.Refused(document.Refusal!)
                 : await SettingsReplies.ApplyAsync(
