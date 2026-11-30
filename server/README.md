@@ -171,6 +171,7 @@ A guild sets targets for the entries of a stockpile, and keeps named templates o
 - A user applies a template to a stockpile with the mode `replace` or `merge`. A later change or delete of the template does not change the stockpile.
 - The history records each change of the targets of a stockpile and of a template. A row holds the time, the Discord user, the origin, the action, the mode, the template, and the entries after the change. The history of a template stays after its delete. The server also writes one audit line to the log for each change.
 - A change needs the access `targets` ([Guild settings](#guild-settings)).
+- The targets rank the changes in the text of a `stockpile.changed` event ([Events](#events)).
 
 ## MCP endpoint
 
@@ -232,7 +233,7 @@ An event of the type `stockpile.changed` has these members in `data`, after `pol
 
 | Member | Content |
 |---|---|
-| `message.text` | The text for a person. The first line holds the label and the stockpile. Then come at most `ChangeTextMaxChanges` changes, each with its signed difference and the new total in parentheses, for example `Rifle crates +20 (40)` or `Basic Materials -400 (0)`. Then comes `+N more`. A new stockpile gives one line, for example `Fort Barley Seaport, Main: new, 12 items`. At most `ChangeTextMaxLength` characters. When the text is too long, it has fewer change lines. |
+| `message.text` | The text for a person. The first line holds the label and the stockpile. Then come at most `ChangeTextMaxChanges` changes, each with its signed difference and the new total in parentheses, for example `Rifle crates +20 (40)` or `Basic Materials -400 (0)`. An entry with a minimum also gives the minimum after the total, and `low!` when the total is below it: `Rifle crates +10 (50/40)` or `Rifle crates -10 (30/40, low!)`. Then comes `+N more`. A new stockpile gives one line, for example `Fort Barley Seaport, Main: new, 12 items`. At most `ChangeTextMaxLength` characters. When the text is too long, it has fewer change lines. |
 | `message.reference` | `stockpile:<stockpile ID>`, so that a new change of the stockpile replaces its message in Custos. |
 | `guild_id` | The guild of the policy. |
 | `origin_guild` | The guild of the upload. |
@@ -241,7 +242,15 @@ An event of the type `stockpile.changed` has these members in `data`, after `pol
 | `war` | The war number. |
 | `observed_at` | The time of the change in the game, from the file. |
 
-The `time` of the event is the time when the server received the upload. The text gives the most important change first. An entry that goes to 0 comes first, then the largest change in crates. A decrease comes before an increase of the same size. A loose entry counts as its quantity divided by the crate size of the catalog. When only an entry with the quantity 0 changed, the server publishes no event.
+The `time` of the event is the time when the server received the upload. The text gives the most important change first:
+
+1. A new total below the minimum of its target ([Stockpile targets](#stockpile-targets)).
+2. The priority rank of the target, 1 first. An entry without a rank comes after each entry with a rank.
+3. An entry that goes to 0.
+4. The largest change in crates. A loose entry counts as its quantity divided by the crate size of the catalog.
+5. A decrease before an increase of the same size.
+
+The targets are the targets of the guild of the policy. Without its own targets for the stockpile, the guild gets the targets of the guild of the upload, as for the labels. When only an entry with the quantity 0 changed, the server publishes no event.
 
 ### Bunker tech
 
