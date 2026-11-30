@@ -3,7 +3,7 @@
     {
       "name": "custos",
       "title": "Custos",
-      "card": "Custos holds the logistics records of Foxhole guilds. It knows the stockpiles, the items in each stockpile with their quantities, and the structures that hold the stockpiles, such as storage depots and seaports, with their labels. The records come from the map data files that players upload, and each record belongs to a war. Custos does not hold players, crews, tasks, orders, or plans. It does not know the war map, the front lines, or the production of items. find_structures gives more data of some structures in details: bunker_tech.",
+      "card": "Custos holds the logistics records of Foxhole guilds. It knows the stockpiles, the items in each stockpile with their quantities, and the structures that hold the stockpiles, such as storage depots and seaports, with their labels. The records come from the map data files that players upload, and each record belongs to a war. A guild also keeps targets for its stockpiles: a minimum quantity and a priority rank for an item, and named templates of targets, with the history of each change. Custos does not hold players, crews, tasks, orders, or plans. It does not know the war map, the front lines, or the production of items. find_structures gives more data of some structures in details: bunker_tech.",
       "write": true,
       "tools": [
         {
@@ -242,6 +242,338 @@
               "guild_id"
             ]
           }
+        },
+        {
+          "name": "get_stockpile_targets",
+          "title": "Get the targets of a stockpile",
+          "description": "The targets of the guild for a stockpile: for each item, loose or crated, a minimum quantity, a priority rank, or both. The targets rank the changes in the stockpile messages. Empty when the guild has no targets for the stockpile.",
+          "read_only": true,
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "guild_id": {
+                "description": "The ID of the Discord guild.",
+                "type": "string"
+              },
+              "stockpile_id": {
+                "description": "The ID of the stockpile, from find_items or find_structures.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "guild_id",
+              "stockpile_id"
+            ]
+          }
+        },
+        {
+          "name": "set_stockpile_targets",
+          "title": "Set the targets of a stockpile",
+          "description": "Change the targets of the guild for a stockpile. Each entry names an item, loose or crated, with a minimum, a priority, or both. merge (default): an entry replaces the same entry, an entry without minimum and priority removes it, and the other entries stay. replace: the entries are the full list, and it needs confirm.",
+          "read_only": false,
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "guild_id": {
+                "description": "The ID of the Discord guild.",
+                "type": "string"
+              },
+              "stockpile_id": {
+                "description": "The ID of the stockpile, from find_items or find_structures.",
+                "type": "string"
+              },
+              "entries": {
+                "description": "The target entries.",
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "code_name": {
+                      "description": "The code name of the item, from find_items or find_structures.",
+                      "type": "string"
+                    },
+                    "crated": {
+                      "description": "True for the crates of the item, false for loose items.",
+                      "type": "boolean",
+                      "default": false
+                    },
+                    "minimum": {
+                      "description": "The minimum quantity, 1 or more.",
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "default": null
+                    },
+                    "priority": {
+                      "description": "The priority rank, 1 or more. 1 comes first.",
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "default": null
+                    }
+                  },
+                  "required": [
+                    "code_name"
+                  ]
+                }
+              },
+              "mode": {
+                "description": "merge or replace.",
+                "type": "string",
+                "default": "merge"
+              },
+              "confirm": {
+                "description": "True after the user accepts a replace.",
+                "type": "boolean",
+                "default": false
+              }
+            },
+            "required": [
+              "guild_id",
+              "stockpile_id",
+              "entries"
+            ]
+          }
+        },
+        {
+          "name": "apply_target_template",
+          "title": "Apply a target template to a stockpile",
+          "description": "Change the targets of the guild for a stockpile with the entries of a template. A later change of the template does not change the stockpile. merge (default): an entry replaces the same entry, an entry without minimum and priority removes it, and the other entries stay. replace: the entries are the full list, and it needs confirm.",
+          "read_only": false,
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "guild_id": {
+                "description": "The ID of the Discord guild.",
+                "type": "string"
+              },
+              "stockpile_id": {
+                "description": "The ID of the stockpile, from find_items or find_structures.",
+                "type": "string"
+              },
+              "template_id": {
+                "description": "The ID of the template, from list_target_templates.",
+                "type": "string"
+              },
+              "mode": {
+                "description": "merge or replace.",
+                "type": "string",
+                "default": "merge"
+              },
+              "confirm": {
+                "description": "True after the user accepts a replace.",
+                "type": "boolean",
+                "default": false
+              }
+            },
+            "required": [
+              "guild_id",
+              "stockpile_id",
+              "template_id"
+            ]
+          }
+        },
+        {
+          "name": "list_target_templates",
+          "title": "List the target templates",
+          "description": "The target templates of the guild, by name. A template is a named list of target entries that a user applies to stockpiles, and it stays across wars. With template_id, the one template with its entries.",
+          "read_only": true,
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "guild_id": {
+                "description": "The ID of the Discord guild.",
+                "type": "string"
+              },
+              "template_id": {
+                "description": "The ID of one template.",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
+              }
+            },
+            "required": [
+              "guild_id"
+            ]
+          }
+        },
+        {
+          "name": "save_target_template",
+          "title": "Save a target template",
+          "description": "Make or change a target template of the guild. Without template_id, it makes a template with the name, from entries, from the targets of from_stockpile_id, or from the template from_template_id. With template_id, name renames the template, and entries change it. A change of a template does not change the stockpiles. A name has 1 to 64 characters: letters, digits, spaces, and - ' . , ( ) / & +. It is unique in the guild. merge (default): an entry replaces the same entry, an entry without minimum and priority removes it, and the other entries stay. replace: the entries are the full list, and it needs confirm.",
+          "read_only": false,
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "guild_id": {
+                "description": "The ID of the Discord guild.",
+                "type": "string"
+              },
+              "template_id": {
+                "description": "The ID of the template to change. Absent: a new template.",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
+              },
+              "name": {
+                "description": "The name of a new template, or the new name.",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
+              },
+              "entries": {
+                "description": "The target entries.",
+                "type": [
+                  "array",
+                  "null"
+                ],
+                "items": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "code_name": {
+                      "description": "The code name of the item, from find_items or find_structures.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "crated": {
+                      "description": "True for the crates of the item, false for loose items.",
+                      "type": "boolean",
+                      "default": false
+                    },
+                    "minimum": {
+                      "description": "The minimum quantity, 1 or more.",
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "default": null
+                    },
+                    "priority": {
+                      "description": "The priority rank, 1 or more. 1 comes first.",
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "default": null
+                    }
+                  },
+                  "required": [
+                    "code_name"
+                  ]
+                },
+                "default": null
+              },
+              "mode": {
+                "description": "merge or replace, for a change of the entries.",
+                "type": "string",
+                "default": "merge"
+              },
+              "from_stockpile_id": {
+                "description": "A stockpile to copy the targets from, for a new template.",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
+              },
+              "from_template_id": {
+                "description": "A template to copy, for a new template.",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
+              },
+              "confirm": {
+                "description": "True after the user accepts a replace.",
+                "type": "boolean",
+                "default": false
+              }
+            },
+            "required": [
+              "guild_id"
+            ]
+          }
+        },
+        {
+          "name": "delete_target_template",
+          "title": "Delete a target template",
+          "description": "Delete a target template of the guild. The stockpiles keep their targets, and the history of the template stays. It needs confirm.",
+          "read_only": false,
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "guild_id": {
+                "description": "The ID of the Discord guild.",
+                "type": "string"
+              },
+              "template_id": {
+                "description": "The ID of the template, from list_target_templates.",
+                "type": "string"
+              },
+              "confirm": {
+                "description": "True after the user accepts the delete.",
+                "type": "boolean",
+                "default": false
+              }
+            },
+            "required": [
+              "guild_id",
+              "template_id"
+            ]
+          }
+        },
+        {
+          "name": "list_target_history",
+          "title": "List the history of targets",
+          "description": "The changes of the targets of a stockpile, or of a target template, the latest first: the time, the Discord user, the action, the mode, the template, and the entries after the change. Give stockpile_id or template_id.",
+          "read_only": true,
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "guild_id": {
+                "description": "The ID of the Discord guild.",
+                "type": "string"
+              },
+              "stockpile_id": {
+                "description": "The ID of a stockpile.",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
+              },
+              "template_id": {
+                "description": "The ID of a template, also of a deleted one.",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
+              },
+              "limit": {
+                "description": "The number of changes, 20 by default and 100 at most.",
+                "type": "integer",
+                "default": 20
+              }
+            },
+            "required": [
+              "guild_id"
+            ]
+          }
         }
       ]
     }
@@ -312,6 +644,32 @@
       "question": "Remove the label North Bunker.",
       "tools": [
         "custos_find_structures"
+      ]
+    },
+    {
+      "question": "What are the targets of the public stockpile at the Westgate seaport?",
+      "tools": [
+        "custos_find_items",
+        "custos_find_structures"
+      ]
+    },
+    {
+      "question": "Set a minimum of 40 rifle crates in the seaport at Westgate.",
+      "tools": [
+        "custos_find_items",
+        "custos_find_structures"
+      ]
+    },
+    {
+      "question": "Which target templates do we have?",
+      "tools": [
+        "custos_list_target_templates"
+      ]
+    },
+    {
+      "question": "Who changed the target template Front Depot last?",
+      "tools": [
+        "custos_list_target_templates"
       ]
     },
     {

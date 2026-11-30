@@ -170,7 +170,7 @@ A guild sets targets for the entries of a stockpile, and keeps named templates o
 - A template is a named list of entries of the guild. It stays across wars. A user makes a template from a list of entries, from the targets of a stockpile (copy), or from another template (fork). The name follows the rules of a user label ([Structure labels](#structure-labels)), and it is unique in the guild without regard to case.
 - A user applies a template to a stockpile with the mode `replace` or `merge`. A later change or delete of the template does not change the stockpile.
 - The history records each change of the targets of a stockpile and of a template. A row holds the time, the Discord user, the origin, the action, the mode, the template, and the entries after the change. The history of a template stays after its delete. The server also writes one audit line to the log for each change.
-- A change needs the access `targets` ([Guild settings](#guild-settings)).
+- A change needs the access `targets` ([Guild settings](#guild-settings)). The MCP tools read and change the targets ([MCP endpoint](#mcp-endpoint)).
 - The targets rank the changes in the text of a `stockpile.changed` event ([Events](#events)).
 
 ## MCP endpoint
@@ -182,7 +182,7 @@ A guild sets targets for the entries of a stockpile, and keeps named templates o
 | `Mcp:Enabled` | `false` | Without `true`, the server maps no MCP endpoint. |
 | `Mcp:Authority` | `Custos:Authority` | The issuer of the MCP tokens. |
 | `Mcp:ReadScope` | `custos:read` | The scope of the read tools. |
-| `Mcp:WriteScope` | `custos:write` | The scope of the label tool and of the upload API. |
+| `Mcp:WriteScope` | `custos:write` | The scope of the write tools and of the upload API. |
 | `Mcp:RequestsPerMinute` | `60` | The largest number of requests of one caller in one minute. Each call can cost a request to Discord. |
 
 - `Custos:Resource` is the URL of the endpoint as a harness sees it. Its path must be `/mcp`.
@@ -202,6 +202,13 @@ A guild sets targets for the entries of a stockpile, and keeps named templates o
 | `find_items` | read | `read` | One row for each matching item in each stockpile: the item, the quantity, the stockpile, the structure with its label, and the time of the last sighting. One total for each item. |
 | `find_structures` | read | `read` | One row for each matching structure: the label, the generated label, the type, the category, the region, the place, and its stockpiles with their entries. |
 | `set_structure_label` | write | `label` | Changes the label of a structure in the records of the guild, or removes it. The result gives the old label and the new label. |
+| `get_stockpile_targets` | read | `read` | The targets of the guild for a stockpile ([Stockpile targets](#stockpile-targets)). |
+| `list_target_templates` | read | `read` | The templates of the guild, or one template with its entries. |
+| `list_target_history` | read | `read` | The changes of the targets of a stockpile, or of a template, the latest first. |
+| `set_stockpile_targets` | write | `targets` | Changes the targets of the guild for a stockpile. |
+| `apply_target_template` | write | `targets` | Changes the targets of a stockpile with the entries of a template. |
+| `save_target_template` | write | `targets` | Makes a template from entries, from a stockpile, or from a template. Or renames a template, or changes its entries. |
+| `delete_target_template` | write | `targets` | Deletes a template. |
 
 The search tools take the argument `guild_id`, and the filters `items`, `stockpiles`, `structures`, and `structure_categories`.
 
@@ -213,6 +220,8 @@ The search tools take the argument `guild_id`, and the filters `items`, `stockpi
 - `applied` gives the war, the access of the caller, and the code names that each item filter matched.
 - A search for guild B reads the records of B and of each guild that lists B in `Sharing.ReadGuildIds`. A row from another guild names it in `origin_guild`. For a stockpile that two guilds know, the row comes from the record with the latest sighting. A structure shows the label of B when B has its own record of it, else the label of the guild of the record.
 - `set_structure_label` changes only a record of the guild of `guild_id`. It applies the rules of a user label ([Structure labels](#structure-labels)). Its audit line names MCP as the origin. A token with only the read scope lists it, but cannot call it.
+- The target tools apply the rules of [Stockpile targets](#stockpile-targets). An entry has `code_name`, `crated`, `minimum`, and `priority`. `mode` is `merge` by default. The mode `replace` and `delete_target_template` remove entries, so they need `confirm` true. Optio sets it after the user accepts the change.
+- A target tool accepts a stockpile that the guild can read: its own, or one of a guild that shares with it. Another stockpile gets the `not-visible` answer. `list_target_history` gives 20 changes by default and 100 at most, and each change names the Discord user.
 - An item shows `crate_size` and `pallet_size` when the [catalog](catalog/README.md) has them. A row or an entry with `crated` true counts crates, so the number of units is `quantity` times `crate_size`. `crate_size` is the number in an item crate, or in a shippable crate for a vehicle or a structure. `pallet_size` is the number of items in a pallet.
 - The names of reserve stockpiles and the labels are text from players. The results give them as values of JSON members only.
 
