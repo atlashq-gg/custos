@@ -27,6 +27,8 @@ public sealed class CustosDbContext(DbContextOptions<CustosDbContext> options) :
     public DbSet<MapItem> MapItems => Set<MapItem>();
     public DbSet<StructureTech> StructureTech => Set<StructureTech>();
     public DbSet<StructureTechChange> StructureTechChanges => Set<StructureTechChange>();
+    public DbSet<Tunnel> Tunnels => Set<Tunnel>();
+    public DbSet<TunnelChange> TunnelChanges => Set<TunnelChange>();
     public DbSet<StockpileTargetsRow> StockpileTargets => Set<StockpileTargetsRow>();
     public DbSet<TargetTemplate> TargetTemplates => Set<TargetTemplate>();
     public DbSet<StockpileTargetChange> StockpileTargetChanges => Set<StockpileTargetChange>();
@@ -221,6 +223,39 @@ public sealed class CustosDbContext(DbContextOptions<CustosDbContext> options) :
         model.Entity<StructureTechChange>(e =>
         {
             e.ToTable("structure_tech_changes");
+            e.HasKey(t => new
+            {
+                t.GuildId,
+                t.WarId,
+                t.StructureId,
+                t.ObservedAt,
+            });
+        });
+
+        model.Entity<Tunnel>(e =>
+        {
+            e.ToTable("tunnels");
+            e.HasKey(t => new
+            {
+                t.GuildId,
+                t.WarId,
+                t.StructureId,
+            });
+            e.HasOne<Structure>()
+                .WithMany()
+                .HasForeignKey(t => new
+                {
+                    t.GuildId,
+                    t.WarId,
+                    t.StructureId,
+                })
+                .OnDelete(DeleteBehavior.NoAction);
+        });
+
+        // No foreign keys, so that the server can drop the partition of a war alone.
+        model.Entity<TunnelChange>(e =>
+        {
+            e.ToTable("tunnel_changes");
             e.HasKey(t => new
             {
                 t.GuildId,

@@ -1,0 +1,57 @@
+using System.Net;
+using System.Text.Json;
+using Custos.Server.MapData;
+using Custos.Server.Tests.Infrastructure;
+using static Custos.Server.Tests.Infrastructure.UploadRequests;
+using static Custos.Server.Tests.Mcp.McpClients;
+
+namespace Custos.Server.Tests.Pins;
+
+/// <summary>Uploads and searches of one administrator of one guild, for the tests of a pin
+/// workflow.</summary>
+internal static class WorkflowUploads
+{
+    public const ulong Guild = 300000000000000001;
+    public const ulong User = 400000000000000001;
+
+    public static CustosFactory Factory(string? events = null) =>
+        new(
+            discord: new FakeDiscordDirectory().Add(Guild, User, administrator: true),
+            mcp: true,
+            events: events
+        );
+
+    public static PinnedItem Parse(Pinned pin) =>
+        MapDataFile.Parse(MapDataWriter.File(pin)).Single();
+
+    public static async Task UploadAsync(CustosFactory factory, Pinned pin)
+    {
+        using var client = factory.CreateAuthorizedClient(
+            guild: Guild.ToString(),
+            discordId: User.ToString()
+        );
+        using var response = await client.PostAsync(UploadPath, Body(MapDataWriter.File(pin)));
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+    }
+
+    /// <summary>The section of the workflow on the first structure of the result, and the
+    /// legend of the section.</summary>
+    public static async Task<(JsonElement Section, string? Legend)> FindSectionAsync(
+        CustosFactory factory,
+        string workflow
+    )
+    {
+        using var http = factory.CreateMcpClient(User.ToString());
+        await using var client = await ConnectAsync(http);
+        var result = await client.CallToolAsync(
+            "find_structures",
+            new Dictionary<string, object?> { ["guild_id"] = Guild.ToString() }
+        );
+        Assert.That(result.IsError, Is.Not.True, Text(result));
+        var root = JsonDocument.Parse(Text(result)).RootElement.Clone();
+        return (
+            root.GetProperty("items")[0].GetProperty("details").GetProperty(workflow),
+            root.GetProperty("details_legend").GetProperty(workflow).GetString()
+        );
+    }
+}
