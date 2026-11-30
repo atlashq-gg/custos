@@ -35,7 +35,9 @@ internal static partial class McpSetup
         + "come from the map data files that players upload, and each record belongs to a war. "
         + "A guild also keeps targets for its stockpiles: a minimum quantity and a priority rank "
         + "for an item, and named templates of targets, with the history of each change. "
-        + "Custos does not hold players, crews, tasks, orders, or plans. It does not know the "
+        + "Each upload gives the Discord member points for the stockpiles that it updates, and "
+        + "a leaderboard ranks the members of a guild by their points. Custos does not hold "
+        + "player profiles, crews, tasks, orders, or plans. It does not know the "
         + "war map, the front lines, or the production of items.";
 
     /// <summary>The card with the sections of the pin workflows, so that the model knows the data
