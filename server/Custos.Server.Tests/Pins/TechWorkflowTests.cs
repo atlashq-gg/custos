@@ -1,21 +1,14 @@
-using System.Net;
-using System.Text.Json;
 using Custos.Server.Events;
-using Custos.Server.MapData;
 using Custos.Server.Pins.Tech;
-using Custos.Server.Storage;
 using Custos.Server.Tests.Infrastructure;
 using Microsoft.EntityFrameworkCore;
-using static Custos.Server.Tests.Infrastructure.UploadRequests;
-using static Custos.Server.Tests.Mcp.McpClients;
+using static Custos.Server.Tests.Pins.WorkflowUploads;
 
 namespace Custos.Server.Tests.Pins;
 
 /// <summary>The tech of the bunker bases. The events need Docker for the broker.</summary>
 public sealed class TechWorkflowTests
 {
-    private const ulong Guild = 300000000000000001;
-    private const ulong User = 400000000000000001;
     private static readonly DateTimeOffset T1 = FakeWarApi.War142.StartedAt!.Value.AddDays(1);
     private static readonly DateTimeOffset T2 = T1.AddHours(1);
     private static readonly DateTimeOffset T3 = T2.AddHours(1);
@@ -109,8 +102,7 @@ public sealed class TechWorkflowTests
         using var factory = Factory();
         await UploadAsync(factory, Base(T1, Built));
 
-        var result = await FindStructuresAsync(factory);
-        var tech = result.GetProperty("items")[0].GetProperty("details").GetProperty("bunker_tech");
+        var (tech, legend) = await FindSectionAsync(factory, "bunker_tech");
 
         var items = tech.GetProperty("items").EnumerateArray().ToList();
         using (Assert.EnterMultipleScope())
@@ -119,10 +111,7 @@ public sealed class TechWorkflowTests
             Assert.That(items, Has.Count.EqualTo(11));
             Assert.That(items[10].GetProperty("name").GetString(), Is.EqualTo("Advanced Bunker"));
             Assert.That(items[10].GetProperty("progress").GetInt32(), Is.Zero);
-            Assert.That(
-                result.GetProperty("details_legend").GetProperty("bunker_tech").GetString(),
-                Does.StartWith("items gives the progress")
-            );
+            Assert.That(legend, Does.StartWith("items gives the progress"));
         }
     }
 
@@ -134,11 +123,7 @@ public sealed class TechWorkflowTests
 
         await using var db = factory.CreateDb();
         var tech = await db.StructureTech.SingleAsync();
-        var items = (await FindStructuresAsync(factory))
-            .GetProperty("items")[0]
-            .GetProperty("details")
-            .GetProperty("bunker_tech")
-            .GetProperty("items");
+        var items = (await FindSectionAsync(factory, "bunker_tech")).Section.GetProperty("items");
         using (Assert.EnterMultipleScope())
         {
             Assert.That(tech.Version, Is.Null);
@@ -184,38 +169,6 @@ public sealed class TechWorkflowTests
         Assert.That(await reader.AnyWithinAsync(TimeSpan.FromSeconds(2)), Is.False);
     }
 
-    private static CustosFactory Factory(string? events = null) =>
-        new(
-            discord: new FakeDiscordDirectory().Add(Guild, User, administrator: true),
-            mcp: true,
-            events: events
-        );
-
     private static Pinned Base(DateTimeOffset seen, byte[] values) =>
         new("OriginHex", 0.25f, 0.75f, "FortBaseT2", seen, [], Values: values);
-
-    private static PinnedItem Parse(Pinned pin) =>
-        MapDataFile.Parse(MapDataWriter.File(pin)).Single();
-
-    private static async Task UploadAsync(CustosFactory factory, Pinned pin)
-    {
-        using var client = factory.CreateAuthorizedClient(
-            guild: Guild.ToString(),
-            discordId: User.ToString()
-        );
-        using var response = await client.PostAsync(UploadPath, Body(MapDataWriter.File(pin)));
-        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-    }
-
-    private static async Task<JsonElement> FindStructuresAsync(CustosFactory factory)
-    {
-        using var http = factory.CreateMcpClient(User.ToString());
-        await using var client = await ConnectAsync(http);
-        var result = await client.CallToolAsync(
-            "find_structures",
-            new Dictionary<string, object?> { ["guild_id"] = Guild.ToString() }
-        );
-        Assert.That(result.IsError, Is.Not.True, Text(result));
-        return JsonDocument.Parse(Text(result)).RootElement.Clone();
-    }
 }

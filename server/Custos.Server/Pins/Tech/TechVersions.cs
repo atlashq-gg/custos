@@ -1,21 +1,17 @@
 namespace Custos.Server.Pins.Tech;
 
-/// <summary>
-/// One version of the tech of a structure: the order of the items in <c>Values</c>. A version
-/// never changes after a release. When a game update changes the tech, add a new version with a
-/// later <see cref="FirstWar"/>. A row keeps the ID of its version, so the server reads an old row
-/// with its own version.
-/// </summary>
-/// <param name="Id">The ID, for example <c>fort_base.1</c>.</param>
-/// <param name="CodeNames">The structures that have this tech.</param>
-/// <param name="FirstWar">The first war number of the version.</param>
+/// <summary>One version of the tech of a structure: the order of the items in <c>Values</c>
+/// (<see cref="IPinVersion"/>).</summary>
+/// <param name="Id">See <see cref="IPinVersion.Id"/>.</param>
+/// <param name="CodeNames">See <see cref="IPinVersion.CodeNames"/>.</param>
+/// <param name="FirstWar">See <see cref="IPinVersion.FirstWar"/>.</param>
 /// <param name="Items">The names of the tech items, in the order of <c>Values</c>.</param>
 internal sealed record TechVersion(
     string Id,
     IReadOnlySet<string> CodeNames,
     int FirstWar,
     IReadOnlyList<string> Items
-)
+) : IPinVersion
 {
     /// <summary>The name of an item. An item that the version does not know is <c>tech
     /// N</c>.</summary>
@@ -73,10 +69,5 @@ internal static class TechVersions
         string codeName,
         int itemCount,
         int war
-    ) =>
-        versions
-            .Where(v =>
-                v.CodeNames.Contains(codeName) && v.FirstWar <= war && v.Items.Count == itemCount
-            )
-            .MaxBy(v => v.FirstWar);
+    ) => PinVersions.Select(versions, codeName, war, v => v.Items.Count == itemCount);
 }
