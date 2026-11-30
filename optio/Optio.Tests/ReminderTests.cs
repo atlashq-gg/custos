@@ -21,6 +21,7 @@ public sealed class ReminderTests
 
     private readonly FakeMessenger _discord = new();
     private readonly FakePublisher _stream = new();
+    private readonly FakeTimeouts _timeouts = new();
     private readonly MessageTargets _targets;
 
     public ReminderTests() =>
@@ -157,6 +158,21 @@ public sealed class ReminderTests
     }
 
     [Test]
+    public async Task Reminder_of_a_member_in_a_timeout_sends_nothing()
+    {
+        _timeouts.Refusal = "A moderator gave you a timeout in Optio with no end.";
+
+        var outcome = await RunAsync([new(ScheduleTargetKind.StreamUser, UserId: Reader)]);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(outcome, Is.EqualTo("timeout"));
+            Assert.That(_stream.Published, Is.Empty);
+            Assert.That(_discord.Direct, Is.Empty);
+        }
+    }
+
+    [Test]
     public async Task Reminder_fails_when_each_target_fails()
     {
         _discord.DirectFails = true;
@@ -192,7 +208,7 @@ public sealed class ReminderTests
         );
 
     private ScheduleRunner Runner() =>
-        new(_targets, _discord, _stream, null!, NullLogger<ScheduleRunner>.Instance);
+        new(_targets, _discord, _stream, null!, _timeouts, NullLogger<ScheduleRunner>.Instance);
 
     private Task<string> RunAsync(ScheduleTarget[] targets) =>
         Runner().RunAsync(Run(targets), default);

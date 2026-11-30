@@ -73,13 +73,5 @@ public sealed class MemberCommands(
         );
 
     /// <summary>The access facts of the member from the interaction.</summary>
-    private MemberAccess Access()
-    {
-        var member = Context.User as GuildInteractionUser;
-        return new MemberAccess(
-            MemberState.Member,
-            [.. member?.RoleIds ?? []],
-            member?.Permissions.HasFlag(Permissions.Administrator) == true
-        );
-    }
+    private MemberAccess Access() => MemberAccess.Of(Context.User);
 }

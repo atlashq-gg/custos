@@ -37,7 +37,8 @@ internal static class SettingsReplies
         var unknown = guild is null
             ? []
             : settings
-                .Access.QueryRoleIds.Concat(settings.Prompts.Roles.Keys)
+                .Access.QueryRoleIds.Concat(settings.Access.ModeratorRoleIds)
+                .Concat(settings.Prompts.Roles.Keys)
                 .Concat(settings.Limits.Roles.Keys)
                 .Distinct()
                 .Where(id => !guild.Roles.ContainsKey(id))

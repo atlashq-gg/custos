@@ -138,7 +138,7 @@ internal sealed partial class DiscordMembers : IMemberDirectory
             await _ready.Task.WaitAsync(timeout.Token);
             if (!HasGuild(guild))
                 return MemberAccess.Not(MemberState.NoBot);
-            var roles = RolesOf(guild, user);
+            var (roles, timeOutUntil) = FollowOf(guild, user);
             if (roles is null)
             {
                 // No rate limit wait: the user gets an answer now and asks again.
@@ -149,12 +149,13 @@ internal sealed partial class DiscordMembers : IMemberDirectory
                     timeout.Token
                 );
                 roles = [.. member.RoleIds];
+                timeOutUntil = member.TimeOutUntil;
             }
             GuildFacts? facts;
             while ((facts = Facts(guild)) is null)
                 await Task.Delay(50, timeout.Token);
             var isAdministrator = AccessPolicy.IsAdministrator(facts, new MemberFacts(user, roles));
-            return new MemberAccess(MemberState.Member, roles, isAdministrator);
+            return new MemberAccess(MemberState.Member, roles, isAdministrator, timeOutUntil);
         }
         catch (RestException e) when (e.StatusCode == HttpStatusCode.NotFound)
         {
@@ -168,10 +169,20 @@ internal sealed partial class DiscordMembers : IMemberDirectory
         }
     }
 
-    private IReadOnlyCollection<ulong>? RolesOf(ulong guild, ulong user)
+    private IReadOnlyCollection<ulong>? RolesOf(ulong guild, ulong user) =>
+        FollowOf(guild, user).Roles;
+
+    /// <summary>The roles and the end of the Discord timeout of a followed user.</summary>
+    private (IReadOnlyCollection<ulong>? Roles, DateTimeOffset? TimeOutUntil) FollowOf(
+        ulong guild,
+        ulong user
+    )
     {
         lock (_lock)
-            return _follows.GetValueOrDefault((guild, user))?.RoleIds;
+        {
+            var follow = _follows.GetValueOrDefault((guild, user));
+            return (follow?.RoleIds, follow?.TimeOutUntil);
+        }
     }
 
     /// <summary>The facts of a guild in the cache of NetCord. Null when the guild is not
@@ -223,7 +234,7 @@ internal sealed partial class DiscordMembers : IMemberDirectory
     private ValueTask OnChunk(GuildUserChunkEventArgs args)
     {
         foreach (var user in args.Users)
-            Change(args.GuildId, user.Id, follow => follow.RoleIds = [.. user.RoleIds]);
+            Change(args.GuildId, user.Id, follow => follow.Update(user));
         foreach (var user in args.NotFound ?? [])
             Change(args.GuildId, user, follow => follow.Request?.TrySetResult(false));
         return default;
@@ -231,7 +242,7 @@ internal sealed partial class DiscordMembers : IMemberDirectory
 
     private ValueTask OnUser(GuildUser user)
     {
-        Change(user.GuildId, user.Id, follow => follow.RoleIds = [.. user.RoleIds]);
+        Change(user.GuildId, user.Id, follow => follow.Update(user));
         return default;
     }
 
@@ -266,15 +277,24 @@ internal sealed partial class DiscordMembers : IMemberDirectory
         }
     }
 
-    /// <summary>A followed user: the open streams, and the role IDs. No role IDs: not known yet,
-    /// or not a member.</summary>
+    /// <summary>A followed user: the open streams, the role IDs, and the end of a timeout. No role
+    /// IDs: not known yet, or not a member.</summary>
     private sealed class Follow
     {
         public int Streams { get; set; }
 
         public IReadOnlyCollection<ulong>? RoleIds { get; set; }
 
+        /// <summary>The end of the Discord timeout of the user, or null.</summary>
+        public DateTimeOffset? TimeOutUntil { get; set; }
+
         public TaskCompletionSource<bool>? Request { get; set; }
+
+        public void Update(GuildUser user)
+        {
+            RoleIds = [.. user.RoleIds];
+            TimeOutUntil = user.TimeOutUntil;
+        }
     }
 
     [LoggerMessage(

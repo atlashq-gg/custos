@@ -89,6 +89,39 @@ namespace Optio.Storage.Migrations
                     b.ToTable("guild_settings", (string)null);
                 });
 
+            modelBuilder.Entity("Optio.Storage.MemberTimeoutRow", b =>
+                {
+                    b.Property<long>("GuildId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("guild_id");
+
+                    b.Property<long>("UserId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("user_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<long>("CreatedBy")
+                        .HasColumnType("bigint")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTimeOffset?>("EndsAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ends_at");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("reason");
+
+                    b.HasKey("GuildId", "UserId")
+                        .HasName("pk_member_timeouts");
+
+                    b.ToTable("member_timeouts", (string)null);
+                });
+
             modelBuilder.Entity("Optio.Storage.OperatorLimitRow", b =>
                 {
                     b.Property<string>("Scope")

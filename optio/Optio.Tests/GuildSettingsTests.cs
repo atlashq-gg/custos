@@ -212,6 +212,8 @@ public sealed class GuildSettingsTests
                 t != typeof(OperatorCommands)
                 && t.DeclaringType != typeof(OperatorCommands)
                 && t != typeof(MemberCommands)
+                && t != typeof(ModeratorCommands)
+                && t.DeclaringType != typeof(ModeratorCommands)
             )
             .SelectMany(t => t.GetMethods())
             .Where(m =>
@@ -224,7 +226,7 @@ public sealed class GuildSettingsTests
         {
             Assert.That(command.Name, Is.EqualTo("optioadmin"));
             Assert.That(command.DefaultGuildPermissions, Is.EqualTo(Permissions.Administrator));
-            Assert.That(handlers, Has.Count.EqualTo(11));
+            Assert.That(handlers, Has.Count.EqualTo(13));
             foreach (var handler in handlers)
             {
                 // RequireUserPermissions<TContext> sets ChannelPermissions: an Administrator has
