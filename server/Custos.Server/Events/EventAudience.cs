@@ -56,13 +56,13 @@ internal sealed partial class EventAudience(
     public async Task PublishAsync(
         Upload upload,
         IEnumerable<Guid> structureIds,
-        Action<Audience> publish,
+        Func<Audience, Task> publish,
         CancellationToken cancellationToken
     )
     {
         try
         {
-            publish(await FindAsync(upload, [.. structureIds.Distinct()], cancellationToken));
+            await publish(await FindAsync(upload, [.. structureIds.Distinct()], cancellationToken));
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {

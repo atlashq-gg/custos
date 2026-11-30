@@ -127,6 +127,22 @@ public sealed partial class StockpileTargets(
         return row is null ? [] : Read(row.Entries);
     }
 
+    /// <summary>The targets of each guild for the stockpiles of an upload, for the text of the
+    /// events. A guild without targets for a stockpile has no key.</summary>
+    internal async Task<
+        IReadOnlyDictionary<(long GuildId, Guid StockpileId), IReadOnlyList<TargetEntry>>
+    > ForEventsAsync(
+        Guid warId,
+        IReadOnlyCollection<Guid> stockpileIds,
+        CancellationToken cancellationToken
+    ) =>
+        (
+            await db
+                .StockpileTargets.AsNoTracking()
+                .Where(t => t.WarId == warId && stockpileIds.Contains(t.StockpileId))
+                .ToListAsync(cancellationToken)
+        ).ToDictionary(t => (t.GuildId, t.StockpileId), t => Read(t.Entries));
+
     /// <summary>Changes the targets of a stockpile with the entries of the user.</summary>
     public Task<TargetResult<IReadOnlyList<TargetEntry>>> SetAsync(
         long guildId,

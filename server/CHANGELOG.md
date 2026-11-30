@@ -10,6 +10,7 @@
 - Events: `bunker.tech.changed` when a tech item reaches 100 % ([Bunker tech](README.md#bunker-tech)).
 - The counter `custos.pins.unknown_versions` counts the pins whose values match no known version.
 - Stockpile targets: a guild keeps targets for the entries of each stockpile, and named templates of targets, with their history ([Stockpile targets](README.md#stockpile-targets)). The tables are `stockpile_targets`, `target_templates`, `stockpile_target_changes`, and `target_template_changes`.
+- The text of a `stockpile.changed` event ranks the changes by the targets of the guild: first a new total below the minimum, then the priority rank, then the size of the change as before ([Events](README.md#events)). The line of an entry with a minimum gives it after the total, and `low!` below it, for example `Rifle crates -10 (30/40, low!)`.
 - The settings document has `Access.TargetRoleIds` for the new access `targets`. A document without it stays valid, with `SchemaVersion` 1.
 
 ## 0.3.0

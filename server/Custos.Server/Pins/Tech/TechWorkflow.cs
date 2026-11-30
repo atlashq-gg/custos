@@ -186,6 +186,7 @@ internal sealed class TechWorkflow(
                     foreach (var reader in found.Readers)
                     foreach (var unlock in _unlocks)
                         Publish(upload, found, reader, unlock);
+                    return Task.CompletedTask;
                 },
                 cancellationToken
             );

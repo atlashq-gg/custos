@@ -35,10 +35,12 @@ internal sealed record StockpileChangedData(
 
 /// <summary>
 /// Makes the events of the stockpile changes of an upload, after its commit, for each guild of the
-/// <see cref="Audience"/>. The text holds the labels that the guild sees.
+/// <see cref="Audience"/>. The text holds the labels that the guild sees, and ranks the changes by
+/// the targets of the guild, else by the targets of the guild of the upload, as the labels.
 /// </summary>
 internal sealed class StockpileEvents(
     EventAudience audience,
+    StockpileTargets targets,
     GameCatalog catalog,
     EventPublisher publisher,
     IOptions<CustosOptions> options
@@ -54,16 +56,32 @@ internal sealed class StockpileEvents(
         audience.PublishAsync(
             upload,
             diffs.Select(d => d.StructureId),
-            found =>
+            async found =>
             {
+                var stored = await targets.ForEventsAsync(
+                    upload.WarId,
+                    [.. diffs.Select(d => d.StockpileId)],
+                    cancellationToken
+                );
                 foreach (var reader in found.Readers)
                 foreach (var diff in diffs)
-                    Publish(upload, found, reader, diff);
+                {
+                    var entries = stored.GetValueOrDefault((reader.GuildId, diff.StockpileId))
+                        ?? stored.GetValueOrDefault((found.Origin, diff.StockpileId))
+                        ?? [];
+                    Publish(upload, found, reader, diff, entries);
+                }
             },
             cancellationToken
         );
 
-    private void Publish(Upload upload, Audience found, EventReader reader, StockpileDiff diff)
+    private void Publish(
+        Upload upload,
+        Audience found,
+        EventReader reader,
+        StockpileDiff diff,
+        IReadOnlyList<TargetEntry> entries
+    )
     {
         var label = found.Label(reader, diff.StructureId);
         var name = diff.Name ?? "Public";
@@ -72,6 +90,7 @@ internal sealed class StockpileEvents(
             name,
             diff.Before,
             diff.After,
+            entries,
             catalog,
             options.Value.ChangeTextMaxChanges,
             options.Value.ChangeTextMaxLength
