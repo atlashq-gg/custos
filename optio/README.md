@@ -448,7 +448,7 @@ export Optio__EvaluationSet=/path/to/set.json   # optional: a set of the operato
 dotnet test Optio.Tests --filter TestCategory=Evaluation
 ```
 
-The repository holds the set of the server: [evaluation/custos.json](evaluation/custos.json). A test of the server makes sure that its card and its tools are equal to those of the server. [evaluation/optio.json](evaluation/optio.json) holds the cases of the internal tools. A set with other services stays with the operator.
+The repository holds the set of the server: [evaluation/custos.json](evaluation/custos.json). A test of the server makes sure that its card and its tools are equal to those of the server. [evaluation/optio.json](evaluation/optio.json) holds the cases of the internal tools that need no domain service. A case that needs the tools of a service, for example a scheduled query about the stockpiles, is in the set of that service, because each set gives the model only its own services. A set with other services stays with the operator.
 
 The model gets the system prompt, the tools, and the call of the current time after the question, as in a query. A case can name an internal tool as `optio_{tool}`. The system prompt is the example [docs/system-prompt.example.txt](docs/system-prompt.example.txt), or `Optio__SystemPrompt`. The other options also come from the environment, for example `Optio__ModelId` and `Optio__ModelEffort`.
 
