@@ -286,7 +286,7 @@ The development realm has the optional client scopes `custos:read` and `custos:w
 When an upload changes a stockpile or unlocks a tech item, the server publishes an event to the event broker. The contract is [optio/docs/producers.md](../optio/docs/producers.md), and the decision is [ADR 0007](../docs/adr/0007-a-broker-carries-domain-events.md).
 
 - Without `ConnectionStrings:events`, the server publishes no events.
-- The server publishes after the commit of the upload, with the JetStream publish of NATS. The subject is `events.custos.<guild>.stockpile.changed`.
+- The server publishes after the commit of the upload, with the JetStream publish of NATS. The subject is `events.custos.<guild>.<type>`, for example `events.custos.<guild>.stockpile.changed`.
 - The server publishes one event for each changed stockpile and each guild that can read it. These are the guild of the upload and each guild in its `Sharing.ReadGuildIds`. The policy of an event names that guild and its `Access.ReadRoleIds`.
 - An upload does not wait for the broker, and it succeeds without the broker. The server keeps at most 1000 events in memory, and drops the oldest. It waits at most 3 seconds for the acknowledgement of an event, and it does not publish an event again. The client of the broker connects again by itself.
 - The metric `custos.events` counts the events by outcome: `published`, `no_stream` (the stream is missing), `dropped` (the queue was full), and `failed` (no acknowledgement).
@@ -314,6 +314,25 @@ The `time` of the event is the time when the server received the upload. The tex
 5. A decrease before an increase of the same size.
 
 The targets are the targets of the guild of the policy. Without its own targets for the stockpile, the guild gets the targets of the guild of the upload, as for the labels. When only an entry with the quantity 0 changed, the server publishes no event.
+
+### Stockpile levels
+
+A target with a minimum ([Stockpile targets](#stockpile-targets)) also gives events of the level of its entry. An entry is low when its total is below the minimum. An entry that the stockpile does not hold has the total 0. The server compares the totals before and after the change, after the `stockpile.changed` event of the same change:
+
+- `stockpile.low` when one or more entries become low. The text lists all low entries of the stockpile, the new ones first.
+- `stockpile.restocked` when no entry becomes low, and one or more entries go back to the minimum. The text lists those entries, then the entries that are still low.
+- A change inside the low range, a new stockpile, and a change of the targets give no level event.
+
+Both types have the members of `stockpile.changed`, with these differences:
+
+| Member | Content |
+|---|---|
+| `message.text` | The first line holds the label, the stockpile, and `below the minimum` or `restocked`. Each next line gives one entry with its total and its minimum, for example `Rifle crates (30/40, low!)` or `Rifle crates (45/40)`. The limits are `ChangeTextMaxChanges` and `ChangeTextMaxLength`, as for `stockpile.changed`. |
+| `message.reference` | `stockpile.low:<stockpile ID>`, for both types. Thus a `stockpile.restocked` event replaces the `stockpile.low` message of the stockpile in Custos, and a `stockpile.changed` event does not. |
+| `low` | The entries below the minimum after the change. Each has `code_name`, `crated`, `name`, `total`, and `minimum`. |
+| `restocked` | The entries that went back to the minimum, with the same members. Empty for `stockpile.low`. |
+
+The targets are the same as for `stockpile.changed`. The kind of the message is `event`. Issue #178 adds a kind for a message that needs attention.
 
 ### Bunker tech
 
