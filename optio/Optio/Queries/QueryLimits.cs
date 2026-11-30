@@ -24,16 +24,18 @@ internal sealed record QuotaUse(int Percent, TimeSpan Reset, bool Guild)
 }
 
 /// <summary>
-/// The access, the token limits, and the prompts of a query. The limits are the query roles of
-/// the guild, the limit of the member, the cap of the user in all guilds, and the pool of the
-/// guild, each in the sliding hour of <see cref="UsageWindow"/>. Optio knows the tokens of a query
-/// only after the model answers, so it admits a query while the use is below each limit, and one
-/// query can go over a limit.
+/// The access, the token limits, and the prompts of a query. A member in a timeout of Optio or of
+/// Discord gets <c>403</c> with <see cref="MemberTimeouts.ProblemType"/>. The limits are the query
+/// roles of the guild, the limit of the member, the cap of the user in all guilds, and the pool of
+/// the guild, each in the sliding hour of <see cref="UsageWindow"/>. Optio knows the tokens of a
+/// query only after the model answers, so it admits a query while the use is below each limit,
+/// and one query can go over a limit.
 /// </summary>
 internal sealed partial class QueryLimits(
     IMemberDirectory members,
     IServiceScopeFactory scopes,
     UsageWindow window,
+    IMemberTimeouts timeouts,
     ILogger<QueryLimits> logger
 )
 {
@@ -68,6 +70,25 @@ internal sealed partial class QueryLimits(
         var services = scope.ServiceProvider;
         try
         {
+            if (
+                await timeouts.RefusalAsync(
+                    client.Guild,
+                    client.User,
+                    member.TimeOutUntil,
+                    cancellationToken
+                ) is
+                { } timeout
+            )
+            {
+                return new LimitCheck(
+                    new QueryOutcome(
+                        StatusCodes.Status403Forbidden,
+                        Problem: timeout,
+                        Type: MemberTimeouts.ProblemType
+                    ),
+                    null
+                );
+            }
             var settings = await services
                 .GetRequiredService<GuildSettingsStore>()
                 .GetAsync(client.Guild, cancellationToken);

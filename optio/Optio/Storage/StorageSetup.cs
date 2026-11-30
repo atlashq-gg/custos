@@ -33,6 +33,8 @@ internal static class StorageSetup
         builder.Services.AddScoped<GuildSettingsStore>();
         builder.Services.AddScoped<OperatorLimitStore>();
         builder.Services.AddScoped<ScheduleStore>();
+        builder.Services.AddScoped<MemberTimeoutStore>();
+        builder.Services.AddSingleton<IMemberTimeouts, MemberTimeouts>();
         builder.Services.AddSingleton<UsageWindow>();
         builder.Services.AddScoped<UsageReport>();
         builder

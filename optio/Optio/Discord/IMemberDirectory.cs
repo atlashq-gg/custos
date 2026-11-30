@@ -18,15 +18,29 @@ internal enum MemberState
     Unavailable,
 }
 
-/// <summary>The facts of a user in a guild for a query. Role IDs and administrator only for a
-/// <see cref="MemberState.Member"/>.</summary>
+/// <summary>The facts of a user in a guild for a query. Role IDs, administrator, and the end of a
+/// Discord timeout only for a <see cref="MemberState.Member"/>. The end can be in the
+/// past.</summary>
 internal sealed record MemberAccess(
     MemberState State,
     IReadOnlyCollection<ulong> RoleIds,
-    bool IsAdministrator
+    bool IsAdministrator,
+    DateTimeOffset? TimeOutUntil = null
 )
 {
     public static MemberAccess Not(MemberState state) => new(state, [], false);
+
+    /// <summary>The facts of the user of a command in a guild, from the interaction.</summary>
+    public static MemberAccess Of(NetCord.User user)
+    {
+        var member = user as NetCord.GuildInteractionUser;
+        return new MemberAccess(
+            MemberState.Member,
+            [.. member?.RoleIds ?? []],
+            member?.Permissions.HasFlag(NetCord.Permissions.Administrator) == true,
+            member?.TimeOutUntil
+        );
+    }
 }
 
 /// <summary>The Discord facts of the users that have an open stream, and of a user that

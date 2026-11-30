@@ -143,6 +143,7 @@ internal static class ScheduleTools
         IServiceScopeFactory scopes,
         MessageTargets targets,
         IDiscordMessenger discord,
+        IMemberTimeouts timeouts,
         Func<IToolSource> tools
     ) : IInternalTool
     {
@@ -250,6 +251,18 @@ internal static class ScheduleTools
             );
             if (member is null)
                 return Error(error!);
+            if (
+                await timeouts.RefusalAsync(
+                    user.Guild,
+                    user.User,
+                    member.Member.TimeOutUntil,
+                    cancellationToken
+                ) is
+                { } timeout
+            )
+            {
+                return Error(timeout);
+            }
             foreach (var target in schedule.Targets!)
             {
                 if (await targets.CheckTargetAsync(member, target, cancellationToken) is { } cause)

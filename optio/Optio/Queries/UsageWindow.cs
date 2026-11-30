@@ -33,6 +33,10 @@ internal sealed record MemberLimit(long? Tokens, LimitSource Source, ulong Role 
     public static bool CanAsk(GuildSettings settings, MemberAccess member) =>
         member.IsAdministrator || member.RoleIds.Any(settings.Access.QueryRoleIds.Contains);
 
+    /// <summary>True for an administrator, and for a member with a moderator role.</summary>
+    public static bool IsModerator(GuildSettings settings, MemberAccess member) =>
+        member.IsAdministrator || member.RoleIds.Any(settings.Access.ModeratorRoleIds.Contains);
+
     /// <summary>None for an administrator, else the limit of the user, else the largest limit of
     /// the roles of the member, else none.</summary>
     public static MemberLimit Of(GuildSettings settings, MemberAccess member, ulong user)
