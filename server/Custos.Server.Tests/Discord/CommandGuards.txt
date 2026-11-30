@@ -16,6 +16,7 @@
 # A change of a guard is a change of this file. Blank lines and # comments do not count.
 
 /custos label | CustosCommands.LabelAsync | RequireGuildAccess(Label)
+/custos leaderboard | CustosCommands.LeaderboardAsync | RequireGuildAccess(Read)
 /custos targets apply | CustosCommands.TargetCommands.ApplyAsync | RequireGuildAccess(Targets)
 /custos targets history | CustosCommands.TargetCommands.HistoryAsync | RequireGuildAccess(Read)
 /custos targets set | CustosCommands.TargetCommands.SetAsync | RequireGuildAccess(Targets)
