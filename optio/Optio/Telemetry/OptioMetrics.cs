@@ -13,6 +13,7 @@ internal sealed class OptioMetrics
     public const string Queries = "optio.queries";
     public const string ToolCalls = "optio.tool.calls";
     public const string ModelTokens = "optio.model.tokens";
+    public const string ScheduleRuns = "optio.schedules.runs";
     public const string GuildTag = "guild";
     public const string TypeTag = "type";
     public const string CauseTag = "cause";
@@ -20,6 +21,7 @@ internal sealed class OptioMetrics
     public const string ToolTag = "tool";
     public const string OutcomeTag = "outcome";
     public const string SourceTag = "source";
+    public const string KindTag = "kind";
 
     private readonly Counter<long> _events;
     private readonly Histogram<double> _eventAge;
@@ -29,6 +31,7 @@ internal sealed class OptioMetrics
     private readonly Counter<long> _queries;
     private readonly Counter<long> _toolCalls;
     private readonly Counter<long> _modelTokens;
+    private readonly Counter<long> _scheduleRuns;
 
     public OptioMetrics(IMeterFactory meterFactory)
     {
@@ -76,6 +79,12 @@ internal sealed class OptioMetrics
             "The tokens of the requests to the model, by guild and type: input, output, "
                 + "cache_read, or cache_write."
         );
+        _scheduleRuns = Meter.CreateCounter<long>(
+            ScheduleRuns,
+            "{run}",
+            "The runs of the schedules, by kind (reminder or query) and outcome, for example ok, "
+                + "partial, failed, refused, no_grant, result_unknown, or timeout."
+        );
     }
 
     public Meter Meter { get; }
@@ -96,6 +105,13 @@ internal sealed class OptioMetrics
 
     public void EventPublished(ulong guild, string source) =>
         _eventsPublished.Add(1, Guild(guild), new(SourceTag, source));
+
+    public void ScheduleRun(string kind, string outcome) =>
+        _scheduleRuns.Add(
+            1,
+            new KeyValuePair<string, object?>(KindTag, kind),
+            new KeyValuePair<string, object?>(OutcomeTag, outcome)
+        );
 
     public void QueryClosed(string cause) =>
         _queries.Add(1, new KeyValuePair<string, object?>(CauseTag, cause));

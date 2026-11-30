@@ -421,6 +421,7 @@ The connection string of the broker is `ConnectionStrings:events` (`ConnectionSt
 | `optio.queries` | The queries that closed, by `cause` of [spec/06-query.md](../spec/06-query.md), for example `answer`, `failed`, or `interrupted`. |
 | `optio.tool.calls` | The tool calls of the queries, by `service`, `tool`, and `outcome`: `ok`, `error` (the tool gave an error), or `failed` (no result from the service). |
 | `optio.model.tokens` | The tokens of the requests to the model, by `guild` and `type`: `input`, `output`, `cache_read`, or `cache_write`. |
+| `optio.schedules.runs` | The runs of the [schedules](#schedules), by `kind` (`reminder` or `query`) and `outcome`: `ok`, `partial`, `failed`, `refused`, `no_grant`, `result_unknown`, or `timeout`. |
 
 ## Format
 
@@ -457,6 +458,7 @@ The model gets the system prompt, the tools, and the call of the current time af
 | `hidden_tools` | As `HiddenTools` in the configuration. |
 | `operator_text` | As `OperatorText` in the configuration. Optional. |
 | `cases` | Each case: `question`, and `tools`, the tools that the model can call first, as `{service}_{tool}`. A case passes when the first turn of the model calls one tool or more, and only tools of the list. With an empty list, the model must answer with no tool call. |
+| `cases[].approved` | Optional. With it, the case is a run of a [scheduled query](#schedules): the system prompt of a scheduled run, the read tools, and only these write tools. An empty list approves no write tool. |
 
 ## Container
 

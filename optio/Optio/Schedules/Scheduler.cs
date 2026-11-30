@@ -1,5 +1,7 @@
 using Microsoft.Extensions.Options;
+using Optio.Harness;
 using Optio.Storage;
+using Optio.Telemetry;
 
 namespace Optio.Schedules;
 
@@ -14,11 +16,13 @@ internal interface IScheduleRunner
 /// The scheduler (#141). Each <see cref="OptioOptions.SchedulePollSeconds"/>, it claims the due
 /// runs and runs them at the same time. Each instance of Optio has a scheduler, and the claim
 /// gives each run to one instance. A run that fails, or that a stop of Optio interrupts, does not
-/// run again. Each run writes a line to the log.
+/// run again. Each run writes a line to the log, and counts in
+/// <see cref="OptioMetrics.ScheduleRuns"/>.
 /// </summary>
 internal sealed partial class Scheduler(
     IServiceScopeFactory scopes,
     IScheduleRunner runner,
+    OptioMetrics metrics,
     IOptions<OptioOptions> options,
     TimeProvider time,
     ILogger<Scheduler> logger
@@ -73,6 +77,7 @@ internal sealed partial class Scheduler(
             outcome = "failed";
         }
         LogRun(logger, run.Id, run.Guild, run.User, run.Kind, outcome);
+        metrics.ScheduleRun(ScheduleTools.KindName(run.Kind), outcome);
         try
         {
             await using var scope = scopes.CreateAsyncScope();

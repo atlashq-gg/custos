@@ -1,10 +1,12 @@
 using System.Collections.Concurrent;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Diagnostics.Metrics.Testing;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Optio.Schedules;
 using Optio.Storage;
+using Optio.Telemetry;
 using Optio.Tests.Infrastructure;
 
 namespace Optio.Tests;
@@ -172,9 +174,12 @@ public sealed class ScheduleStoreTests : IDisposable
         var (fails, _) = await CreateAsync("fails", _now.AddMinutes(1));
         _factory.Time.Advance(TimeSpan.FromMinutes(2));
         var runner = new FakeRunner();
+        var metrics = _factory.Services.GetRequiredService<OptioMetrics>();
+        using var runs = new MetricCollector<long>(metrics.Meter, OptioMetrics.ScheduleRuns);
         var scheduler = new Scheduler(
             _factory.Services.GetRequiredService<IServiceScopeFactory>(),
             runner,
+            metrics,
             _factory.Services.GetRequiredService<IOptions<OptioOptions>>(),
             _factory.Time,
             NullLogger<Scheduler>.Instance
@@ -193,6 +198,13 @@ public sealed class ScheduleStoreTests : IDisposable
             Assert.That(runner.Runs.Select(r => r.Text), Is.EquivalentTo(new[] { "ok", "fails" }));
             Assert.That(outcomes[ok!.Id], Is.EqualTo("ok"));
             Assert.That(outcomes[fails!.Id], Is.EqualTo("failed"));
+            Assert.That(
+                runs.GetMeasurementSnapshot()
+                    .Select(m => (m.Tags[OptioMetrics.KindTag], m.Tags[OptioMetrics.OutcomeTag])),
+                Is.EquivalentTo(
+                    new (object?, object?)[] { ("reminder", "ok"), ("reminder", "failed") }
+                )
+            );
         }
     }
 
