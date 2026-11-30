@@ -154,7 +154,7 @@ public sealed class QueryTests
     public async Task Same_reference_is_the_same_query()
     {
         var client = Client();
-        await client.PostAsJsonAsync(QueryPath, Query("query-0002"));
+        await StartQueryAsync(client, Query("query-0002"));
         await WaitForStateAsync("query-0002", "closed");
 
         var again = await client.PostAsJsonAsync(QueryPath, Query("query-0002"));
@@ -172,7 +172,7 @@ public sealed class QueryTests
     public async Task Other_client_of_the_user_gets_409_while_a_query_is_open()
     {
         _factory.Model.Gate = new();
-        await Client().PostAsJsonAsync(QueryPath, Query("query-0003"));
+        await StartQueryAsync(Client(), Query("query-0003"));
 
         var other = await Client("session-2").PostAsJsonAsync(QueryPath, Query("query-0004"));
         _factory.Model.Gate.SetResult();
@@ -192,7 +192,7 @@ public sealed class QueryTests
         _factory.Model.Gate = new();
         using var stream = await OpenStreamAsync();
         var client = Client();
-        await client.PostAsJsonAsync(QueryPath, Query("query-0006"));
+        await StartQueryAsync(client, Query("query-0006"));
         await _factory.Model.Called.Task.WaitAsync(TimeSpan.FromSeconds(10));
 
         var second = await client.PostAsJsonAsync(QueryPath, Query("query-0007"));
@@ -215,7 +215,7 @@ public sealed class QueryTests
     {
         _factory.Model.Gate = new();
         var client = Client();
-        await client.PostAsJsonAsync(QueryPath, Query("query-0008"));
+        await StartQueryAsync(client, Query("query-0008"));
 
         var stop = await client.PostAsJsonAsync(QueryPath, Action("query-0008", "stop"));
         var again = await client.PostAsJsonAsync(QueryPath, Action("query-0008", "stop"));
@@ -241,7 +241,7 @@ public sealed class QueryTests
     public async Task Stream_that_opens_sends_the_state_of_the_open_query_after_the_position()
     {
         _factory.Model.Gate = new();
-        await Client().PostAsJsonAsync(QueryPath, Query("query-0010"));
+        await StartQueryAsync(Client(), Query("query-0010"));
         await _factory.Model.Called.Task.WaitAsync(TimeSpan.FromSeconds(10));
 
         var response = await StreamClient()
@@ -277,7 +277,7 @@ public sealed class QueryTests
         using var other = new SseReader(response);
         await other.NextAsync();
 
-        await Client().PostAsJsonAsync(QueryPath, Query("query-0011"));
+        await StartQueryAsync(Client(), Query("query-0011"));
         await WaitForStateAsync("query-0011", "closed");
 
         Assert.That(await other.IsQuietAsync(TimeSpan.FromSeconds(1)), Is.True);
@@ -291,10 +291,10 @@ public sealed class QueryTests
         var client = Client(sid);
         _factory.Model.Turns.Enqueue(FakeModel.Call(FakeTools.FindItems));
         _factory.Model.Turns.Enqueue(FakeModel.Answer("40 rifles."));
-        await client.PostAsJsonAsync(QueryPath, Query("query-0012", "How many rifles?"));
+        await StartQueryAsync(client, Query("query-0012", "How many rifles?"));
         await WaitForStateAsync("query-0012", "closed", sid);
 
-        await client.PostAsJsonAsync(QueryPath, Query("query-0013", "And in the depot?"));
+        await StartQueryAsync(client, Query("query-0013", "And in the depot?"));
         await WaitForStateAsync("query-0013", "closed", sid);
         await client.PostAsJsonAsync(
             QueryPath,
@@ -352,7 +352,7 @@ public sealed class QueryTests
                 );
         }
 
-        await Client("session-guild").PostAsJsonAsync(QueryPath, Query("query-0018"));
+        await StartQueryAsync(Client("session-guild"), Query("query-0018"));
         await _factory.Model.Called.Task.WaitAsync(TimeSpan.FromSeconds(10));
         var member = _factory.Model.Requests.Single().System.Member;
 
@@ -385,9 +385,9 @@ public sealed class QueryTests
             }
         );
 
-        await client.PostAsJsonAsync(QueryPath, Query("query-0040"));
+        await StartQueryAsync(client, Query("query-0040"));
         await WaitForStateAsync("query-0040", QueryStates.Closed, sid);
-        await client.PostAsJsonAsync(QueryPath, Query("query-0041", "And in the depot?"));
+        await StartQueryAsync(client, Query("query-0041", "And in the depot?"));
         await WaitForStateAsync("query-0041", QueryStates.Closed, sid);
         var notices = await ReadNoticesAsync(stream);
         var full = await client.PostAsJsonAsync(QueryPath, Query("query-0042", "And more?"));
@@ -401,6 +401,8 @@ public sealed class QueryTests
                 new_conversation = true,
             }
         );
+        // The query of the user must not run into the next test: the broker is the same.
+        await WaitForStateAsync("query-0043", QueryStates.Closed, sid);
 
         using (Assert.EnterMultipleScope())
         {
@@ -471,9 +473,9 @@ public sealed class QueryTests
         using var stream = await OpenStreamAsync(sid);
         var client = Client(sid);
 
-        await client.PostAsJsonAsync(QueryPath, Query("query-0045"));
+        await StartQueryAsync(client, Query("query-0045"));
         await WaitForStateAsync("query-0045", QueryStates.Closed, sid);
-        await client.PostAsJsonAsync(QueryPath, Query("query-0046"));
+        await StartQueryAsync(client, Query("query-0046"));
         await WaitForStateAsync("query-0046", QueryStates.Closed, sid);
         var notices = await ReadNoticesAsync(stream);
 
@@ -667,7 +669,7 @@ public sealed class QueryTests
         QueueChange("Done: the seaport is Main Depot.");
         using var stream = await OpenStreamAsync();
         var client = Client();
-        await client.PostAsJsonAsync(QueryPath, Query("query-0020"));
+        await StartQueryAsync(client, Query("query-0020"));
         var waiting = await WaitForStateAsync("query-0020", "waiting");
 
         var accept = await client.PostAsJsonAsync(QueryPath, Action("query-0020", "accept"));
@@ -711,11 +713,11 @@ public sealed class QueryTests
         const string sid = "session-refuse";
         QueueChange();
         var client = Client(sid);
-        await client.PostAsJsonAsync(QueryPath, Query("query-0021"));
+        await StartQueryAsync(client, Query("query-0021"));
         await WaitForStateAsync("query-0021", "waiting", sid);
 
         var refuse = await client.PostAsJsonAsync(QueryPath, Action("query-0021", "refuse"));
-        await client.PostAsJsonAsync(QueryPath, Query("query-0022", "Why not?"));
+        await StartQueryAsync(client, Query("query-0022", "Why not?"));
         await WaitForStateAsync("query-0022", "closed", sid);
 
         var history = _factory.Model.Requests.Last().Messages;
@@ -735,7 +737,7 @@ public sealed class QueryTests
     {
         const string sid = "session-expire";
         QueueChange();
-        await Client(sid).PostAsJsonAsync(QueryPath, Query("query-0023"));
+        await StartQueryAsync(Client(sid), Query("query-0023"));
         await WaitForStateAsync("query-0023", "waiting", sid);
 
         _factory.Time.Advance(TimeSpan.FromSeconds(61));
@@ -755,7 +757,7 @@ public sealed class QueryTests
         QueueChange();
         _factory.Tools.WriteFails = true;
         var client = Client(sid);
-        await client.PostAsJsonAsync(QueryPath, Query("query-0024"));
+        await StartQueryAsync(client, Query("query-0024"));
         await WaitForStateAsync("query-0024", "waiting", sid);
 
         await client.PostAsJsonAsync(QueryPath, Action("query-0024", "accept"));
@@ -769,7 +771,7 @@ public sealed class QueryTests
     {
         const string sid = "session-restart";
         QueueChange();
-        await Client(sid).PostAsJsonAsync(QueryPath, Query("query-0025"));
+        await StartQueryAsync(Client(sid), Query("query-0025"));
         await WaitForStateAsync("query-0025", "waiting", sid);
         _factory.Dispose();
 
@@ -794,7 +796,7 @@ public sealed class QueryTests
         QueueChange();
         _factory.Tools.WriteGate = new(TaskCreationOptions.RunContinuationsAsynchronously);
         var client = Client(sid);
-        await client.PostAsJsonAsync(QueryPath, Query("query-0026"));
+        await StartQueryAsync(client, Query("query-0026"));
         await WaitForStateAsync("query-0026", "waiting", sid);
         await client.PostAsJsonAsync(QueryPath, Action("query-0026", "accept"));
 
@@ -942,15 +944,36 @@ public sealed class QueryTests
     {
         for (var i = 0; ; i++)
         {
-            if (
-                await RecordAsync(sid) is { } record
-                && record.Reference == reference
-                && record.State == state
-            )
+            var record = await RecordAsync(sid);
+            if (record?.Reference == reference && record.State == state)
                 return record;
-            Assert.That(i, Is.LessThan(200), $"{reference} is not {state}.");
+            if (i >= 200)
+            {
+                Assert.Fail(
+                    $"{reference} is not {state}. The record of the client: "
+                        + (
+                            record is null
+                                ? "none"
+                                : $"{record.Reference}, {record.State}, "
+                                    + $"{record.Cause ?? "no cause"}"
+                        )
+                        + "."
+                );
+            }
             await Task.Delay(50);
         }
+    }
+
+    /// <summary>Starts a query, and makes sure that Optio accepted it. Without the check, a
+    /// refused query shows only as a timeout of <see cref="WaitForStateAsync"/>.</summary>
+    private static async Task StartQueryAsync(HttpClient client, object query)
+    {
+        using var response = await client.PostAsJsonAsync(QueryPath, query);
+        Assert.That(
+            response.StatusCode,
+            Is.EqualTo(HttpStatusCode.Accepted),
+            await response.Content.ReadAsStringAsync()
+        );
     }
 
     private async Task<QueryRecord?> RecordAsync(string sid = Session) =>
