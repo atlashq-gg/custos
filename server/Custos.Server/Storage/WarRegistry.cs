@@ -1,4 +1,5 @@
 using System.Globalization;
+using Custos.Server.Pins;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Options;
@@ -14,7 +15,8 @@ public sealed class WarRegistry(
     CustosDbContext db,
     IMemoryCache cache,
     IOptions<CustosOptions> options,
-    TimeProvider time
+    TimeProvider time,
+    IServiceProvider services
 )
 {
     /// <summary>The advisory lock of this registry. The locks of guilds use the guild ID, which is
@@ -101,8 +103,11 @@ public sealed class WarRegistry(
     private static string PartitionName(string table, int warNumber) =>
         string.Create(CultureInfo.InvariantCulture, $"{table}_w{warNumber}");
 
+    /// <summary>The history of the structures and the history tables of each pin workflow. The
+    /// registry gets the workflows only for a new war.</summary>
     private IEnumerable<string> HistoryTables() =>
-        new[] { typeof(StockpileChange), typeof(StructureChange) }.Select(type =>
-            db.Model.FindEntityType(type)!.GetTableName()!
-        );
+        services
+            .GetRequiredService<PinWorkflows>()
+            .HistoryEntities.Prepend(typeof(StructureChange))
+            .Select(type => db.Model.FindEntityType(type)!.GetTableName()!);
 }

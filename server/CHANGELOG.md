@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Pin workflows: each kind of pin data has its own workflow in `Custos.Server/Pins/`, and the stockpiles are the first. A new workflow needs no change of the upload pipeline or of the search tools ([Pin workflows](README.md#pin-workflows)). The behavior of the stockpiles does not change.
+- `find_structures` can show the data of a workflow in `details` of a row.
+- The debug log of a saved upload no longer counts the changed stockpiles.
+
 ## 0.3.0
 
 The Server is a domain service behind Optio ([ADR 0006](../docs/adr/0006-optio-is-the-service-of-the-contract.md)). It publishes its stockpile changes to the event broker ([ADR 0007](../docs/adr/0007-a-broker-carries-domain-events.md)), and serves the query of Optio through its MCP endpoint.

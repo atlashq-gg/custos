@@ -2,6 +2,8 @@ using System.Diagnostics;
 using System.Security.Cryptography;
 using Custos.Server.Discord;
 using Custos.Server.MapData;
+using Custos.Server.Pins;
+using Custos.Server.Pins.Stockpiles;
 using Custos.Server.Storage;
 using Custos.Server.Telemetry;
 using Microsoft.AspNetCore.Http.Features;
@@ -84,6 +86,8 @@ internal static class Uploads
         WarApiClient warApi,
         WarRegistry wars,
         UploadStore store,
+        PinWorkflows workflows,
+        StockpileWorkflow stockpileWorkflow,
         TimeProvider time,
         ActivitySource activities,
         ServerMetrics metrics,
@@ -147,14 +151,15 @@ internal static class Uploads
             return TooLarge(maxBytes);
 
         var bytes = body.GetBuffer().AsMemory(0, (int)body.Length);
-        IReadOnlyList<PinnedItem> items;
+        IReadOnlyList<ReadPin> pins;
         using (var activity = activities.StartActivity("Parse map data"))
         {
             var started = time.GetTimestamp();
             try
             {
-                items = MapDataFile.Parse(bytes);
+                var items = MapDataFile.Parse(bytes);
                 activity?.SetTag("custos.pinned_items", items.Count);
+                pins = workflows.Read(items);
             }
             catch (GvasFormatException e)
             {
@@ -195,7 +200,7 @@ internal static class Uploads
             Sha256 = SHA256.HashData(bytes.Span),
             SizeBytes = bytes.Length,
         };
-        var stockpiles = await store.SaveAsync(upload, items, warStartedAt, cancellationToken);
+        await store.SaveAsync(upload, pins, warStartedAt, cancellationToken);
 
         return TypedResults.Ok(
             new UploadResult(
@@ -204,7 +209,7 @@ internal static class Uploads
                 upload.SizeBytes,
                 Convert.ToHexStringLower(upload.Sha256),
                 new WarInfo(war.WarId.ToString("D"), war.WarNumber),
-                stockpiles
+                [.. stockpileWorkflow.Summaries]
             )
         );
 

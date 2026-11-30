@@ -31,6 +31,9 @@ public sealed class CustosDbContext(DbContextOptions<CustosDbContext> options) :
 
     protected override void OnModelCreating(ModelBuilder model)
     {
+        // The tables of the pin workflows: each keeps its configuration in its folder.
+        model.ApplyConfigurationsFromAssembly(typeof(CustosDbContext).Assembly);
+
         model.Entity<War>(e =>
         {
             e.HasKey(w => w.WarId);

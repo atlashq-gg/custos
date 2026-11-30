@@ -5,6 +5,8 @@ using Custos.Server.Discord;
 using Custos.Server.Endpoints;
 using Custos.Server.Events;
 using Custos.Server.Mcp;
+using Custos.Server.Pins;
+using Custos.Server.Pins.Stockpiles;
 using Custos.Server.Storage;
 using Custos.Server.Telemetry;
 
@@ -53,6 +55,9 @@ builder.Services.AddScoped<UploadStore>();
 builder.Services.AddScoped<WarMaps>();
 builder.Services.AddScoped<StructureLabels>();
 builder.Services.AddScoped<GuildRecords>();
+
+// The pin workflows, one line for each. See server/README.md, "Pin workflows".
+builder.Services.AddPinWorkflow<StockpileWorkflow>();
 
 // The migrator must start first: hosted services start in the order of registration.
 builder.Services.AddHostedService<DatabaseMigrator>();

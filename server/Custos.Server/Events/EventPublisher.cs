@@ -215,6 +215,7 @@ internal static class EventsSetup
         builder.Services.AddHostedService(services =>
             services.GetRequiredService<EventPublisher>()
         );
+        builder.Services.AddScoped<EventAudience>();
         builder.Services.AddScoped<StockpileEvents>();
         return builder;
     }

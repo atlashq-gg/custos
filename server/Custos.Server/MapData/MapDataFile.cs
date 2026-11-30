@@ -2,7 +2,11 @@ using System.Text.Json.Nodes;
 
 namespace Custos.Server.MapData;
 
-/// <summary>A map item that the player pinned. The file holds no ID for it.</summary>
+/// <summary>
+/// A map item that the player pinned. The file holds no ID for it. The parser reads only the
+/// identity of the item. It gives the details as they are in the file, with all members, and the
+/// pin workflows (<see cref="Pins.IPinWorkflow"/>) read them.
+/// </summary>
 /// <param name="Region">The map name, for example <c>OriginHex</c>. The war API uses the same
 /// names.</param>
 /// <param name="X">The normalized map coordinate. For a world structure it is equal to <c>x</c> of
@@ -11,45 +15,26 @@ namespace Custos.Server.MapData;
 /// the war API.</param>
 /// <param name="CodeName">The structure type, for example <c>StorageFacility</c>.</param>
 /// <param name="LastUpdated">The time of the data in this item.</param>
-/// <param name="Details">The members of the item details that have no table, for example
-/// <c>RefineryStorages</c>.</param>
-/// <param name="Stockpiles">The public stockpile first, then the reserve stockpiles.</param>
+/// <param name="RenderState">The enum value of <c>RenderState</c>, when the item has one.</param>
+/// <param name="Details">The recent item details (<c>RecentMapItemDetails</c>), or the initial
+/// details when the item has no recent details.</param>
+/// <param name="InitialDetails">The initial item details (<c>InitalMapItemDetails</c>), when the
+/// item has them.</param>
 public sealed record PinnedItem(
     string Region,
     float X,
     float Y,
     string CodeName,
     DateTimeOffset LastUpdated,
+    string? RenderState,
     JsonObject Details,
-    IReadOnlyList<StockpileContent> Stockpiles
+    JsonObject? InitialDetails
 );
-
-/// <summary>A stockpile. <see cref="Name"/> is <c>null</c> for the public stockpile.</summary>
-public sealed record StockpileContent(string? Name, IReadOnlyList<StockpileEntryContent> Entries);
-
-/// <summary>One entry of a stockpile. <see cref="Category"/> is for example
-/// <c>item_crate</c>.</summary>
-public sealed record StockpileEntryContent(string Category, string CodeName, int Quantity);
 
 /// <summary>The map data file of Foxhole (<c>&lt;steamid&gt;_MapData.sav</c>).</summary>
 internal static class MapDataFile
 {
     public const string SaveGameClass = "/Script/War.PlayerMapDataSaveGame";
-
-    /// <summary>The members of <c>MapDetailStockpileInfo</c> and their categories.</summary>
-    private static readonly (string Member, string Category)[] Categories =
-    [
-        ("Items", "item"),
-        ("ItemCrates", "item_crate"),
-        ("Vehicles", "vehicle"),
-        ("VehicleCrates", "vehicle_crate"),
-        ("Structures", "structure"),
-        ("StructureCrates", "structure_crate"),
-    ];
-
-    /// <summary>The members of the item details that the stockpile tables hold.</summary>
-    private const string StockpileInfo = "StockpileInfo";
-    private const string ReserveStockpiles = "ReserveStockpileInfoList";
 
     /// <exception cref="GvasFormatException">The data is not a map data file.</exception>
     public static IReadOnlyList<PinnedItem> Parse(ReadOnlyMemory<byte> data)
@@ -59,45 +44,39 @@ internal static class MapDataFile
             throw new GvasFormatException($"The save game is not {SaveGameClass}.");
 
         return file.Properties["PinnedMapToolTipsC"] is JsonArray items
-            ? [.. items.Select(item => PinnedItem(Required<JsonObject>(item, "the pinned item")))]
+            ?
+            [
+                .. items.Select(item =>
+                    PinnedItem(PinJson.Required<JsonObject>(item, "the pinned item"))
+                ),
+            ]
             : [];
     }
 
     private static PinnedItem PinnedItem(JsonObject item)
     {
-        var mapId = Value<string>(item, "MapId");
-        var coordinates = Required<JsonObject>(item["NormalizedMapCoords"], "NormalizedMapCoords");
-        var details = Required<JsonObject>(
-            item["RecentMapItemDetails"] ?? item["InitalMapItemDetails"],
-            "the item details"
+        var coordinates = PinJson.Required<JsonObject>(
+            item["NormalizedMapCoords"],
+            "NormalizedMapCoords"
         );
-
-        List<StockpileContent> stockpiles = [];
-        if (details[StockpileInfo] is JsonObject publicStockpile)
-            stockpiles.Add(new StockpileContent(null, Entries(publicStockpile)));
-        foreach (var reserve in details[ReserveStockpiles] as JsonArray ?? new JsonArray())
-        {
-            var info = Required<JsonObject>(reserve, "the reserve stockpile");
-            stockpiles.Add(
-                new StockpileContent(
-                    Value<string>(info, "StockpileName"),
-                    Entries(info[StockpileInfo] as JsonObject ?? new JsonObject())
-                )
-            );
-        }
-
-        var rest = (JsonObject)details.DeepClone();
-        rest.Remove(StockpileInfo);
-        rest.Remove(ReserveStockpiles);
+        // The game writes "Inital".
+        var initial = item["InitalMapItemDetails"] as JsonObject;
 
         return new PinnedItem(
-            Region: Region(mapId),
-            X: Value<float>(coordinates, "x"),
-            Y: Value<float>(coordinates, "y"),
-            CodeName: Value<string>(item, "CodeName"),
-            LastUpdated: Value<DateTimeOffset>(item, "LastUpdated"),
-            Details: rest,
-            Stockpiles: stockpiles
+            Region: Region(PinJson.Value<string>(item, "MapId")),
+            X: PinJson.Value<float>(coordinates, "x"),
+            Y: PinJson.Value<float>(coordinates, "y"),
+            CodeName: PinJson.Value<string>(item, "CodeName"),
+            LastUpdated: PinJson.Value<DateTimeOffset>(item, "LastUpdated"),
+            RenderState: item["RenderState"] is JsonValue state
+            && state.TryGetValue<string>(out var value)
+                ? value
+                : null,
+            Details: PinJson.Required<JsonObject>(
+                item["RecentMapItemDetails"] ?? initial,
+                "the item details"
+            ),
+            InitialDetails: initial
         );
     }
 
@@ -108,28 +87,21 @@ internal static class MapDataFile
         var separator = mapId.LastIndexOf("::", StringComparison.Ordinal);
         return separator < 0 ? mapId : mapId[(separator + 2)..];
     }
+}
 
-    /// <summary>The entries of a stockpile. The server sums two entries with the same code
-    /// name.</summary>
-    private static List<StockpileEntryContent> Entries(JsonObject info) =>
-        [
-            .. Categories.SelectMany(c =>
-                (info[c.Member] as JsonArray ?? new JsonArray())
-                    .Select(entry => Required<JsonObject>(entry, "the stockpile entry"))
-                    .GroupBy(entry => Value<string>(entry, "CodeName"), StringComparer.Ordinal)
-                    .Select(g => new StockpileEntryContent(
-                        c.Category,
-                        g.Key,
-                        g.Sum(entry => Value<int>(entry, "Quantity"))
-                    ))
-            ),
-        ];
-
-    private static T Required<T>(JsonNode? node, string what)
+/// <summary>Typed reads of the JSON of a map data file, for the parser and the pin
+/// workflows.</summary>
+internal static class PinJson
+{
+    /// <exception cref="GvasFormatException">The node is not a <typeparamref
+    /// name="T"/>.</exception>
+    public static T Required<T>(JsonNode? node, string what)
         where T : JsonNode =>
         node as T ?? throw new GvasFormatException($"The file has no valid {what}.");
 
-    private static T Value<T>(JsonObject parent, string name) =>
+    /// <exception cref="GvasFormatException">The member is absent or not a <typeparamref
+    /// name="T"/>.</exception>
+    public static T Value<T>(JsonObject parent, string name) =>
         parent[name] is JsonValue value
         && value.TryGetValue<T>(out var result)
         && result is not null

@@ -23,14 +23,16 @@ namespace Custos.Server.Tests.Infrastructure;
 /// The server with a static authorization server: tokens are signed with a test key, and the
 /// Foxhole war API is a fake. Each factory has its own database in the shared PostgreSQL container.
 /// The war monitor is off. With <paramref name="discord"/>, the Discord connection is on, with
-/// the fake as Discord. With <paramref name="events"/>, the server publishes events to that broker.
+/// the fake as Discord. With <paramref name="events"/>, the server publishes events to that
+/// broker. With <paramref name="moreServices"/>, a test adds services, for example a pin workflow.
 /// </summary>
 internal sealed class CustosFactory(
     int uploadMinIntervalSeconds = 0,
     string environment = "Testing",
     FakeDiscordDirectory? discord = null,
     bool mcp = false,
-    string? events = null
+    string? events = null,
+    Action<IServiceCollection>? moreServices = null
 ) : WebApplicationFactory<Program>
 {
     public const string Issuer = "http://idp.test/realms/custos";
@@ -79,6 +81,7 @@ internal sealed class CustosFactory(
 
         builder.ConfigureTestServices(services =>
         {
+            moreServices?.Invoke(services);
             services.AddHttpClient<WarApiClient>().ConfigurePrimaryHttpMessageHandler(() => WarApi);
             if (discord is not null)
             {

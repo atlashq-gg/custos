@@ -34,6 +34,7 @@ public sealed record EntryRecord(string Category, string CodeName, int Quantity)
 /// <summary>The records that a guild can read in one war: its own, and the records of each guild
 /// that shares with it.</summary>
 public sealed record ReadableRecords(
+    Guid WarId,
     IReadOnlyDictionary<Guid, StructureRecord> Structures,
     IReadOnlyList<StockpileRecord> Stockpiles,
     IReadOnlyDictionary<string, IReadOnlyList<MapPlace>> Places
@@ -123,6 +124,7 @@ public sealed class GuildRecords(CustosDbContext db, GuildSettingsStore settings
             .ToDictionary(g => g.Key, g => (IReadOnlyList<MapPlace>)[.. g]);
 
         return new ReadableRecords(
+            warId,
             structures,
             [
                 .. stockpiles.Select(s => new StockpileRecord(
