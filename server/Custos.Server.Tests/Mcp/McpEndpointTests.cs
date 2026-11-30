@@ -184,7 +184,14 @@ public sealed class McpEndpointTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(client.ServerInstructions, Is.EqualTo(McpSetup.Card));
+            Assert.That(
+                client.ServerInstructions,
+                Is.EqualTo(
+                    McpSetup.Card
+                        + " find_structures gives more data of some structures in details: "
+                        + "bunker_tech."
+                )
+            );
             Assert.That(client.ServerInfo?.Title, Is.EqualTo("Custos"));
         }
     }
