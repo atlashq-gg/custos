@@ -212,6 +212,7 @@ public sealed class GuildSettingsTests
                 t != typeof(OperatorCommands)
                 && t.DeclaringType != typeof(OperatorCommands)
                 && t != typeof(MemberCommands)
+                && t.DeclaringType != typeof(MemberCommands)
                 && t != typeof(ModeratorCommands)
                 && t.DeclaringType != typeof(ModeratorCommands)
             )

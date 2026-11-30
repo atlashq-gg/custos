@@ -5,6 +5,7 @@ using NetCord.Rest;
 using NetCord.Services;
 using NetCord.Services.ApplicationCommands;
 using Optio.Queries;
+using Optio.Schedules;
 using Optio.Storage;
 
 namespace Optio.Discord;
@@ -183,6 +184,63 @@ public sealed class ModeratorCommands : ApplicationCommandModule<ApplicationComm
 
         private static string Notice(bool notified) =>
             notified ? "" : " Optio could not send a direct message to the member.";
+    }
+
+    [SubSlashCommand("schedules", "The schedules of the members of this guild")]
+    public sealed class ScheduleCommands(IServiceProvider services)
+        : ApplicationCommandModule<ApplicationCommandContext>
+    {
+        [RequireModerator]
+        [SubSlashCommand("list", "The active schedules of the guild, or of one member")]
+        public Task<InteractionMessageProperties> ListAsync(
+            [SlashCommandParameter(Name = "user", Description = "A member")] User? user = null
+        ) => ReplyAsync(r => r.ModeratorListAsync(Guild, user?.Id, default));
+
+        [RequireModerator]
+        [SubSlashCommand("search", "The active schedules that hold a text or a name")]
+        public Task<InteractionMessageProperties> SearchAsync(
+            [SlashCommandParameter(
+                Name = "text",
+                Description = "A text, or the name of a channel, a role, or a member",
+                MinLength = 1,
+                MaxLength = 100
+            )]
+                string text
+        ) => ReplyAsync(r => r.SearchAsync(Guild, text, default));
+
+        [RequireModerator]
+        [SubSlashCommand("view", "A schedule of the guild in full, with its owner")]
+        public Task<InteractionMessageProperties> ViewAsync(
+            [SlashCommandParameter(Name = "id", Description = "The ID of the schedule")] string id
+        ) => ReplyAsync(r => r.ModeratorViewAsync(Guild, id, default));
+
+        [RequireModerator]
+        [SubSlashCommand("cancel", "Cancel a schedule of the guild, and tell the owner why")]
+        public Task<InteractionMessageProperties> CancelAsync(
+            [SlashCommandParameter(Name = "id", Description = "The ID of the schedule")] string id,
+            [SlashCommandParameter(
+                Name = "reason",
+                Description = "The reason, for the owner",
+                MaxLength = MemberTimeoutStore.MaxReason
+            )]
+                string reason
+        ) =>
+            ReplyAsync(r =>
+                r.ModeratorCancelAsync(
+                    Guild,
+                    Context.Guild?.Name ?? "of this command",
+                    id,
+                    reason,
+                    Context.User.Id,
+                    default
+                )
+            );
+
+        private ulong Guild => Context.Interaction.GuildId!.Value;
+
+        private async Task<InteractionMessageProperties> ReplyAsync(
+            Func<ScheduleReplies, Task<string>> work
+        ) => SettingsReplies.Text(await ScheduleReplies.ReplyAsync(services, work));
     }
 }
 

@@ -101,9 +101,9 @@ public sealed class ScheduleStoreTests : IDisposable
 
         var listed = await store.ListAsync(Guild, User, default);
         var other = await store.GetAsync(Guild + 1, row!.Id, default);
-        var stranger = await store.CancelAsync(Guild, User + 1, row.Id, default);
-        var cancelled = await store.CancelAsync(Guild, User, row.Id, default);
-        var again = await store.CancelAsync(Guild, null, row.Id, default);
+        var stranger = await store.CancelAsync(Guild, User + 1, row.Id, User + 1, default);
+        var cancelled = await store.CancelAsync(Guild, User, row.Id, User, default);
+        var again = await store.CancelAsync(Guild, null, row.Id, 1, default);
         var after = await store.ListAsync(Guild, null, default);
 
         using (Assert.EnterMultipleScope())
@@ -219,7 +219,8 @@ public sealed class ScheduleStoreTests : IDisposable
                         MaxSchedulesPerUser = options.Value.MaxSchedulesPerUser,
                     }
                 ),
-                _factory.Time
+                _factory.Time,
+                Microsoft.Extensions.Logging.Abstractions.NullLogger<ScheduleStore>.Instance
             );
         return await store.CreateAsync(
             new NewSchedule(

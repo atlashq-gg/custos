@@ -3,6 +3,7 @@ using NetCord.Rest;
 using NetCord.Services.ApplicationCommands;
 using Optio.Grants;
 using Optio.Queries;
+using Optio.Schedules;
 using Optio.Storage;
 
 namespace Optio.Discord;
@@ -74,4 +75,37 @@ public sealed class MemberCommands(
 
     /// <summary>The access facts of the member from the interaction.</summary>
     private MemberAccess Access() => MemberAccess.Of(Context.User);
+
+    /// <summary>The own schedules of the member. A member in a timeout can also list, view, and
+    /// cancel them.</summary>
+    [SubSlashCommand("schedules", "Your schedules in this guild")]
+    public sealed class ScheduleCommands(IServiceProvider services)
+        : ApplicationCommandModule<ApplicationCommandContext>
+    {
+        [SubSlashCommand("list", "Your active schedules in this guild")]
+        public Task<InteractionMessageProperties> ListAsync() =>
+            ReplyAsync(r =>
+                r.OwnerListAsync(Context.Interaction.GuildId!.Value, Context.User.Id, default)
+            );
+
+        [SubSlashCommand("view", "One of your schedules in full")]
+        public Task<InteractionMessageProperties> ViewAsync(
+            [SlashCommandParameter(Name = "id", Description = "The ID of the schedule")] string id
+        ) =>
+            ReplyAsync(r =>
+                r.OwnerViewAsync(Context.Interaction.GuildId!.Value, Context.User.Id, id, default)
+            );
+
+        [SubSlashCommand("cancel", "Cancel one of your schedules")]
+        public Task<InteractionMessageProperties> CancelAsync(
+            [SlashCommandParameter(Name = "id", Description = "The ID of the schedule")] string id
+        ) =>
+            ReplyAsync(r =>
+                r.OwnerCancelAsync(Context.Interaction.GuildId!.Value, Context.User.Id, id, default)
+            );
+
+        private async Task<InteractionMessageProperties> ReplyAsync(
+            Func<ScheduleReplies, Task<string>> work
+        ) => SettingsReplies.Text(await ScheduleReplies.ReplyAsync(services, work));
+    }
 }

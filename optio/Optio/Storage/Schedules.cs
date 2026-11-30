@@ -143,13 +143,14 @@ internal sealed record ScheduledRun(
 /// Reads and writes the schedules. A member has at most
 /// <see cref="OptioOptions.MaxSchedulesPerUser"/> active schedules in a guild. A recurring
 /// schedule repeats each <see cref="OptioOptions.MinRepeatMinutes"/> at most often. Each run is at
-/// the start of a minute. Each run runs
-/// at most once: <see cref="ClaimDueAsync"/> moves the next run forward before the run.
+/// the start of a minute. Each run runs at most once: <see cref="ClaimDueAsync"/> moves the next
+/// run forward before the run. Each cancel writes an audit line.
 /// </summary>
-internal sealed class ScheduleStore(
+internal sealed partial class ScheduleStore(
     OptioDbContext db,
     IOptions<OptioOptions> options,
-    TimeProvider time
+    TimeProvider time,
+    ILogger<ScheduleStore> logger
 )
 {
     /// <summary>The longest text of a schedule: the limit of a stream message and of a
@@ -270,24 +271,43 @@ internal sealed class ScheduleStore(
             .SingleOrDefaultAsync(s => s.GuildId == (long)guild && s.Id == id, cancellationToken);
 
     /// <summary>Cancels an active schedule of the guild, of the member <paramref name="user"/>
-    /// or of any member. False when the guild has no such active schedule.</summary>
+    /// or of any member. <paramref name="actor"/> is the user who cancels: the owner or a
+    /// moderator. False when the guild has no such active schedule.</summary>
     public async Task<bool> CancelAsync(
         ulong guild,
         ulong? user,
         string id,
+        ulong actor,
         CancellationToken cancellationToken
-    ) =>
-        await db
-            .Schedules.Where(s =>
-                s.GuildId == (long)guild
-                && (user == null || s.UserId == (long)user)
-                && s.Id == id
-                && s.State == ScheduleState.Active
-            )
-            .ExecuteUpdateAsync(
-                s => s.SetProperty(r => r.State, ScheduleState.Cancelled),
-                cancellationToken
-            ) == 1;
+    )
+    {
+        var cancelled =
+            await db
+                .Schedules.Where(s =>
+                    s.GuildId == (long)guild
+                    && (user == null || s.UserId == (long)user)
+                    && s.Id == id
+                    && s.State == ScheduleState.Active
+                )
+                .ExecuteUpdateAsync(
+                    s => s.SetProperty(r => r.State, ScheduleState.Cancelled),
+                    cancellationToken
+                ) == 1;
+        if (cancelled)
+            LogCancelled(logger, id, guild, actor);
+        return cancelled;
+    }
+
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "Audit: the schedule {Id} of guild {GuildId} was cancelled by user {UserId}"
+    )]
+    private static partial void LogCancelled(
+        ILogger logger,
+        string id,
+        ulong guildId,
+        ulong userId
+    );
 
     /// <summary>
     /// Claims up to <paramref name="limit"/> due runs. Each claimed schedule gets its next run
