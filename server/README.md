@@ -283,10 +283,10 @@ The development realm has the optional client scopes `custos:read` and `custos:w
 
 ## Events
 
-When an upload changes a stockpile or unlocks a tech item, the server publishes an event to the event broker. The contract is [optio/docs/producers.md](../optio/docs/producers.md), and the decision is [ADR 0007](../docs/adr/0007-a-broker-carries-domain-events.md).
+An upload can change a stockpile, unlock a tech item, or change the settings of a maintenance tunnel. For each such change, the server publishes an event to the event broker. The contract is [optio/docs/producers.md](../optio/docs/producers.md), and the decision is [ADR 0007](../docs/adr/0007-a-broker-carries-domain-events.md).
 
 - Without `ConnectionStrings:events`, the server publishes no events.
-- The server publishes after the commit of the upload, with the JetStream publish of NATS. The subject is `events.custos.<guild>.stockpile.changed`.
+- The server publishes after the commit of the upload, with the JetStream publish of NATS. The subject is `events.custos.<guild>.<type>`, for example `events.custos.<guild>.stockpile.changed`.
 - The server publishes one event for each changed stockpile and each guild that can read it. These are the guild of the upload and each guild in its `Sharing.ReadGuildIds`. The policy of an event names that guild and its `Access.ReadRoleIds`.
 - An upload does not wait for the broker, and it succeeds without the broker. The server keeps at most 1000 events in memory, and drops the oldest. It waits at most 3 seconds for the acknowledgement of an event, and it does not publish an event again. The client of the broker connects again by itself.
 - The metric `custos.events` counts the events by outcome: `published`, `no_stream` (the stream is missing), `dropped` (the queue was full), and `failed` (no acknowledgement).
@@ -327,6 +327,19 @@ The tech workflow publishes `bunker.tech.changed` when a tech item of a structur
 | `version` | The tech version of the structure, for example `fort_base.1`, or `null` when no version matched. |
 | `unlocked` | The names of the items that reached 100 %. |
 
+### Tunnels
+
+The tunnel workflow publishes `tunnel.config.changed` when a filter category or the range of a maintenance tunnel changes. The first sighting of a tunnel gives no event. Only the settings of the same tunnel version compare. A change of a bit that is not a category gives no event. The policy and the guilds are as for `stockpile.changed`.
+
+| Member | Content |
+|---|---|
+| `message.text` | The label and what changed, for example `Fort Barley Tunnel: configuration changed; range adjusted from 40m to 30.5m`. A change of the filters gives `configuration changed`, and a change of the range gives `range adjusted from <old>m to <new>m`. |
+| `message.reference` | `tunnel:<structure ID>`. |
+| `guild_id`, `origin_guild`, `structure_id`, `structure_label`, `war`, `observed_at` | As for `stockpile.changed`. |
+| `version` | The tunnel version of the structure, for example `tunnel.1`, or `null` when no version matched. |
+| `range_m`, `previous_range_m` | The new and the old range in metres. |
+| `filters_on`, `filters_off` | The categories that are on and off after the change. |
+
 ## Pin workflows
 
 A pin workflow reads one kind of data in the pins of an upload, stores it, publishes its events, and shows it in `find_structures`. The stockpiles are a workflow. The workflows are in [Custos.Server/Pins/](Custos.Server/Pins/). A workflow does not know the other workflows, and the upload pipeline does not know what a workflow reads.
@@ -354,7 +367,7 @@ To add a workflow:
 
 `find_structures` shows the section of each workflow in `details`, by the name of the workflow. A structure without a section has no `details`. The tool description does not name the sections, so it does not grow with each workflow:
 
-- The card of the server names each section, for example `bunker_tech`. `Section.Summary` adds a short text after the name, for example `tunnel (the maintenance tunnels)`. Omit it when the name is sufficient. The server makes the card from the registered workflows when it starts. Thus the model knows the data before a call.
+- The card of the server names each section, for example `bunker_tech`. `Section.Summary` adds a short text after the name, for example `tunnel (maintenance tunnels)`. Omit it when the name is sufficient. The server makes the card from the registered workflows when it starts. Thus the model knows the data before a call.
 - `Section.Legend` explains the members of the section. The result of `find_structures` holds `details_legend` with the legend of each section on its page only.
 
 ### Tech
@@ -367,6 +380,15 @@ The tech workflow ([Pins/Tech/](Custos.Server/Pins/Tech/)) reads `Values` of a b
 - When no version matches, the server stores the progress with no version, and the metric `custos.pins.unknown_versions` counts the pin. The items then show as `tech 1`, `tech 2`, and so on.
 - In `find_structures`, `details.bunker_tech` holds `version` and `items`, each with `name` and `progress`.
 
+### Tunnels
+
+The tunnel workflow ([Pins/Tunnels/](Custos.Server/Pins/Tunnels/)) reads the settings of a maintenance tunnel (`MaintenanceTunnel`). The stockpile of a tunnel is in the stockpile workflow, as for all pins.
+
+- `DetailValue` is the filter mask. A set bit is a category that the tunnel maintains. Bit 0 is the first category in the order of the game, and bit 8 is the ninth. The categories are Defenses, Bunkers, General, Facilities, Mines, Power, Liquid, Foundations, and Shippables. Bits 9 to 15 are always set and carry no setting. A new tunnel has all categories on (`-1`).
+- `AltDetailValue` is the range in centimetres, 0 to 10000. The range has no steps of whole metres.
+- A tunnel version gives the category of each bit, for example `tunnel.1`. [TunnelVersions.cs](Custos.Server/Pins/Tunnels/TunnelVersions.cs) holds the versions. The rules are as for the [tech versions](#tech). The server stores the raw values with the ID of the version, and reads a row with its own version.
+- In `find_structures`, `details.tunnel` holds `version`, `range_m`, `filters_on`, and `filters_off`.
+
 ## Storage
 
 The server keeps the parsed data in PostgreSQL. It applies its migrations when it starts. Issue #1 holds the design ("Extension: guild storage in `server/`").
@@ -376,7 +398,7 @@ The server keeps the parsed data in PostgreSQL. It applies its migrations when i
 - `stockpile_targets` and `target_templates` hold the target entries as `jsonb` ([Stockpile targets](#stockpile-targets)). `stockpile_targets` has no foreign key to `stockpiles`, because the stockpile can be a record of another guild. A unique index on `lower(name)` keeps a template name unique in one guild. The history is in `stockpile_target_changes`, with one partition for each war, and in `target_template_changes`, without partitions, because a template stays across wars.
 - `structures` has `generated_label` and `label` ([Structure labels](#structure-labels)). A unique index on `lower(coalesce(label, generated_label))` keeps the label that shows unique in one guild and one war.
 - `map_regions`, `map_places`, and `map_items` hold the map data of each region for each war. They are reference data, as `wars` is.
-- The current state is in `structures`, `stockpiles`, and `stockpile_entries`. The history is in `structure_changes` and `stockpile_changes`. The tech of a structure is in `structure_tech` and `structure_tech_changes` ([Tech](#tech)). The history keeps a change, not a sighting: for equal content, the server only moves `last_seen_at`. Data that is not newer than the last sighting changes nothing.
+- The current state is in `structures`, `stockpiles`, and `stockpile_entries`. The history is in `structure_changes` and `stockpile_changes`. The tech of a structure is in `structure_tech` and `structure_tech_changes` ([Tech](#tech)). The settings of a tunnel are in `tunnels` and `tunnel_changes` ([Tunnels](#tunnels-1)). The history keeps a change, not a sighting: for equal content, the server only moves `last_seen_at`. Data that is not newer than the last sighting changes nothing.
 - The ID of a structure is a UUID version 5 of the shard, the war, the region, and the coordinates as exact float32. The ID of a stockpile is a UUID version 5 of the structure and the name. Thus each guild calculates the same IDs ([EntityIds.cs](Custos.Server/Storage/EntityIds.cs)).
 - The server keeps a public stockpile only when it has entries, or when the server already knows it.
 - The server ignores a pinned item with `LastUpdated` before the start of the war.

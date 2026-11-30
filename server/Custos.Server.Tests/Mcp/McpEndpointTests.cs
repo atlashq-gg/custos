@@ -189,7 +189,7 @@ public sealed class McpEndpointTests
                 Is.EqualTo(
                     McpSetup.Card
                         + " find_structures gives more data of some structures in details: "
-                        + "bunker_tech."
+                        + "bunker_tech, tunnel (maintenance tunnels)."
                 )
             );
             Assert.That(client.ServerInfo?.Title, Is.EqualTo("Custos"));

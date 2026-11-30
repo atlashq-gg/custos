@@ -11,6 +11,8 @@ namespace Custos.Server.Tests.Infrastructure;
 /// members, and a <c>RenderState</c>.</param>
 /// <param name="Values">The member <c>Values</c> of the details, for example the tech of a bunker
 /// base.</param>
+/// <param name="Tunnel">The members <c>DetailValue</c> and <c>AltDetailValue</c> of the details,
+/// for example the filters and the range of a maintenance tunnel.</param>
 internal sealed record Pinned(
     string Region,
     float X,
@@ -20,7 +22,8 @@ internal sealed record Pinned(
     (string Member, string CodeName, short Quantity)[] Public,
     (string Name, (string Member, string CodeName, short Quantity)[] Entries)[]? Reserves = null,
     bool WithInitial = false,
-    byte[]? Values = null
+    byte[]? Values = null,
+    (short DetailValue, short AltDetailValue)? Tunnel = null
 );
 
 /// <summary>
@@ -112,6 +115,13 @@ internal static class MapDataWriter
             ),
             StructArray("RefineryStorages", "MapDetailRefineryStorage", []),
             .. item.Values is null ? [] : new[] { ByteArray("Values", item.Values) },
+            .. item.Tunnel is not { } tunnel
+                ? []
+                : new[]
+                {
+                    Int16("DetailValue", tunnel.DetailValue),
+                    Int16("AltDetailValue", tunnel.AltDetailValue),
+                },
         ]);
 
     private static byte[] StockpileInfo(

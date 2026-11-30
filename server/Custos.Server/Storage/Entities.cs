@@ -258,6 +258,43 @@ public sealed class StructureTechChange
     public required short[] Progress { get; init; }
 }
 
+/// <summary>Current state. One row for each maintenance tunnel (<see
+/// cref="Pins.Tunnels.TunnelWorkflow"/>).</summary>
+public sealed class Tunnel
+{
+    public required long GuildId { get; init; }
+    public required Guid WarId { get; init; }
+    public required Guid StructureId { get; init; }
+
+    /// <summary>The ID of the tunnel version, or <c>null</c> when no version matched.</summary>
+    public string? Version { get; set; }
+
+    /// <summary><c>DetailValue</c> as in the file: a set bit is a category that is on.</summary>
+    public required short FilterMask { get; set; }
+
+    /// <summary><c>AltDetailValue</c> as in the file: the range in centimetres.</summary>
+    public required short Range { get; set; }
+
+    public required DateTimeOffset ObservedAt { get; set; }
+    public required DateTimeOffset LastSeenAt { get; set; }
+    public required byte[] ContentHash { get; set; }
+}
+
+/// <summary>History. One row for each change of a maintenance tunnel. One partition for each
+/// war.</summary>
+public sealed class TunnelChange
+{
+    public required long GuildId { get; init; }
+    public required Guid WarId { get; init; }
+    public required Guid StructureId { get; init; }
+    public required DateTimeOffset ObservedAt { get; init; }
+    public required DateTimeOffset LastSeenAt { get; set; }
+    public required Guid UploadId { get; init; }
+    public string? Version { get; init; }
+    public required short FilterMask { get; init; }
+    public required short Range { get; init; }
+}
+
 /// <summary>
 /// Current state. The targets of a guild for one stockpile in one war (<see
 /// cref="StockpileTargets"/>). The stockpile can be a record of a guild that shares with this
