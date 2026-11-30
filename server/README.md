@@ -247,7 +247,7 @@ An upload goes through these steps:
 To add a workflow:
 
 1. Make a folder in `Custos.Server/Pins/`.
-2. Add the entities and an `IEntityTypeConfiguration` for each. The database context applies each configuration in the assembly.
+2. Add the entities to [Storage/Entities.cs](Custos.Server/Storage/Entities.cs), and their configuration and sets to [CustosDbContext.cs](Custos.Server/Storage/CustosDbContext.cs). All table definitions stay in `Storage/`.
 3. Add a migration. Write the partitioned history table, and its partitions for the existing wars, with SQL.
 4. Add a class that extends `PinWorkflow<TContent>`. Set `Name` and `CodeNames`, and write `Read` and `ObserveAsync`. Override `HistoryEntities`, `BeginAsync`, `PublishAsync`, and `SectionsAsync` when the workflow needs them.
 5. Register the workflow in `Program.cs` with `AddPinWorkflow<T>()`.
