@@ -7,7 +7,7 @@ namespace Custos.Server.Tests.Events;
 public sealed class ChangeTextTests
 {
     private const int MaxChanges = 5;
-    private const int MaxLength = ChangeText.SpecMaxLength;
+    private const int MaxLength = EventText.SpecMaxLength;
 
     private static readonly GameCatalog Catalog = GameCatalog.Load(
         Path.Combine(AppContext.BaseDirectory, "TestData", "test-catalog.json")

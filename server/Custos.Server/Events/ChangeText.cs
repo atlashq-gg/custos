@@ -1,6 +1,7 @@
 using System.Globalization;
 using Custos.Server.Catalog;
 using Custos.Server.Storage;
+using static Custos.Server.Events.EventText;
 
 namespace Custos.Server.Events;
 
@@ -19,9 +20,6 @@ namespace Custos.Server.Events;
 /// </summary>
 internal static class ChangeText
 {
-    /// <summary>The limit of the text of a stream message (spec/05-stream.md).</summary>
-    public const int SpecMaxLength = 500;
-
     /// <summary>The text for the change from <paramref name="before"/> to
     /// <paramref name="after"/>. A new stockpile has no <paramref name="before"/>. Null when no
     /// quantity changed, for example when only an entry with the quantity 0 came or went. The text
@@ -46,19 +44,7 @@ internal static class ChangeText
         }
 
         var changes = Rank(before, after, targets, catalog).Select(Line).ToList();
-        if (changes.Count == 0)
-            return null;
-
-        // Fewer change lines when the text is too long, for example with a long label.
-        for (var shown = Math.Min(changes.Count, maxChanges); ; shown--)
-        {
-            List<string> lines = [place, .. changes.Take(shown)];
-            if (shown < changes.Count)
-                lines.Add($"+{Number(changes.Count - shown)} more");
-            var text = string.Join('\n', lines);
-            if (text.Length <= maxLength || shown == 0)
-                return Cut(text, maxLength);
-        }
+        return changes.Count == 0 ? null : Lines(place, changes, maxChanges, maxLength);
     }
 
     /// <summary>
@@ -83,7 +69,7 @@ internal static class ChangeText
                 before.GetValueOrDefault(k),
                 after.GetValueOrDefault(k),
                 byKey.GetValueOrDefault((k.CodeName.ToUpperInvariant(), k.Crated)),
-                Name(k, catalog)
+                ItemName(k.CodeName, k.Crated, catalog)
             ))
             .Where(c => c.Before != c.After)
             .OrderByDescending(c => c.Below)
@@ -96,32 +82,16 @@ internal static class ChangeText
 
     /// <summary>A line of a change: <c>name change (current)</c>. With a minimum, the current
     /// total also gives the minimum, and <c>low!</c> when the total is below it.</summary>
-    private static string Line(EntryChange c)
-    {
-        var total = c.Target?.Minimum is { } minimum
-            ? $"{Number(c.After)}/{Number(minimum)}{(c.Below ? ", low!" : "")}"
-            : Number(c.After);
-        return $"{c.Name} {Signed(c.After - c.Before)} ({total})";
-    }
+    private static string Line(EntryChange c) =>
+        $"{c.Name} {Signed(c.After - c.Before)} ({Total(c.After, c.Target?.Minimum)})";
 
     private static int CrateSize(EntryKey key, GameCatalog catalog) =>
         key.Crated ? 1
         : catalog.Find(key.CodeName)?.CrateSize is > 0 and var size ? size
         : 1;
 
-    private static string Name(EntryKey key, GameCatalog catalog)
-    {
-        var name = catalog.DisplayName(key.CodeName);
-        return key.Crated ? $"{name} crates" : name;
-    }
-
-    private static string Number(int value) => value.ToString(CultureInfo.InvariantCulture);
-
     private static string Signed(int value) =>
         value.ToString("+0;-0", CultureInfo.InvariantCulture);
-
-    private static string Cut(string text, int maxLength) =>
-        text.Length <= maxLength ? text : text[..(maxLength - 1)] + "…";
 
     /// <summary>The change of one entry, with the target of the entry.</summary>
     private sealed record EntryChange(

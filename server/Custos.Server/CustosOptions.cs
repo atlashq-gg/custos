@@ -79,8 +79,8 @@ public sealed class CustosOptions
 
     /// <summary>The largest number of characters in the text of a stockpile event. The limit of
     /// the stream (spec/05-stream.md) is also the largest permitted value.</summary>
-    [Range(1, ChangeText.SpecMaxLength)]
-    public int ChangeTextMaxLength { get; set; } = ChangeText.SpecMaxLength;
+    [Range(1, EventText.SpecMaxLength)]
+    public int ChangeTextMaxLength { get; set; } = EventText.SpecMaxLength;
 
     public static string Combine(string baseUrl, string path) => baseUrl.TrimEnd('/') + path;
 }
