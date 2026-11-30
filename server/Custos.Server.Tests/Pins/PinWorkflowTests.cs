@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json;
 using Custos.Server.MapData;
+using Custos.Server.Mcp;
 using Custos.Server.Pins;
 using Custos.Server.Storage;
 using Custos.Server.Tests.Infrastructure;
@@ -84,6 +85,23 @@ public sealed class PinWorkflowTests
         }
     }
 
+    [Test]
+    public void Card_names_each_section_with_its_summary_when_it_has_one()
+    {
+        var card = McpSetup.CardWith(
+            new Dictionary<string, PinSection>
+            {
+                ["bunker_tech"] = new("legend"),
+                ["fake"] = new("legend", "the flags of the tunnels"),
+            }
+        );
+
+        Assert.That(
+            card,
+            Does.EndWith(" in details: bunker_tech, fake (the flags of the tunnels).")
+        );
+    }
+
     private static Pinned Pin(string codeName, float x) =>
         new("OriginHex", x, 0.75f, codeName, Seen, [("Items", "Water", 5)]);
 
@@ -122,7 +140,7 @@ public sealed class PinWorkflowTests
         public override string Name => "fake";
 
         public override PinSection Section { get; } =
-            new("the flags of the tunnels", "flags is a number.");
+            new("flags is a number.", "the flags of the tunnels");
 
         public override IReadOnlySet<string> CodeNames { get; } = new HashSet<string> { Tunnel };
 

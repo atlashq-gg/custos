@@ -44,7 +44,12 @@ internal static partial class McpSetup
             ? Card
             : Card
                 + " find_structures gives more data of some structures in details: "
-                + string.Join(", ", sections.Select(s => $"{s.Key} ({s.Value.Summary})"))
+                + string.Join(
+                    ", ",
+                    sections.Select(s =>
+                        s.Value.Summary is null ? s.Key : $"{s.Key} ({s.Value.Summary})"
+                    )
+                )
                 + ".";
 
     public static IHostApplicationBuilder AddCustosMcp(this IHostApplicationBuilder builder)

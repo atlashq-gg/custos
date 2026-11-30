@@ -17,13 +17,12 @@ public sealed record PinContext(
 );
 
 /// <summary>What the section of a workflow in <c>find_structures</c> holds. The server card names
-/// each section with <paramref name="Summary"/>, and the result of a search explains each section
-/// of its page with <paramref name="Legend"/>. Thus the tool description does not grow with each
-/// workflow.</summary>
-/// <param name="Summary">What the section is about, for example <c>the tech of the bunker
-/// bases</c>.</param>
+/// each section, and the result of a search explains each section of its page with <paramref
+/// name="Legend"/>. Thus the tool description does not grow with each workflow.</summary>
 /// <param name="Legend">How to read the members of the section.</param>
-public sealed record PinSection(string Summary, string Legend);
+/// <param name="Summary">What the section is about, after its name in the card. Omit it when the
+/// name is sufficient, for example <c>bunker_tech</c>.</param>
+public sealed record PinSection(string Legend, string? Summary = null);
 
 /// <summary>
 /// A workflow for the data of pins. The upload pipeline calls it, and it does not know the other
