@@ -21,29 +21,29 @@ public sealed record LeaderboardList(
     int Total
 );
 
-/// <summary>The tool of the upload leaderboard (issue #152). It calls
-/// <see cref="UploadLeaderboard"/>, which holds the rules.</summary>
+/// <summary>The tool of the leaderboard (issue #152). It calls <see cref="Leaderboard"/>, which
+/// holds the rules.</summary>
 [McpServerToolType]
 public sealed class LeaderboardTools(
     McpCallContext context,
     IServiceProvider services,
-    UploadLeaderboard leaderboard
+    Leaderboard leaderboard
 ) : McpTools(context, services)
 {
     [McpServerTool(
-        Name = "get_upload_leaderboard",
-        Title = "Get the upload leaderboard",
+        Name = "get_leaderboard",
+        Title = "Get the leaderboard",
         ReadOnly = true,
         OpenWorld = false
     )]
     [McpGuard(McpScope.Read, GuildAccess.Read)]
     [Description(
-        "The members of the guild ranked by their upload points. An upload gives one point for "
-            + "each stockpile that it updates. Each row has the rank, the Discord user, the points "
-            + "of the period, and the all-time points. Equal points share a rank. The top 10, and "
-            + "your own row in you when you are not in the top 10."
+        "The members of the guild ranked by their points. A member gets points for activity: an "
+            + "upload gives one point for each stockpile that it updates. Each row has the rank, "
+            + "the Discord user, the points of the period, and the all-time points. Equal points "
+            + "share a rank. The top 10, and your own row in you when you are not in the top 10."
     )]
-    public Task<CallToolResult> GetUploadLeaderboard(
+    public Task<CallToolResult> GetLeaderboard(
         [Description("The ID of the Discord guild.")] string guild_id,
         [Description(
             "war (default): the current war. week: the last 7 days of the current war. all: all "
@@ -51,7 +51,7 @@ public sealed class LeaderboardTools(
         )]
             string period = "war",
         CancellationToken cancellationToken = default
-    ) => RunAsync("get_upload_leaderboard", async () =>
+    ) => RunAsync("get_leaderboard", async () =>
         {
             var result = await leaderboard.GetAsync(
                 Context.GuildId!.Value,
@@ -59,7 +59,7 @@ public sealed class LeaderboardTools(
                 Context.CallerId,
                 cancellationToken
             );
-            var board = result.Board ?? throw new McpException(result.Refusal!);
+            var board = result.Standings ?? throw new McpException(result.Refusal!);
             return new LeaderboardList(
                 period.ToLowerInvariant(),
                 board.WarNumber,

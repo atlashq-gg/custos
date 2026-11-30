@@ -10,7 +10,7 @@ using static Custos.Server.Tests.Mcp.McpClients;
 
 namespace Custos.Server.Tests.Mcp;
 
-/// <summary>The tool of the upload leaderboard (issue #152).</summary>
+/// <summary>The tool of the leaderboard (issue #152).</summary>
 public sealed class LeaderboardToolTests
 {
     private const ulong Guild = 300000000000000001;
@@ -114,6 +114,6 @@ public sealed class LeaderboardToolTests
         arguments["guild_id"] = Guild.ToString();
         using var http = _factory.CreateMcpClient(user.ToString());
         await using var client = await ConnectAsync(http);
-        return await client.CallToolAsync("get_upload_leaderboard", arguments);
+        return await client.CallToolAsync("get_leaderboard", arguments);
     }
 }

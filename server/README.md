@@ -221,7 +221,7 @@ The leaderboard ranks the members of a guild by their points, as an incentive to
 
 - The board has the period `war` (the current war), `week` (the last 7 days of the current war), or `all` (all wars). A row has the rank, the member, the points of the period, and the all-time points. Equal points share a rank (1, 1, 3). In a shared rank, the member with the earlier last points comes first.
 - The board shows the top 10, and the row of the caller when the caller is not in the top 10.
-- The MCP tool `get_upload_leaderboard` gives the board ([MCP endpoint](#mcp-endpoint)).
+- The MCP tool `get_leaderboard` gives the board ([MCP endpoint](#mcp-endpoint)).
 - The board needs the access `read` ([Guild settings](#guild-settings)). `Leaderboard.Enabled` turns it off for a guild. The server counts the points also when the board is off.
 
 ## MCP endpoint
@@ -260,7 +260,7 @@ The leaderboard ranks the members of a guild by their points, as an incentive to
 | `apply_target_template` | write | `targets` | Changes the targets of a stockpile with the entries of a template. |
 | `save_target_template` | write | `targets` | Makes a template from entries, from a stockpile, or from a template. Or renames a template, or changes its entries. |
 | `delete_target_template` | write | `targets` | Deletes a template. |
-| `get_upload_leaderboard` | read | `read` | The members of the guild ranked by their upload points ([Leaderboard](#leaderboard)). |
+| `get_leaderboard` | read | `read` | The members of the guild ranked by their points ([Leaderboard](#leaderboard)). |
 
 The search tools take the argument `guild_id`, and the filters `items`, `stockpiles`, `structures`, and `structure_categories`.
 
@@ -274,7 +274,7 @@ The search tools take the argument `guild_id`, and the filters `items`, `stockpi
 - `set_structure_label` changes only a record of the guild of `guild_id`. It applies the rules of a user label ([Structure labels](#structure-labels)). Its audit line names MCP as the origin. A token with only the read scope lists it, but cannot call it.
 - The target tools apply the rules of [Stockpile targets](#stockpile-targets). An entry has `code_name`, `crated`, `minimum`, and `priority`. `mode` is `merge` by default. The mode `replace` and `delete_target_template` remove entries, so they need `confirm` true. Optio sets it after the user accepts the change.
 - A target tool accepts a stockpile that the guild can read: its own, or one of a guild that shares with it. Another stockpile gets the `not-visible` answer. `list_target_history` gives 20 changes by default and 100 at most, and each change names the Discord user.
-- `get_upload_leaderboard` takes `period`: `war` (default), `week`, or `all`. It gives `items` (the top 10), `you` (the row of the caller when it is not in the top 10), `total` (the members with points), and `war` (null for `all`). A row has `rank`, `user_id` (a Discord user ID), `points`, and `total_points`. A guild with the board off gets a refusal.
+- `get_leaderboard` takes `period`: `war` (default), `week`, or `all`. It gives `items` (the top 10), `you` (the row of the caller when it is not in the top 10), `total` (the members with points), and `war` (null for `all`). A row has `rank`, `user_id` (a Discord user ID), `points`, and `total_points`. A guild with the board off gets a refusal.
 - An item shows `crate_size` and `pallet_size` when the [catalog](catalog/README.md) has them. A row or an entry with `crated` true counts crates, so the number of units is `quantity` times `crate_size`. `crate_size` is the number in an item crate, or in a shippable crate for a vehicle or a structure. `pallet_size` is the number of items in a pallet.
 - The names of reserve stockpiles and the labels are text from players. The results give them as values of JSON members only.
 
