@@ -57,7 +57,7 @@ internal sealed class TechWorkflow(
     private Dictionary<Guid, StructureTech> _current = [];
     private int _war;
 
-    public override string Name => "tech";
+    public override string Name => "bunker_tech";
 
     public override PinSection Section { get; } =
         new(

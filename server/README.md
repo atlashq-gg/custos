@@ -268,7 +268,7 @@ To add a workflow:
 
 `find_structures` shows the section of each workflow in `details`, by the name of the workflow. A structure without a section has no `details`. The tool description does not name the sections, so it does not grow with each workflow:
 
-- `Section.Summary` names the section in the card of the server, for example `tech (bunker tech)`. The server makes the card from the registered workflows when it starts. Thus the model knows the data before a call.
+- `Section.Summary` names the section in the card of the server, for example `bunker_tech (bunker tech)`. The server makes the card from the registered workflows when it starts. Thus the model knows the data before a call.
 - `Section.Legend` explains the members of the section. The result of `find_structures` holds `details_legend` with the legend of each section on its page only.
 
 ### Tech
@@ -279,7 +279,7 @@ The tech workflow ([Pins/Tech/](Custos.Server/Pins/Tech/)) reads `Values` of a b
 - The server stores the progress by index, with the ID of the version. It reads a row with the version of the row, never with the newest version. Thus old rows stay readable after a game update changes the tech.
 - A version never changes after a release. For a game update, add a new version with the first war number that has the new tech. For a pin, the server uses the newest version of its code name with the same count of items. The first war of that version must not be after the war of the upload.
 - When no version matches, the server stores the progress with no version, and the metric `custos.pins.unknown_versions` counts the pin. The items then show as `tech 1`, `tech 2`, and so on.
-- In `find_structures`, `details.tech` holds `version` and `items`, each with `name` and `progress`.
+- In `find_structures`, `details.bunker_tech` holds `version` and `items`, each with `name` and `progress`.
 
 ## Storage
 
@@ -332,7 +332,7 @@ The server sends traces, metrics, and logs through OpenTelemetry. It exports the
 | `custos.upload.parse.duration` | `s` | The time to parse the map data file. |
 | `custos.discord.request.duration` | `s` | The requests of the bot to the REST API of Discord, with the tag `outcome`: `ok`, `client_error`, `rate_limited` (`429`), `server_error` (`5xx`), or `error` (no answer). |
 | `custos.war_api.answers` | `{answer}` | The requests to the war API, with the tag `outcome`: `fresh`, `stale` (the server used the last answer), or `none`. |
-| `custos.pins.unknown_versions` | `{pin}` | The pins whose values match no known version of their structure, with the tag `workflow`, for example `tech`. Add a version for a game update when this count grows. |
+| `custos.pins.unknown_versions` | `{pin}` | The pins whose values match no known version of their structure, with the tag `workflow`, for example `bunker_tech`. Add a version for a game update when this count grows. |
 
 The health checks have tags. `/health/alive` runs the checks with the tag `live`, and `/health/ready` the checks with the tag `ready`. `ready` holds the database only.
 

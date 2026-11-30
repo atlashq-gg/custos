@@ -110,7 +110,7 @@ public sealed class TechWorkflowTests
         await UploadAsync(factory, Base(T1, Built));
 
         var result = await FindStructuresAsync(factory);
-        var tech = result.GetProperty("items")[0].GetProperty("details").GetProperty("tech");
+        var tech = result.GetProperty("items")[0].GetProperty("details").GetProperty("bunker_tech");
 
         var items = tech.GetProperty("items").EnumerateArray().ToList();
         using (Assert.EnterMultipleScope())
@@ -120,7 +120,7 @@ public sealed class TechWorkflowTests
             Assert.That(items[10].GetProperty("name").GetString(), Is.EqualTo("Advanced Bunker"));
             Assert.That(items[10].GetProperty("progress").GetInt32(), Is.Zero);
             Assert.That(
-                result.GetProperty("details_legend").GetProperty("tech").GetString(),
+                result.GetProperty("details_legend").GetProperty("bunker_tech").GetString(),
                 Does.StartWith("items gives the progress")
             );
         }
@@ -137,7 +137,7 @@ public sealed class TechWorkflowTests
         var items = (await FindStructuresAsync(factory))
             .GetProperty("items")[0]
             .GetProperty("details")
-            .GetProperty("tech")
+            .GetProperty("bunker_tech")
             .GetProperty("items");
         using (Assert.EnterMultipleScope())
         {
