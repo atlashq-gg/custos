@@ -16,6 +16,14 @@ public sealed record PinContext(
     DateTimeOffset SeenAt
 );
 
+/// <summary>What the section of a workflow in <c>find_structures</c> holds. The server card names
+/// each section, and the result of a search explains each section of its page with <paramref
+/// name="Legend"/>. Thus the tool description does not grow with each workflow.</summary>
+/// <param name="Legend">How to read the members of the section.</param>
+/// <param name="Summary">What the section is about, after its name in the card. Omit it when the
+/// name is sufficient, for example <c>bunker_tech</c>.</param>
+public sealed record PinSection(string Legend, string? Summary = null);
+
 /// <summary>
 /// A workflow for the data of pins. The upload pipeline calls it, and it does not know the other
 /// workflows. Implement <see cref="PinWorkflow{TContent}"/>, and register it with <see
@@ -27,6 +35,10 @@ public interface IPinWorkflow
     /// <summary>The name, for logs and for the section in <c>find_structures</c>. Lowercase, with
     /// <c>_</c> between words.</summary>
     string Name { get; }
+
+    /// <summary>What the section of the workflow in <c>find_structures</c> holds, or
+    /// <c>null</c> when the workflow gives no section.</summary>
+    PinSection? Section { get; }
 
     /// <summary>The code names of the pins that the workflow reads, or <c>null</c> for all
     /// pins.</summary>
@@ -78,6 +90,8 @@ public abstract class PinWorkflow<TContent> : IPinWorkflow
         new Dictionary<Guid, object>();
 
     public abstract string Name { get; }
+
+    public virtual PinSection? Section => null;
 
     public virtual IReadOnlySet<string>? CodeNames => null;
 

@@ -57,7 +57,13 @@ internal sealed class TechWorkflow(
     private Dictionary<Guid, StructureTech> _current = [];
     private int _war;
 
-    public override string Name => "tech";
+    public override string Name => "bunker_tech";
+
+    public override PinSection Section { get; } =
+        new(
+            "items gives the progress of each tech item in percent, and 100 is unlocked. version "
+                + "is the tech version of the structure."
+        );
 
     public override IReadOnlySet<string> CodeNames => TechVersions.CodeNames;
 
@@ -201,11 +207,11 @@ internal sealed class TechWorkflow(
             .ToListAsync(cancellationToken);
 
         return rows.Where(t => keys.Contains((t.GuildId, t.StructureId)))
-            .ToDictionary(t => t.StructureId, object (t) => Section(t));
+            .ToDictionary(t => t.StructureId, object (t) => ToSection(t));
     }
 
     /// <summary>The items in the version of the row, never in the newest version.</summary>
-    private static TechSection Section(StructureTech tech)
+    private static TechSection ToSection(StructureTech tech)
     {
         var version = TechVersions.Find(tech.Version);
         return new TechSection(
