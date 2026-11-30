@@ -13,7 +13,7 @@ namespace Custos.Server.Discord;
     Contexts = [InteractionContextType.Guild],
     IntegrationTypes = [ApplicationIntegrationType.GuildInstall]
 )]
-public sealed class LabelCommands(
+public sealed partial class CustosCommands(
     StructureLabels labels,
     WarRegistry wars,
     ActivitySource activities
@@ -95,11 +95,6 @@ public sealed class StructureAutocomplete(
     GuildSettingsStore settings
 ) : IAutocompleteProvider<AutocompleteInteractionContext>
 {
-    /// <summary>The limits of Discord for a list of choices and for the name of a
-    /// choice.</summary>
-    private const int MaxChoices = 25;
-    private const int MaxNameLength = 100;
-
     public async ValueTask<IEnumerable<ApplicationCommandOptionChoiceProperties>?> GetChoicesAsync(
         ApplicationCommandInteractionDataOption option,
         AutocompleteInteractionContext context
@@ -118,11 +113,11 @@ public sealed class StructureAutocomplete(
             (long)guildId,
             war.WarId,
             option.Value ?? "",
-            MaxChoices,
+            Choices.Max,
             CancellationToken.None
         );
         return matches.Select(m => new ApplicationCommandOptionChoiceProperties(
-            m.Label.Length > MaxNameLength ? m.Label[..MaxNameLength] : m.Label,
+            m.Label.Length > Choices.MaxNameLength ? m.Label[..Choices.MaxNameLength] : m.Label,
             m.StructureId.ToString()
         ));
     }

@@ -31,6 +31,10 @@ public sealed record StockpileRecord(
 
 public sealed record EntryRecord(string Category, string CodeName, int Quantity);
 
+/// <summary>A stockpile and the name that a person reads: the label of the structure, and the
+/// name of the stockpile, for example <c>Fort Barley Seaport, Main</c>.</summary>
+public sealed record StockpileName(Guid StockpileId, string Name);
+
 /// <summary>The records that a guild can read in one war: its own, and the records of each guild
 /// that shares with it.</summary>
 public sealed record ReadableRecords(
@@ -55,13 +59,7 @@ public sealed class GuildRecords(CustosDbContext db, GuildSettingsStore settings
     )
     {
         var reader = (long)readerGuildId;
-        List<long> guilds =
-        [
-            reader,
-            .. (await settings.GetSharingGuildsAsync(readerGuildId, cancellationToken)).Select(g =>
-                (long)g
-            ),
-        ];
+        var guilds = await GuildsAsync(readerGuildId, cancellationToken);
 
         var stockpiles = (
             await db
@@ -142,4 +140,58 @@ public sealed class GuildRecords(CustosDbContext db, GuildSettingsStore settings
             places
         );
     }
+
+    /// <summary>
+    /// The stockpiles that a guild can read in a war, with the names that the guild sees, by
+    /// name. The label of a structure follows the rule of <see cref="ReadAsync"/>. The public
+    /// stockpile has the name <c>Public</c>.
+    /// </summary>
+    public async Task<IReadOnlyList<StockpileName>> StockpileNamesAsync(
+        ulong readerGuildId,
+        Guid warId,
+        CancellationToken cancellationToken
+    )
+    {
+        var reader = (long)readerGuildId;
+        var guilds = await GuildsAsync(readerGuildId, cancellationToken);
+        var rows = await db
+            .Stockpiles.AsNoTracking()
+            .Where(s => s.WarId == warId && guilds.Contains(s.GuildId))
+            .Join(
+                db.Structures.Where(s => s.WarId == warId && guilds.Contains(s.GuildId)),
+                s => s.StructureId,
+                s => s.StructureId,
+                (stockpile, structure) =>
+                    new
+                    {
+                        stockpile.StockpileId,
+                        stockpile.Name,
+                        structure.GuildId,
+                        Label = structure.Label ?? structure.GeneratedLabel ?? structure.CodeName,
+                    }
+            )
+            .ToListAsync(cancellationToken);
+        return
+        [
+            .. rows.GroupBy(r => r.StockpileId)
+                .Select(g =>
+                {
+                    var row = g.OrderBy(r => r.GuildId != reader).First();
+                    return new StockpileName(g.Key, $"{row.Label}, {row.Name ?? "Public"}");
+                })
+                .OrderBy(s => s.Name, StringComparer.OrdinalIgnoreCase),
+        ];
+    }
+
+    /// <summary>The guild, then each guild that shares its records with it.</summary>
+    private async Task<List<long>> GuildsAsync(
+        ulong readerGuildId,
+        CancellationToken cancellationToken
+    ) =>
+        [
+            (long)readerGuildId,
+            .. (await settings.GetSharingGuildsAsync(readerGuildId, cancellationToken)).Select(g =>
+                (long)g
+            ),
+        ];
 }

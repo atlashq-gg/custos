@@ -43,6 +43,7 @@ internal static class SettingsReplies
             : access
                 .ReportRoleIds.Concat(access.ReadRoleIds)
                 .Concat(access.LabelRoleIds)
+                .Concat(access.TargetRoleIds)
                 .Distinct()
                 .Where(id => !guild.Roles.ContainsKey(id))
                 .ToList();
