@@ -24,6 +24,8 @@ public sealed class CustosDbContext(DbContextOptions<CustosDbContext> options) :
     public DbSet<MapRegion> MapRegions => Set<MapRegion>();
     public DbSet<MapPlace> MapPlaces => Set<MapPlace>();
     public DbSet<MapItem> MapItems => Set<MapItem>();
+    public DbSet<StructureTech> StructureTech => Set<StructureTech>();
+    public DbSet<StructureTechChange> StructureTechChanges => Set<StructureTechChange>();
 
     /// <summary>Adds the options that the server and the design-time factory share.</summary>
     public static void Configure(DbContextOptionsBuilder options) =>
@@ -176,6 +178,39 @@ public sealed class CustosDbContext(DbContextOptions<CustosDbContext> options) :
                 s.ObservedAt,
             });
             e.Property(s => s.Details).HasColumnType("jsonb");
+        });
+
+        model.Entity<StructureTech>(e =>
+        {
+            e.ToTable("structure_tech");
+            e.HasKey(t => new
+            {
+                t.GuildId,
+                t.WarId,
+                t.StructureId,
+            });
+            e.HasOne<Structure>()
+                .WithMany()
+                .HasForeignKey(t => new
+                {
+                    t.GuildId,
+                    t.WarId,
+                    t.StructureId,
+                })
+                .OnDelete(DeleteBehavior.NoAction);
+        });
+
+        // No foreign keys, so that the server can drop the partition of a war alone.
+        model.Entity<StructureTechChange>(e =>
+        {
+            e.ToTable("structure_tech_changes");
+            e.HasKey(t => new
+            {
+                t.GuildId,
+                t.WarId,
+                t.StructureId,
+                t.ObservedAt,
+            });
         });
     }
 }

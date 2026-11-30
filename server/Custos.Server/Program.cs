@@ -7,6 +7,7 @@ using Custos.Server.Events;
 using Custos.Server.Mcp;
 using Custos.Server.Pins;
 using Custos.Server.Pins.Stockpiles;
+using Custos.Server.Pins.Tech;
 using Custos.Server.Storage;
 using Custos.Server.Telemetry;
 
@@ -58,6 +59,7 @@ builder.Services.AddScoped<GuildRecords>();
 
 // The pin workflows, one line for each. See server/README.md, "Pin workflows".
 builder.Services.AddPinWorkflow<StockpileWorkflow>();
+builder.Services.AddPinWorkflow<TechWorkflow>();
 
 // The migrator must start first: hosted services start in the order of registration.
 builder.Services.AddHostedService<DatabaseMigrator>();

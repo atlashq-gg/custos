@@ -205,3 +205,37 @@ public sealed class MapItem
     public required float X { get; init; }
     public required float Y { get; init; }
 }
+
+/// <summary>Current state. One row for each structure with tech (<see
+/// cref="Pins.Tech.TechWorkflow"/>).</summary>
+public sealed class StructureTech
+{
+    public required long GuildId { get; init; }
+    public required Guid WarId { get; init; }
+    public required Guid StructureId { get; init; }
+
+    /// <summary>The ID of the tech version of the progress, or <c>null</c> when no version
+    /// matched.</summary>
+    public string? Version { get; set; }
+
+    /// <summary>The progress of each tech item in percent, in the order of the file.</summary>
+    public required short[] Progress { get; set; }
+
+    public required DateTimeOffset ObservedAt { get; set; }
+    public required DateTimeOffset LastSeenAt { get; set; }
+    public required byte[] ContentHash { get; set; }
+}
+
+/// <summary>History. One row for each change of the tech of a structure. One partition for each
+/// war.</summary>
+public sealed class StructureTechChange
+{
+    public required long GuildId { get; init; }
+    public required Guid WarId { get; init; }
+    public required Guid StructureId { get; init; }
+    public required DateTimeOffset ObservedAt { get; init; }
+    public required DateTimeOffset LastSeenAt { get; set; }
+    public required Guid UploadId { get; init; }
+    public string? Version { get; init; }
+    public required short[] Progress { get; init; }
+}
