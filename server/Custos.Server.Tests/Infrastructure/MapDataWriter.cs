@@ -9,6 +9,8 @@ namespace Custos.Server.Tests.Infrastructure;
 /// <param name="Reserves">The reserve stockpiles and their entries.</param>
 /// <param name="WithInitial">The item has <c>InitalMapItemDetails</c> too, with the same
 /// members, and a <c>RenderState</c>.</param>
+/// <param name="Values">The member <c>Values</c> of the details, for example the tech of a bunker
+/// base.</param>
 internal sealed record Pinned(
     string Region,
     float X,
@@ -17,7 +19,8 @@ internal sealed record Pinned(
     DateTimeOffset LastUpdated,
     (string Member, string CodeName, short Quantity)[] Public,
     (string Name, (string Member, string CodeName, short Quantity)[] Entries)[]? Reserves = null,
-    bool WithInitial = false
+    bool WithInitial = false,
+    byte[]? Values = null
 );
 
 /// <summary>
@@ -88,7 +91,7 @@ internal static class MapDataWriter
     }
 
     private static byte[] Details(Pinned item) =>
-        Properties(
+        Properties([
             Int("Flags", 128),
             Struct("StockpileInfo", "MapDetailStockpileInfo", StockpileInfo(item.Public)),
             StructArray(
@@ -107,8 +110,9 @@ internal static class MapDataWriter
                     ),
                 ]
             ),
-            StructArray("RefineryStorages", "MapDetailRefineryStorage", [])
-        );
+            StructArray("RefineryStorages", "MapDetailRefineryStorage", []),
+            .. item.Values is null ? [] : new[] { ByteArray("Values", item.Values) },
+        ]);
 
     private static byte[] StockpileInfo(
         (string Member, string CodeName, short Quantity)[] entries
@@ -157,6 +161,15 @@ internal static class MapDataWriter
             ]
         );
     }
+
+    /// <summary>An array of raw bytes. The reader knows it from its size: 4 + the count.</summary>
+    public static byte[] ByteArray(string name, byte[] values) =>
+        Property(
+            name,
+            "ArrayProperty",
+            String("ByteProperty"),
+            [.. Int32(values.Length), .. values]
+        );
 
     public static byte[] Int(string name, int value) =>
         Property(name, "IntProperty", [], Int32(value));

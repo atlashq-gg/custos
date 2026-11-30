@@ -205,7 +205,7 @@ The development realm has the optional client scopes `custos:read` and `custos:w
 
 ## Events
 
-When an upload changes a stockpile, the server publishes an event to the event broker. The contract is [optio/docs/producers.md](../optio/docs/producers.md), and the decision is [ADR 0007](../docs/adr/0007-a-broker-carries-domain-events.md).
+When an upload changes a stockpile or unlocks a tech item, the server publishes an event to the event broker. The contract is [optio/docs/producers.md](../optio/docs/producers.md), and the decision is [ADR 0007](../docs/adr/0007-a-broker-carries-domain-events.md).
 
 - Without `ConnectionStrings:events`, the server publishes no events.
 - The server publishes after the commit of the upload, with the JetStream publish of NATS. The subject is `events.custos.<guild>.stockpile.changed`.
@@ -228,6 +228,18 @@ An event of the type `stockpile.changed` has these members in `data`, after `pol
 | `observed_at` | The time of the change in the game, from the file. |
 
 The `time` of the event is the time when the server received the upload. The text gives the most important change first. An entry that goes to 0 comes first, then the largest change in crates. A decrease comes before an increase of the same size. A loose entry counts as its quantity divided by the crate size of the catalog. When only an entry with the quantity 0 changed, the server publishes no event.
+
+### Bunker tech
+
+The tech workflow publishes `bunker.tech.changed` when a tech item of a structure reaches 100 %, for example the Advanced Bunker of a bunker base. Build progress below 100 % gives no event, and a drop gives no event. The first sighting of a structure gives no event. Only the progress of the same tech version compares. The policy and the guilds are as for `stockpile.changed`.
+
+| Member | Content |
+|---|---|
+| `message.text` | The label and the unlocked items, for example `Fort Barley Bunker Base: tech unlocked: Advanced Bunker`. |
+| `message.reference` | `tech:<structure ID>`. |
+| `guild_id`, `origin_guild`, `structure_id`, `structure_label`, `war`, `observed_at` | As for `stockpile.changed`. |
+| `version` | The tech version of the structure, for example `fort_base.1`, or `null` when no version matched. |
+| `unlocked` | The names of the items that reached 100 %. |
 
 ## Pin workflows
 
@@ -256,6 +268,16 @@ To add a workflow:
 
 `find_structures` shows the section of each workflow in `details`, by the name of the workflow. A structure without a section has no `details`.
 
+### Tech
+
+The tech workflow ([Pins/Tech/](Custos.Server/Pins/Tech/)) reads `Values` of a bunker base (`FortBaseT1` to `FortBaseT3`). `Values` holds the progress of each tech item in percent, in the order of the tech tree. An item at 100 % is unlocked.
+
+- A tech version gives the names of the items in the order of `Values`, for example `fort_base.1` with 11 items. [TechVersions.cs](Custos.Server/Pins/Tech/TechVersions.cs) holds the versions.
+- The server stores the progress by index, with the ID of the version. It reads a row with the version of the row, never with the newest version. Thus old rows stay readable after a game update changes the tech.
+- A version never changes after a release. For a game update, add a new version with the first war number that has the new tech. For a pin, the server uses the newest version of its code name with the same count of items. The first war of that version must not be after the war of the upload.
+- When no version matches, the server stores the progress with no version, and the metric `custos.pins.unknown_versions` counts the pin. The items then show as `tech 1`, `tech 2`, and so on.
+- In `find_structures`, `details.tech` holds `version` and `items`, each with `name` and `progress`.
+
 ## Storage
 
 The server keeps the parsed data in PostgreSQL. It applies its migrations when it starts. Issue #1 holds the design ("Extension: guild storage in `server/`").
@@ -264,7 +286,7 @@ The server keeps the parsed data in PostgreSQL. It applies its migrations when i
 - `guild_settings` holds the settings document of each guild as `jsonb` ([Guild settings](#guild-settings)).
 - `structures` has `generated_label` and `label` ([Structure labels](#structure-labels)). A unique index on `lower(coalesce(label, generated_label))` keeps the label that shows unique in one guild and one war.
 - `map_regions`, `map_places`, and `map_items` hold the map data of each region for each war. They are reference data, as `wars` is.
-- The current state is in `structures`, `stockpiles`, and `stockpile_entries`. The history is in `structure_changes` and `stockpile_changes`. The history keeps a change, not a sighting: for equal content, the server only moves `last_seen_at`. Data that is not newer than the last sighting changes nothing.
+- The current state is in `structures`, `stockpiles`, and `stockpile_entries`. The history is in `structure_changes` and `stockpile_changes`. The tech of a structure is in `structure_tech` and `structure_tech_changes` ([Tech](#tech)). The history keeps a change, not a sighting: for equal content, the server only moves `last_seen_at`. Data that is not newer than the last sighting changes nothing.
 - The ID of a structure is a UUID version 5 of the shard, the war, the region, and the coordinates as exact float32. The ID of a stockpile is a UUID version 5 of the structure and the name. Thus each guild calculates the same IDs ([EntityIds.cs](Custos.Server/Storage/EntityIds.cs)).
 - The server keeps a public stockpile only when it has entries, or when the server already knows it.
 - The server ignores a pinned item with `LastUpdated` before the start of the war.
@@ -307,6 +329,7 @@ The server sends traces, metrics, and logs through OpenTelemetry. It exports the
 | `custos.upload.parse.duration` | `s` | The time to parse the map data file. |
 | `custos.discord.request.duration` | `s` | The requests of the bot to the REST API of Discord, with the tag `outcome`: `ok`, `client_error`, `rate_limited` (`429`), `server_error` (`5xx`), or `error` (no answer). |
 | `custos.war_api.answers` | `{answer}` | The requests to the war API, with the tag `outcome`: `fresh`, `stale` (the server used the last answer), or `none`. |
+| `custos.pins.unknown_versions` | `{pin}` | The pins whose values match no known version of their structure, with the tag `workflow`, for example `tech`. Add a version for a game update when this count grows. |
 
 The health checks have tags. `/health/alive` runs the checks with the tag `live`, and `/health/ready` the checks with the tag `ready`. `ready` holds the database only.
 

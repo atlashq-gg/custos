@@ -186,7 +186,8 @@ public sealed class SearchTools(
             + "crate, and pallet_size is the number in one pallet. Filters: structures (ID or part "
             + "of a label), structure_categories, "
             + "items (code name or name), and stockpiles (ID, part of a name, or public). war is a "
-            + "war number, and the default is the current war."
+            + "war number, and the default is the current war. details holds more data of some "
+            + "structures: tech gives the progress of each tech item in percent (100 is unlocked)."
     )]
     public Task<CallToolResult> FindStructures(
         [Description("The ID of the Discord guild.")] string guild_id,
