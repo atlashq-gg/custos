@@ -239,6 +239,19 @@ A scheduled query has these rules:
 - A scheduled query needs the [grant](#grant) of the user. With no grant, the create fails after the user accepts, and Optio sends the link of the grant to the user in a direct message.
 - The table `schedules` keeps the approved tools in the column `approved_tools`.
 
+### Schedule commands
+
+A member lists, views, and cancels the own schedules in a guild with `/optio schedules` in Discord. Each reply is ephemeral.
+
+| Command | Result |
+|---|---|
+| `schedules list` | The active schedules of the member in this guild, by the next run, 20 at most. |
+| `schedules view id:S` | The full schedule: the kind, the text or question, the repeat, the time zone, the next run, the last run and its outcome, the targets, and the approved tools. |
+| `schedules cancel id:S` | Cancels the schedule, with no question, because the command is an explicit action of the owner. |
+
+- A member in a [timeout](#moderation) can also use these commands.
+- Each cancel writes an audit line to the log, also a cancel with `optio_schedule_cancel`.
+
 ## Grant
 
 A scheduled query runs when its user is not there. Optio then needs a lasting grant of the user ([ADR 0009](../docs/adr/0009-optio-keeps-an-offline-grant-of-the-user.md)). Optio uses the grant only for the scheduled queries of the user.
@@ -268,6 +281,10 @@ A moderator of Optio in a guild is an administrator, or a member with a role in 
 | `timeout set user:@U [seconds] [reason]` | Gives the member a timeout in Optio. With no `seconds`, the timeout has no end: it stays until a moderator removes it. A new timeout replaces the earlier one. |
 | `timeout remove user:@U` | Removes the timeout of the member. |
 | `timeout list` | The members of the guild in a timeout of Optio, with the end and the reason of each. |
+| `schedules list [user:@U]` | The active schedules of the guild, or of one member, with the owner of each, 20 at most. |
+| `schedules search text:T` | The active schedules whose text or question holds `T`, or whose targets hold a channel, a role, or a member whose name holds `T`. A member name must start with `T`. Case does not matter. |
+| `schedules view id:S` | The full schedule, with its owner. |
+| `schedules cancel id:S reason:R` | Cancels the schedule. The owner gets a direct message with the schedule and the reason. The message does not name the moderator. |
 
 - A member in a timeout cannot ask Optio and cannot make a schedule. The schedules of the member stay, but they do not run.
 - A timeout of the member in Discord (`communication_disabled_until`) applies in Optio too. Optio reads it at each query, schedule creation, and run.

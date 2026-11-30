@@ -128,9 +128,14 @@ public sealed class ModerationTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(command.Name, Is.EqualTo("optiomod"));
+            // A moderator is not always an administrator: Discord shows the command to each
+            // member.
+            Assert.That(command.DefaultGuildPermissions, Is.EqualTo(default(NetCord.Permissions)));
             Assert.That(
                 handlers.Select(h => h.GetCustomAttribute<SubSlashCommandAttribute>()!.Name),
-                Is.EquivalentTo(new[] { "set", "remove", "list" })
+                Is.EquivalentTo(
+                    new[] { "set", "remove", "list", "list", "search", "view", "cancel" }
+                )
             );
             foreach (var handler in handlers)
             {

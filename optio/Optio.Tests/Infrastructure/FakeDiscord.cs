@@ -73,7 +73,12 @@ internal sealed class FakeMessenger : IDiscordMessenger
         ulong guild,
         string query,
         CancellationToken cancellationToken
-    ) => Task.FromResult<IReadOnlyList<MemberName>>([new MemberName(FakeMembers.Owner, "Owen")]);
+    ) =>
+        Task.FromResult<IReadOnlyList<MemberName>>(
+            "Owen".StartsWith(query, StringComparison.OrdinalIgnoreCase)
+                ? [new MemberName(FakeMembers.Owner, "Owen")]
+                : []
+        );
 
     public bool DirectFails { get; set; }
 

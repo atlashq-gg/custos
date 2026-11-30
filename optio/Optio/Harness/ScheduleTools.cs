@@ -76,8 +76,11 @@ internal static class ScheduleTools
         return await work(scope.ServiceProvider.GetRequiredService<ScheduleStore>());
     }
 
+    /// <summary>The name of a kind: <c>reminder</c> or <c>query</c>.</summary>
+    internal static string KindName(ScheduleKind kind) => Kinds.First(k => k.Value == kind).Key;
+
     /// <summary>The repeat as a text for the user, for example <c>each 6 hours</c>.</summary>
-    private static string RepeatText(ScheduleRepeat repeat, int? hours) =>
+    internal static string RepeatText(ScheduleRepeat repeat, int? hours) =>
         repeat switch
         {
             ScheduleRepeat.Daily => "daily",
@@ -121,7 +124,7 @@ internal static class ScheduleTools
         return new
         {
             schedule_id = row.Id,
-            kind = Kinds.First(k => k.Value == row.Kind).Key,
+            kind = KindName(row.Kind),
             text = row.Text,
             next_run = row.NextRun.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture),
             next_run_local = local.ToString("yyyy-MM-ddTHH:mm:sszzz", CultureInfo.InvariantCulture),
@@ -638,7 +641,7 @@ internal static class ScheduleTools
             if (ToolJson.Text(arguments, IdArgument) is not { } id)
                 return Error("Give the schedule ID.");
             var cancelled = await WithStoreAsync(scopes, store =>
-                store.CancelAsync(user.Guild, user.User, id, cancellationToken)
+                store.CancelAsync(user.Guild, user.User, id, user.User, cancellationToken)
             );
             return cancelled
                 ? new("Cancelled.")
