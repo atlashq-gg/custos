@@ -315,6 +315,25 @@ The `time` of the event is the time when the server received the upload. The tex
 
 The targets are the targets of the guild of the policy. Without its own targets for the stockpile, the guild gets the targets of the guild of the upload, as for the labels. When only an entry with the quantity 0 changed, the server publishes no event.
 
+### Stockpile levels
+
+A target with a minimum ([Stockpile targets](#stockpile-targets)) also gives events of the level of its entry. An entry is low when its total is below the minimum. An entry that the stockpile does not hold has the total 0. The server compares the totals before and after the change, after the `stockpile.changed` event of the same change:
+
+- `stockpile.low` when one or more entries become low. The text lists all low entries of the stockpile, the new ones first.
+- `stockpile.restocked` when no entry becomes low, and one or more entries go back to the minimum. The text lists those entries, then the entries that are still low.
+- A change inside the low range, a new stockpile, and a change of the targets give no level event.
+
+Both types have the members of `stockpile.changed`, with these differences:
+
+| Member | Content |
+|---|---|
+| `message.text` | The first line holds the label, the stockpile, and `below the minimum` or `restocked`. Each next line gives one entry with its total and its minimum, for example `Rifle crates (30/40, low!)` or `Rifle crates (45/40)`. The limits are `ChangeTextMaxChanges` and `ChangeTextMaxLength`, as for `stockpile.changed`. |
+| `message.reference` | `stockpile.low:<stockpile ID>`, for both types. Thus a `stockpile.restocked` event replaces the `stockpile.low` message of the stockpile in Custos, and a `stockpile.changed` event does not. |
+| `low` | The entries below the minimum after the change. Each has `code_name`, `crated`, `name`, `total`, and `minimum`. |
+| `restocked` | The entries that went back to the minimum, with the same members. Empty for `stockpile.low`. |
+
+The targets are the same as for `stockpile.changed`. The kind of the message is `event`. Issue #178 adds a kind for a message that needs attention.
+
 ### Bunker tech
 
 The tech workflow publishes `bunker.tech.changed` when a tech item of a structure reaches 100 %, for example the Advanced Bunker of a bunker base. Build progress below 100 % gives no event, and a drop gives no event. The first sighting of a structure gives no event. Only the progress of the same tech version compares. The policy and the guilds are as for `stockpile.changed`.

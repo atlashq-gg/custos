@@ -20,7 +20,7 @@ internal sealed record StockpileDiff(
 );
 
 /// <summary>The data of an event of the type <c>stockpile.changed</c>.</summary>
-internal sealed record StockpileChangedData(
+internal record StockpileChangedData(
     EventPolicy Policy,
     EventMessage Message,
     string GuildId,
@@ -33,10 +33,28 @@ internal sealed record StockpileChangedData(
     DateTimeOffset ObservedAt
 ) : EventData(Policy, Message);
 
+/// <summary>The data of an event of the type <see cref="LevelText.LowType"/> or <see
+/// cref="LevelText.RestockedType"/>: the members of <see cref="StockpileChangedData"/> with the
+/// message of the levels, the entries below the minimum, and the entries that went back to the
+/// minimum.</summary>
+internal sealed record StockpileLevelData : StockpileChangedData
+{
+    public StockpileLevelData(StockpileChangedData changed, LevelChange level)
+        : base(changed)
+    {
+        Low = level.Low;
+        Restocked = level.Restocked;
+    }
+
+    public IReadOnlyList<StockLevel> Low { get; }
+    public IReadOnlyList<StockLevel> Restocked { get; }
+}
+
 /// <summary>
 /// Makes the events of the stockpile changes of an upload, after its commit, for each guild of the
 /// <see cref="Audience"/>. The text holds the labels that the guild sees, and ranks the changes by
-/// the targets of the guild, else by the targets of the guild of the upload, as the labels.
+/// the targets of the guild, else by the targets of the guild of the upload, as the labels. A
+/// change of the levels of the targets also gives an event of <see cref="LevelText"/>.
 /// </summary>
 internal sealed class StockpileEvents(
     EventAudience audience,
@@ -95,24 +113,45 @@ internal sealed class StockpileEvents(
             options.Value.ChangeTextMaxChanges,
             options.Value.ChangeTextMaxLength
         );
+        // Without a change of a quantity, no level changes either.
         if (text is null)
             return;
 
-        publisher.Publish(
-            Type,
-            upload.ReceivedAt,
-            new StockpileChangedData(
-                reader.Policy,
-                new EventMessage(text, $"stockpile:{diff.StockpileId}"),
-                reader.Id,
-                found.OriginId,
-                diff.StockpileId.ToString(),
-                name,
-                diff.StructureId.ToString(),
-                label,
-                found.War,
-                diff.ObservedAt
-            )
+        var changed = new StockpileChangedData(
+            reader.Policy,
+            new EventMessage(text, $"stockpile:{diff.StockpileId}"),
+            reader.Id,
+            found.OriginId,
+            diff.StockpileId.ToString(),
+            name,
+            diff.StructureId.ToString(),
+            label,
+            found.War,
+            diff.ObservedAt
         );
+        publisher.Publish(Type, upload.ReceivedAt, changed);
+
+        var level = LevelText.Make(
+            label,
+            name,
+            diff.Before,
+            diff.After,
+            entries,
+            catalog,
+            options.Value.ChangeTextMaxChanges,
+            options.Value.ChangeTextMaxLength
+        );
+        if (level is not null)
+            publisher.Publish(
+                level.Type,
+                upload.ReceivedAt,
+                new StockpileLevelData(
+                    changed with
+                    {
+                        Message = new EventMessage(level.Text, $"stockpile.low:{diff.StockpileId}"),
+                    },
+                    level
+                )
+            );
     }
 }

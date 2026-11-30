@@ -166,6 +166,64 @@ public sealed class EventTests
     }
 
     [Test]
+    public async Task Entry_below_and_back_at_the_minimum_gives_a_low_and_a_restocked_event()
+    {
+        using var factory = new CustosFactory(events: _broker.ConnectionString);
+        await using var reader = await _broker.ReadAsync();
+        await UploadAsync(factory, Reader, 50, Seen);
+        await reader.NextAsync();
+        await SetTargetAsync(factory, Reader, 40);
+
+        await UploadAsync(factory, Reader, 30, Seen.AddHours(1));
+        await reader.NextAsync();
+        var low = await reader.NextAsync();
+        await UploadAsync(factory, Reader, 20, Seen.AddHours(2));
+        await reader.NextAsync();
+        Assert.That(await reader.AnyWithinAsync(TimeSpan.FromSeconds(2)), Is.False);
+        await UploadAsync(factory, Reader, 45, Seen.AddHours(3));
+        await reader.NextAsync();
+        var restocked = await reader.NextAsync();
+
+        using var db = factory.CreateDb();
+        var stockpile = await db.Stockpiles.Select(s => s.StockpileId).SingleAsync();
+        using (Assert.EnterMultipleScope())
+        {
+            foreach (var received in new[] { low, restocked })
+            {
+                SpecSchemas.AssertEvent(received.Body);
+                Assert.That(
+                    Message(received).GetProperty("reference").GetString(),
+                    Is.EqualTo($"stockpile.low:{stockpile}")
+                );
+            }
+            Assert.That(
+                low.Subject,
+                Is.EqualTo(EventPublisher.Subject($"{Reader}", LevelText.LowType))
+            );
+            Assert.That(
+                Message(low).GetProperty("text").GetString(),
+                Does.EndWith($", {Stockpile}: below the minimum\nTest Rifle (30/40, low!)")
+            );
+            var entry = low.Body.GetProperty("data").GetProperty("low")[0];
+            Assert.That(entry.GetProperty("code_name").GetString(), Is.EqualTo("RifleC"));
+            Assert.That(entry.GetProperty("total").GetInt32(), Is.EqualTo(30));
+            Assert.That(entry.GetProperty("minimum").GetInt32(), Is.EqualTo(40));
+            Assert.That(
+                restocked.Subject,
+                Is.EqualTo(EventPublisher.Subject($"{Reader}", LevelText.RestockedType))
+            );
+            Assert.That(
+                Message(restocked).GetProperty("text").GetString(),
+                Does.EndWith($", {Stockpile}: restocked\nTest Rifle (45/40)")
+            );
+            Assert.That(
+                restocked.Body.GetProperty("data").GetProperty("restocked").GetArrayLength(),
+                Is.EqualTo(1)
+            );
+        }
+    }
+
+    [Test]
     public async Task Upload_without_a_stockpile_change_gives_no_event()
     {
         using var factory = new CustosFactory(events: _broker.ConnectionString);
@@ -245,6 +303,9 @@ public sealed class EventTests
             );
         Assert.That(result.Refusal, Is.Null);
     }
+
+    private static JsonElement Message(Broker.Received received) =>
+        received.Body.GetProperty("data").GetProperty("message");
 
     private static string?[] Strings(JsonElement array) =>
         [.. array.EnumerateArray().Select(e => e.GetString())];
