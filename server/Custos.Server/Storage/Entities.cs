@@ -239,3 +239,117 @@ public sealed class StructureTechChange
     public string? Version { get; init; }
     public required short[] Progress { get; init; }
 }
+
+/// <summary>
+/// Current state. The targets of a guild for one stockpile in one war (<see
+/// cref="StockpileTargets"/>). The stockpile can be a record of a guild that shares with this
+/// guild, so the row has no foreign key to <see cref="Stockpile"/>.
+/// </summary>
+public sealed class StockpileTargetsRow
+{
+    public required long GuildId { get; init; }
+    public required Guid WarId { get; init; }
+    public required Guid StockpileId { get; init; }
+
+    /// <summary>The entries as JSON (<see cref="StockpileTargets.Json"/>).</summary>
+    public required string Entries { get; set; }
+
+    public required DateTimeOffset UpdatedAt { get; set; }
+
+    /// <summary>The Discord user ID of the last change.</summary>
+    public required long UpdatedBy { get; set; }
+}
+
+/// <summary>Current state. A named list of target entries of a guild. A template stays across
+/// wars.</summary>
+public sealed class TargetTemplate
+{
+    public required long GuildId { get; init; }
+
+    /// <summary>A UUID version 7.</summary>
+    public required Guid TemplateId { get; init; }
+
+    /// <summary>Unique in the guild without regard to case.</summary>
+    public required string Name { get; set; }
+
+    /// <summary>The entries as JSON (<see cref="StockpileTargets.Json"/>).</summary>
+    public required string Entries { get; set; }
+
+    public required DateTimeOffset UpdatedAt { get; set; }
+
+    /// <summary>The Discord user ID of the last change.</summary>
+    public required long UpdatedBy { get; set; }
+}
+
+/// <summary>History. One row for each change of the targets of a stockpile. One partition for
+/// each war.</summary>
+public sealed class StockpileTargetChange
+{
+    public required long GuildId { get; init; }
+    public required Guid WarId { get; init; }
+    public required Guid StockpileId { get; init; }
+
+    /// <summary>A UUID version 7, so the order of the IDs is the order of the changes.</summary>
+    public required Guid ChangeId { get; init; }
+
+    public required DateTimeOffset ChangedAt { get; init; }
+
+    /// <summary>The Discord user ID.</summary>
+    public required long UserId { get; init; }
+
+    /// <summary><c>discord</c> or <c>mcp</c>.</summary>
+    public required string Origin { get; init; }
+
+    /// <summary><c>set</c> or <c>apply</c>.</summary>
+    public required string Action { get; init; }
+
+    /// <summary><c>replace</c> or <c>merge</c>.</summary>
+    public required string Mode { get; init; }
+
+    /// <summary>The template of <c>apply</c>, with its name at the time of the change.</summary>
+    public Guid? TemplateId { get; init; }
+
+    public string? TemplateName { get; init; }
+
+    /// <summary>The entries after the change, as JSON.</summary>
+    public required string Entries { get; init; }
+}
+
+/// <summary>History. One row for each change of a target template. A template stays across wars,
+/// so the table has no partitions.</summary>
+public sealed class TargetTemplateChange
+{
+    public required long GuildId { get; init; }
+    public required Guid TemplateId { get; init; }
+
+    /// <summary>A UUID version 7, so the order of the IDs is the order of the changes.</summary>
+    public required Guid ChangeId { get; init; }
+
+    public required DateTimeOffset ChangedAt { get; init; }
+
+    /// <summary>The Discord user ID.</summary>
+    public required long UserId { get; init; }
+
+    /// <summary><c>discord</c> or <c>mcp</c>.</summary>
+    public required string Origin { get; init; }
+
+    /// <summary><c>create</c>, <c>copy</c>, <c>fork</c>, <c>update</c>, <c>rename</c>, or
+    /// <c>delete</c>.</summary>
+    public required string Action { get; init; }
+
+    /// <summary><c>replace</c> or <c>merge</c> for <c>update</c>.</summary>
+    public string? Mode { get; init; }
+
+    /// <summary>The source of <c>fork</c>.</summary>
+    public Guid? SourceTemplateId { get; init; }
+
+    /// <summary>The source of <c>copy</c>.</summary>
+    public Guid? SourceStockpileId { get; init; }
+
+    /// <summary>The name after the change.</summary>
+    public required string Name { get; init; }
+
+    /// <summary>The entries after the change, as JSON. For <c>delete</c>, the last
+    /// entries.</summary>
+    public required string Entries { get; init; }
+}

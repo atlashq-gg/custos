@@ -26,6 +26,10 @@ public sealed class CustosDbContext(DbContextOptions<CustosDbContext> options) :
     public DbSet<MapItem> MapItems => Set<MapItem>();
     public DbSet<StructureTech> StructureTech => Set<StructureTech>();
     public DbSet<StructureTechChange> StructureTechChanges => Set<StructureTechChange>();
+    public DbSet<StockpileTargetsRow> StockpileTargets => Set<StockpileTargetsRow>();
+    public DbSet<TargetTemplate> TargetTemplates => Set<TargetTemplate>();
+    public DbSet<StockpileTargetChange> StockpileTargetChanges => Set<StockpileTargetChange>();
+    public DbSet<TargetTemplateChange> TargetTemplateChanges => Set<TargetTemplateChange>();
 
     /// <summary>Adds the options that the server and the design-time factory share.</summary>
     public static void Configure(DbContextOptionsBuilder options) =>
@@ -211,6 +215,54 @@ public sealed class CustosDbContext(DbContextOptions<CustosDbContext> options) :
                 t.StructureId,
                 t.ObservedAt,
             });
+        });
+
+        model.Entity<StockpileTargetsRow>(e =>
+        {
+            e.ToTable("stockpile_targets");
+            e.HasKey(t => new
+            {
+                t.GuildId,
+                t.WarId,
+                t.StockpileId,
+            });
+            e.Property(t => t.Entries).HasColumnType("jsonb");
+            e.HasOne<War>()
+                .WithMany()
+                .HasForeignKey(t => t.WarId)
+                .OnDelete(DeleteBehavior.NoAction);
+        });
+
+        // The migration adds the unique index on lower(name).
+        model.Entity<TargetTemplate>(e =>
+        {
+            e.HasKey(t => new { t.GuildId, t.TemplateId });
+            e.Property(t => t.Entries).HasColumnType("jsonb");
+        });
+
+        // No foreign keys, so that the server can drop the partition of a war alone.
+        model.Entity<StockpileTargetChange>(e =>
+        {
+            e.HasKey(c => new
+            {
+                c.GuildId,
+                c.WarId,
+                c.StockpileId,
+                c.ChangeId,
+            });
+            e.Property(c => c.Entries).HasColumnType("jsonb");
+        });
+
+        // No foreign key, so that the history of a template stays after its delete.
+        model.Entity<TargetTemplateChange>(e =>
+        {
+            e.HasKey(c => new
+            {
+                c.GuildId,
+                c.TemplateId,
+                c.ChangeId,
+            });
+            e.Property(c => c.Entries).HasColumnType("jsonb");
         });
     }
 }

@@ -120,7 +120,8 @@ The document:
   "Access": {
     "ReportRoleIds": [],
     "ReadRoleIds": ["111111111111111111"],
-    "LabelRoleIds": ["222222222222222222"]
+    "LabelRoleIds": ["222222222222222222"],
+    "TargetRoleIds": ["222222222222222222"]
   },
   "Sharing": {
     "ReadGuildIds": ["333333333333333333"]
@@ -133,6 +134,7 @@ The document:
 | `Access.ReportRoleIds` | The roles that can upload. Empty: each member of the guild. |
 | `Access.ReadRoleIds` | The roles that can read the records of the guild. Empty: an administrator only. |
 | `Access.LabelRoleIds` | The roles that can change the label of a structure. Empty: an administrator only. |
+| `Access.TargetRoleIds` | The roles that can change the targets of a stockpile and the target templates ([Stockpile targets](#stockpile-targets)). Empty: an administrator only. |
 | `Sharing.ReadGuildIds` | The other guilds that can read the records of this guild. |
 
 - An administrator is the guild owner, or a member with the Administrator permission. An administrator has each kind of access.
@@ -157,6 +159,18 @@ The map data holds no name for a structure. The server generates a label for eac
 `/custos label` changes a label. The option `structure` has autocomplete on the labels of the current war. Without the option `label`, the generated label shows again. The command needs the access `label` ([Guild settings](#guild-settings)).
 
 A user label has 1 to 64 characters: letters, digits, spaces, and `-` `'` `.` `,` `(` `)` `/` `&` `+`. A label goes into Discord messages and into the context of an LLM, so the server refuses other characters. A change of a label is not a change of the structure: the history does not record it. The server writes one audit line to the log for each change.
+
+## Stockpile targets
+
+A guild sets targets for the entries of a stockpile, and keeps named templates of targets. Issue #63 holds the design.
+
+- A target names one entry: the code name of the [catalog](catalog/README.md), loose or crated. It has a minimum, a priority rank, or both. Rank 1 comes first. The server refuses a code name that the catalog does not hold, a minimum or a rank below 1, and an entry that comes two times.
+- A change has the mode `replace` or `merge`. With `replace`, the entries of the change are the full list. With `merge`, an entry of the change replaces the same entry, and the other entries stay. An entry without a minimum and a rank removes the entry.
+- Each guild keeps its own targets, also for a stockpile that it reads through sharing ([Guilds](#guilds)). The stockpile ID includes the war, so the targets of a stockpile end with the war.
+- A template is a named list of entries of the guild. It stays across wars. A user makes a template from a list of entries, from the targets of a stockpile (copy), or from another template (fork). The name follows the rules of a user label ([Structure labels](#structure-labels)), and it is unique in the guild without regard to case.
+- A user applies a template to a stockpile with the mode `replace` or `merge`. A later change or delete of the template does not change the stockpile.
+- The history records each change of the targets of a stockpile and of a template. A row holds the time, the Discord user, the origin, the action, the mode, the template, and the entries after the change. The history of a template stays after its delete. The server also writes one audit line to the log for each change.
+- A change needs the access `targets` ([Guild settings](#guild-settings)).
 
 ## MCP endpoint
 
@@ -285,8 +299,9 @@ The tech workflow ([Pins/Tech/](Custos.Server/Pins/Tech/)) reads `Values` of a b
 
 The server keeps the parsed data in PostgreSQL. It applies its migrations when it starts. Issue #1 holds the design ("Extension: guild storage in `server/`").
 
-- `guild_id`, then `war_id`, start the key of each table of guild data. `wars` and `guild_settings` are the tables without `war_id`. `wars` is the only table without `guild_id`.
+- `guild_id`, then `war_id`, start the key of each table of guild data. `wars`, `guild_settings`, `target_templates`, and `target_template_changes` are the tables without `war_id`. `wars` is the only table without `guild_id`.
 - `guild_settings` holds the settings document of each guild as `jsonb` ([Guild settings](#guild-settings)).
+- `stockpile_targets` and `target_templates` hold the target entries as `jsonb` ([Stockpile targets](#stockpile-targets)). `stockpile_targets` has no foreign key to `stockpiles`, because the stockpile can be a record of another guild. A unique index on `lower(name)` keeps a template name unique in one guild. The history is in `stockpile_target_changes`, with one partition for each war, and in `target_template_changes`, without partitions, because a template stays across wars.
 - `structures` has `generated_label` and `label` ([Structure labels](#structure-labels)). A unique index on `lower(coalesce(label, generated_label))` keeps the label that shows unique in one guild and one war.
 - `map_regions`, `map_places`, and `map_items` hold the map data of each region for each war. They are reference data, as `wars` is.
 - The current state is in `structures`, `stockpiles`, and `stockpile_entries`. The history is in `structure_changes` and `stockpile_changes`. The tech of a structure is in `structure_tech` and `structure_tech_changes` ([Tech](#tech)). The history keeps a change, not a sighting: for equal content, the server only moves `last_seen_at`. Data that is not newer than the last sighting changes nothing.

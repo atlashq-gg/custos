@@ -259,6 +259,102 @@ namespace Custos.Server.Storage.Migrations
                     b.ToTable("stockpile_entries", (string)null);
                 });
 
+            modelBuilder.Entity("Custos.Server.Storage.StockpileTargetChange", b =>
+                {
+                    b.Property<long>("GuildId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("guild_id");
+
+                    b.Property<Guid>("WarId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("war_id");
+
+                    b.Property<Guid>("StockpileId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("stockpile_id");
+
+                    b.Property<Guid>("ChangeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("change_id");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("action");
+
+                    b.Property<DateTimeOffset>("ChangedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("changed_at");
+
+                    b.Property<string>("Entries")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("entries");
+
+                    b.Property<string>("Mode")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("mode");
+
+                    b.Property<string>("Origin")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("origin");
+
+                    b.Property<Guid?>("TemplateId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("template_id");
+
+                    b.Property<string>("TemplateName")
+                        .HasColumnType("text")
+                        .HasColumnName("template_name");
+
+                    b.Property<long>("UserId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("GuildId", "WarId", "StockpileId", "ChangeId")
+                        .HasName("pk_stockpile_target_changes");
+
+                    b.ToTable("stockpile_target_changes", (string)null);
+                });
+
+            modelBuilder.Entity("Custos.Server.Storage.StockpileTargetsRow", b =>
+                {
+                    b.Property<long>("GuildId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("guild_id");
+
+                    b.Property<Guid>("WarId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("war_id");
+
+                    b.Property<Guid>("StockpileId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("stockpile_id");
+
+                    b.Property<string>("Entries")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("entries");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<long>("UpdatedBy")
+                        .HasColumnType("bigint")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("GuildId", "WarId", "StockpileId")
+                        .HasName("pk_stockpile_targets");
+
+                    b.HasIndex("WarId")
+                        .HasDatabaseName("ix_stockpile_targets_war_id");
+
+                    b.ToTable("stockpile_targets", (string)null);
+                });
+
             modelBuilder.Entity("Custos.Server.Storage.Structure", b =>
                 {
                     b.Property<long>("GuildId")
@@ -451,6 +547,100 @@ namespace Custos.Server.Storage.Migrations
                     b.ToTable("structure_tech_changes", (string)null);
                 });
 
+            modelBuilder.Entity("Custos.Server.Storage.TargetTemplate", b =>
+                {
+                    b.Property<long>("GuildId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("guild_id");
+
+                    b.Property<Guid>("TemplateId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("template_id");
+
+                    b.Property<string>("Entries")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("entries");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("name");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<long>("UpdatedBy")
+                        .HasColumnType("bigint")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("GuildId", "TemplateId")
+                        .HasName("pk_target_templates");
+
+                    b.ToTable("target_templates", (string)null);
+                });
+
+            modelBuilder.Entity("Custos.Server.Storage.TargetTemplateChange", b =>
+                {
+                    b.Property<long>("GuildId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("guild_id");
+
+                    b.Property<Guid>("TemplateId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("template_id");
+
+                    b.Property<Guid>("ChangeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("change_id");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("action");
+
+                    b.Property<DateTimeOffset>("ChangedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("changed_at");
+
+                    b.Property<string>("Entries")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("entries");
+
+                    b.Property<string>("Mode")
+                        .HasColumnType("text")
+                        .HasColumnName("mode");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("name");
+
+                    b.Property<string>("Origin")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("origin");
+
+                    b.Property<Guid?>("SourceStockpileId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("source_stockpile_id");
+
+                    b.Property<Guid?>("SourceTemplateId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("source_template_id");
+
+                    b.Property<long>("UserId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("GuildId", "TemplateId", "ChangeId")
+                        .HasName("pk_target_template_changes");
+
+                    b.ToTable("target_template_changes", (string)null);
+                });
+
             modelBuilder.Entity("Custos.Server.Storage.Upload", b =>
                 {
                     b.Property<long>("GuildId")
@@ -581,6 +771,16 @@ namespace Custos.Server.Storage.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_stockpile_entries_stockpiles_guild_id_war_id_stockpile_id");
+                });
+
+            modelBuilder.Entity("Custos.Server.Storage.StockpileTargetsRow", b =>
+                {
+                    b.HasOne("Custos.Server.Storage.War", null)
+                        .WithMany()
+                        .HasForeignKey("WarId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("fk_stockpile_targets_wars_war_id");
                 });
 
             modelBuilder.Entity("Custos.Server.Storage.Structure", b =>
