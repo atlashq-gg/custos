@@ -166,7 +166,7 @@ public sealed class McpEndpointTests
             );
             Assert.That(
                 items[1].GetProperty("access").EnumerateArray().Select(a => a.GetString()),
-                Is.EqualTo(new[] { "admin", "label", "read", "report" })
+                Is.EqualTo(new[] { "admin", "label", "read", "report", "targets" })
             );
             Assert.That(
                 items[0].GetProperty("shared_by")[0].GetProperty("guild_id").GetString(),

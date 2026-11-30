@@ -37,7 +37,8 @@ public sealed record GuildSettings
 
     /// <summary>
     /// Reads and examines a document for the guild <paramref name="guildId"/>. The result has the
-    /// settings, or the reason for the refusal. A list keeps each ID one time.
+    /// settings, or the reason for the refusal. A list keeps each ID one time
+    /// (<see cref="SnowflakeListConverter"/>).
     /// </summary>
     public static GuildSettingsResult Parse(string json, ulong guildId)
     {
@@ -66,17 +67,13 @@ public sealed record GuildSettings
         if (settings is null)
             return GuildSettingsResult.Refused("The document is empty.");
 
+        var access = settings.Access;
         var lists = new (string Name, IReadOnlyList<ulong> Ids)[]
         {
-            (
-                $"{nameof(Access)}.{nameof(AccessSettings.ReportRoleIds)}",
-                settings.Access.ReportRoleIds
-            ),
-            ($"{nameof(Access)}.{nameof(AccessSettings.ReadRoleIds)}", settings.Access.ReadRoleIds),
-            (
-                $"{nameof(Access)}.{nameof(AccessSettings.LabelRoleIds)}",
-                settings.Access.LabelRoleIds
-            ),
+            (Member(nameof(AccessSettings.ReportRoleIds)), access.ReportRoleIds),
+            (Member(nameof(AccessSettings.ReadRoleIds)), access.ReadRoleIds),
+            (Member(nameof(AccessSettings.LabelRoleIds)), access.LabelRoleIds),
+            (Member(nameof(AccessSettings.TargetRoleIds)), access.TargetRoleIds),
             (
                 $"{nameof(Sharing)}.{nameof(SharingSettings.ReadGuildIds)}",
                 settings.Sharing.ReadGuildIds
@@ -100,21 +97,9 @@ public sealed record GuildSettings
             );
         }
 
-        return GuildSettingsResult.Accepted(
-            settings with
-            {
-                Access = new AccessSettings
-                {
-                    ReportRoleIds = [.. settings.Access.ReportRoleIds.Distinct()],
-                    ReadRoleIds = [.. settings.Access.ReadRoleIds.Distinct()],
-                    LabelRoleIds = [.. settings.Access.LabelRoleIds.Distinct()],
-                },
-                Sharing = new SharingSettings
-                {
-                    ReadGuildIds = [.. settings.Sharing.ReadGuildIds.Distinct()],
-                },
-            }
-        );
+        return GuildSettingsResult.Accepted(settings);
+
+        static string Member(string name) => $"{nameof(Access)}.{name}";
     }
 }
 
@@ -128,6 +113,10 @@ public sealed record AccessSettings
 
     /// <summary>The roles that can change a label. Empty: an administrator only.</summary>
     public IReadOnlyList<ulong> LabelRoleIds { get; init; } = [];
+
+    /// <summary>The roles that can change the targets of a stockpile and the target templates.
+    /// Empty: an administrator only.</summary>
+    public IReadOnlyList<ulong> TargetRoleIds { get; init; } = [];
 }
 
 public sealed record SharingSettings
@@ -146,7 +135,8 @@ public sealed record GuildSettingsResult(GuildSettings? Settings, string? Refusa
 
 /// <summary>
 /// A list of Discord IDs (snowflakes) as strings of 17 to 20 digits. A number is not an ID here,
-/// because JSON numbers lose the precision of a snowflake in many clients.
+/// because JSON numbers lose the precision of a snowflake in many clients. The list keeps each ID
+/// one time.
 /// </summary>
 internal sealed class SnowflakeListConverter : JsonConverter<IReadOnlyList<ulong>>
 {
@@ -172,7 +162,7 @@ internal sealed class SnowflakeListConverter : JsonConverter<IReadOnlyList<ulong
             }
             ids.Add(id);
         }
-        return ids;
+        return [.. ids.Distinct()];
     }
 
     public override void Write(

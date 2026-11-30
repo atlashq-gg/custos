@@ -55,6 +55,7 @@ builder.Services.AddScoped<WarRegistry>();
 builder.Services.AddScoped<UploadStore>();
 builder.Services.AddScoped<WarMaps>();
 builder.Services.AddScoped<StructureLabels>();
+builder.Services.AddScoped<StockpileTargets>();
 builder.Services.AddScoped<GuildRecords>();
 
 // The pin workflows, one line for each. See server/README.md, "Pin workflows".

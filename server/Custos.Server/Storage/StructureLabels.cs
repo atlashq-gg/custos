@@ -200,15 +200,16 @@ public sealed partial class StructureLabels(
 
     /// <summary>
     /// The reason to refuse a user label, or <c>null</c>. A label goes into Discord messages and
-    /// into the context of an LLM, so it permits letters, digits, spaces, and few signs.
+    /// into the context of an LLM, so it permits letters, digits, spaces, and few signs. A
+    /// template name has the same rules, and <paramref name="noun"/> names it in the reason.
     /// </summary>
-    public static string? Refusal(string label)
+    public static string? Refusal(string label, string noun = "label")
     {
         if (label.Length > MaxLength)
-            return $"A label has {MaxLength} characters or less.";
+            return $"A {noun} has {MaxLength} characters or less.";
         if (!Permitted().IsMatch(label))
         {
-            return "A label permits letters, digits, spaces, and the signs - ' . , ( ) / & +.";
+            return $"A {noun} permits letters, digits, spaces, and the signs - ' . , ( ) / & +.";
         }
         return null;
     }

@@ -18,7 +18,8 @@ public sealed class GuildSettingsTests
                   "Access": {
                     "ReportRoleIds": [],
                     "ReadRoleIds": [],
-                    "LabelRoleIds": []
+                    "LabelRoleIds": [],
+                    "TargetRoleIds": []
                   },
                   "Sharing": {
                     "ReadGuildIds": []
@@ -39,7 +40,8 @@ public sealed class GuildSettingsTests
               "Access": {
                 "ReportRoleIds": [],
                 "ReadRoleIds": ["111111111111111111", "111111111111111111"],
-                "LabelRoleIds": ["18446744073709551615"]
+                "LabelRoleIds": ["18446744073709551615"],
+                "TargetRoleIds": ["222222222222222222"]
               },
               "Sharing": { "ReadGuildIds": ["333333333333333333"] }
             }
@@ -53,6 +55,7 @@ public sealed class GuildSettingsTests
         {
             Assert.That(settings.Access.ReadRoleIds, Is.EqualTo(new[] { 111111111111111111UL }));
             Assert.That(settings.Access.LabelRoleIds, Is.EqualTo(new[] { ulong.MaxValue }));
+            Assert.That(settings.Access.TargetRoleIds, Is.EqualTo(new[] { 222222222222222222UL }));
             Assert.That(settings.Sharing.ReadGuildIds, Is.EqualTo(new[] { 333333333333333333UL }));
             Assert.That(
                 GuildSettings.Parse(settings.ToJson(), GuildId).Settings,

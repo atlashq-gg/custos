@@ -1,7 +1,7 @@
 namespace Custos.Server.Discord;
 
 /// <summary>
-/// The kinds of access of a member in a guild. <see cref="Admin"/> includes the three other kinds.
+/// The kinds of access of a member in a guild. <see cref="Admin"/> includes each other kind.
 /// </summary>
 [Flags]
 public enum GuildAccess
@@ -11,6 +11,7 @@ public enum GuildAccess
     Report = 2,
     Label = 4,
     Admin = 8,
+    Targets = 16,
 }
 
 /// <summary>
@@ -24,14 +25,21 @@ internal static class AccessRule
 {
     /// <summary>
     /// The access of a member. A member has <see cref="GuildAccess.Read"/>,
-    /// <see cref="GuildAccess.Report"/>, or <see cref="GuildAccess.Label"/> through one role of the
-    /// related list. With an empty report list, each member can report. With an empty read or
-    /// label list, only an administrator has that access.
+    /// <see cref="GuildAccess.Report"/>, <see cref="GuildAccess.Label"/>, or
+    /// <see cref="GuildAccess.Targets"/> through one role of the related list. With an empty report
+    /// list, each member can report. With another empty list, only an administrator has that
+    /// access.
     /// </summary>
     public static GuildAccess Evaluate(MemberFacts member, GuildSettings settings)
     {
         if (member.IsAdministrator)
-            return GuildAccess.Admin | GuildAccess.Read | GuildAccess.Report | GuildAccess.Label;
+        {
+            return GuildAccess.Admin
+                | GuildAccess.Read
+                | GuildAccess.Report
+                | GuildAccess.Label
+                | GuildAccess.Targets;
+        }
 
         var access = GuildAccess.None;
         var roles = settings.Access;
@@ -41,6 +49,8 @@ internal static class AccessRule
             access |= GuildAccess.Report;
         if (Holds(member, roles.LabelRoleIds))
             access |= GuildAccess.Label;
+        if (Holds(member, roles.TargetRoleIds))
+            access |= GuildAccess.Targets;
         return access;
     }
 

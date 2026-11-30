@@ -73,10 +73,6 @@ public sealed class WarRegistry(
         return row.StartedAt;
     }
 
-    /// <summary>
-    /// The partition of one war, for example <c>stockpile_changes_w142</c>. War numbers repeat
-    /// across shards, but the server supports one shard.
-    /// </summary>
     /// <summary>The current war of the shard: the latest war without an end.</summary>
     public Task<War?> CurrentAsync(CancellationToken cancellationToken)
     {
@@ -100,14 +96,19 @@ public sealed class WarRegistry(
             );
     }
 
+    /// <summary>
+    /// The partition of one war, for example <c>stockpile_changes_w142</c>. War numbers repeat
+    /// across shards, but the server supports one shard.
+    /// </summary>
     private static string PartitionName(string table, int warNumber) =>
         string.Create(CultureInfo.InvariantCulture, $"{table}_w{warNumber}");
 
-    /// <summary>The history of the structures and the history tables of each pin workflow. The
-    /// registry gets the workflows only for a new war.</summary>
+    /// <summary>The history of the structures, of the stockpile targets, and the history tables
+    /// of each pin workflow. The registry gets the workflows only for a new war.</summary>
     private IEnumerable<string> HistoryTables() =>
         services
             .GetRequiredService<PinWorkflows>()
-            .HistoryEntities.Prepend(typeof(StructureChange))
+            .HistoryEntities.Prepend(typeof(StockpileTargetChange))
+            .Prepend(typeof(StructureChange))
             .Select(type => db.Model.FindEntityType(type)!.GetTableName()!);
 }

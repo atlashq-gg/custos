@@ -9,6 +9,8 @@
 - `find_structures` shows the tech of a structure in `details.bunker_tech`.
 - Events: `bunker.tech.changed` when a tech item reaches 100 % ([Bunker tech](README.md#bunker-tech)).
 - The counter `custos.pins.unknown_versions` counts the pins whose values match no known version.
+- Stockpile targets: a guild keeps targets for the entries of each stockpile, and named templates of targets, with their history ([Stockpile targets](README.md#stockpile-targets)). The tables are `stockpile_targets`, `target_templates`, `stockpile_target_changes`, and `target_template_changes`.
+- The settings document has `Access.TargetRoleIds` for the new access `targets`. A document without it stays valid, with `SchemaVersion` 1.
 
 ## 0.3.0
 
