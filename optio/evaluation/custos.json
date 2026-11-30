@@ -3,7 +3,7 @@
     {
       "name": "custos",
       "title": "Custos",
-      "card": "Custos holds the logistics records of Foxhole guilds. It knows the stockpiles, the items in each stockpile with their quantities, and the structures that hold the stockpiles, such as storage depots and seaports, with their labels. The records come from the map data files that players upload, and each record belongs to a war. A guild also keeps targets for its stockpiles: a minimum quantity and a priority rank for an item, and named templates of targets, with the history of each change. Custos does not hold players, crews, tasks, orders, or plans. It does not know the war map, the front lines, or the production of items. find_structures gives more data of some structures in details: bunker_tech.",
+      "card": "Custos holds the logistics records of Foxhole guilds. It knows the stockpiles, the items in each stockpile with their quantities, and the structures that hold the stockpiles, such as storage depots and seaports, with their labels. The records come from the map data files that players upload, and each record belongs to a war. A guild also keeps targets for its stockpiles: a minimum quantity and a priority rank for an item, and named templates of targets, with the history of each change. A leaderboard ranks the Discord members of a guild by the points of their activity, such as the stockpiles that their uploads update. Custos does not hold player profiles, crews, tasks, orders, or plans. It does not know the war map, the front lines, or the production of items. find_structures gives more data of some structures in details: bunker_tech.",
       "write": true,
       "tools": [
         {
@@ -44,6 +44,29 @@
             "required": [
               "guild_id",
               "structure_id"
+            ]
+          }
+        },
+        {
+          "name": "get_leaderboard",
+          "title": "Get the leaderboard",
+          "description": "The members of the guild ranked by their points. A member gets points for activity: an upload gives one point for each stockpile that it updates. Each row has the rank, the Discord user, the points of the period, and the all-time points. Equal points share a rank. The top 10, and your own row in you when you are not in the top 10.",
+          "read_only": true,
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "guild_id": {
+                "description": "The ID of the Discord guild.",
+                "type": "string"
+              },
+              "period": {
+                "description": "war (default): the current war. week: the last 7 days of the current war. all: all wars.",
+                "type": "string",
+                "default": "war"
+              }
+            },
+            "required": [
+              "guild_id"
             ]
           }
         },
@@ -670,6 +693,24 @@
       "question": "Who changed the target template Front Depot last?",
       "tools": [
         "custos_list_target_templates"
+      ]
+    },
+    {
+      "question": "Who uploaded the most stockpile updates in this war?",
+      "tools": [
+        "custos_get_leaderboard"
+      ]
+    },
+    {
+      "question": "Show the leaderboard of the last 7 days.",
+      "tools": [
+        "custos_get_leaderboard"
+      ]
+    },
+    {
+      "question": "What is my rank in the leaderboard of all time?",
+      "tools": [
+        "custos_get_leaderboard"
       ]
     },
     {
