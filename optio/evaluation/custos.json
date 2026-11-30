@@ -673,6 +673,12 @@
       ]
     },
     {
+      "question": "Each morning at 08:00, find out how many rifles we have and send me the answer.",
+      "tools": [
+        "optio_schedule_create"
+      ]
+    },
+    {
       "question": "Which crew does the next fuel run?",
       "tools": []
     },
