@@ -4,6 +4,7 @@ using System.Net;
 using System.Text.Json;
 using Custos.Server.Discord;
 using Custos.Server.Events;
+using Custos.Server.Storage;
 using Custos.Server.Telemetry;
 using Custos.Server.Tests.Infrastructure;
 using Microsoft.EntityFrameworkCore;
@@ -139,6 +140,32 @@ public sealed class EventTests
     }
 
     [Test]
+    public async Task Text_uses_the_targets_of_the_guild_else_of_the_guild_of_the_upload()
+    {
+        using var factory = new CustosFactory(events: _broker.ConnectionString);
+        await ShareAsync(factory);
+        await using var reader = await _broker.ReadAsync();
+        await UploadAsync(factory, Sharer, 5, Seen);
+        await reader.NextAsync();
+        await reader.NextAsync();
+        await SetTargetAsync(factory, Sharer, 10);
+
+        await UploadAsync(factory, Sharer, 7, Seen.AddHours(1));
+        var first = await TextsAsync(reader);
+        await SetTargetAsync(factory, Reader, 3);
+        await UploadAsync(factory, Sharer, 8, Seen.AddHours(2));
+        var second = await TextsAsync(reader);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(first[Sharer], Does.EndWith("\nTest Rifle +2 (7, below 10)"));
+            Assert.That(first[Reader], Does.EndWith("\nTest Rifle +2 (7, below 10)"));
+            Assert.That(second[Sharer], Does.EndWith("\nTest Rifle +1 (8, below 10)"));
+            Assert.That(second[Reader], Does.EndWith("\nTest Rifle +1 (8)"));
+        }
+    }
+
+    [Test]
     public async Task Upload_without_a_stockpile_change_gives_no_event()
     {
         using var factory = new CustosFactory(events: _broker.ConnectionString);
@@ -189,6 +216,34 @@ public sealed class EventTests
             events.GetMeasurementSnapshot().Select(m => m.Tags[ServerMetrics.OutcomeTag]),
             Is.EqualTo(new[] { "no_stream" })
         );
+    }
+
+    /// <summary>The texts of the next two events, by guild.</summary>
+    private static async Task<Dictionary<ulong, string?>> TextsAsync(Broker.StreamReader reader) =>
+        new[] { await reader.NextAsync(), await reader.NextAsync() }.ToDictionary(
+            e => ulong.Parse(e.Body.GetProperty("data").GetProperty("guild_id").GetString()!),
+            e => e.Body.GetProperty("data").GetProperty("message").GetProperty("text").GetString()
+        );
+
+    /// <summary>Sets the minimum of loose rifles in the stockpile of <see cref="Sharer"/>, in the
+    /// targets of <paramref name="guild"/>.</summary>
+    private static async Task SetTargetAsync(CustosFactory factory, ulong guild, int minimum)
+    {
+        Guid stockpile;
+        using (var db = factory.CreateDb())
+            stockpile = await db.Stockpiles.Select(s => s.StockpileId).FirstAsync();
+        await using var scope = factory.Services.CreateAsyncScope();
+        var result = await scope
+            .ServiceProvider.GetRequiredService<StockpileTargets>()
+            .SetAsync(
+                (long)guild,
+                stockpile,
+                [new TargetEntry("RifleC", false, minimum)],
+                TargetMode.Replace,
+                new TargetActor(1, "test"),
+                default
+            );
+        Assert.That(result.Refusal, Is.Null);
     }
 
     private static string?[] Strings(JsonElement array) =>

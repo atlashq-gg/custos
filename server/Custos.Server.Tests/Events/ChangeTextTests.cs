@@ -1,5 +1,6 @@
 using Custos.Server.Catalog;
 using Custos.Server.Events;
+using Custos.Server.Storage;
 
 namespace Custos.Server.Tests.Events;
 
@@ -70,6 +71,63 @@ public sealed class ChangeTextTests
         );
 
     [Test]
+    public void Priority_entry_comes_before_a_larger_change() =>
+        Assert.That(
+            Lines(
+                Make(
+                    "Depot",
+                    Entries([
+                        ("item_crate", "A", 10),
+                        ("item_crate", "B", 10),
+                        ("item_crate", "C", 10),
+                    ]),
+                    Entries([
+                        ("item_crate", "A", 0),
+                        ("item_crate", "B", 11),
+                        ("item_crate", "C", 12),
+                    ]),
+                    new TargetEntry("C", true, Priority: 2),
+                    new TargetEntry("B", true, Priority: 1)
+                )
+            ),
+            Is.EqualTo(
+                new[] { "Depot, Main", "B crates +1 (11)", "C crates +2 (12)", "A crates -10 (0)" }
+            )
+        );
+
+    [Test]
+    public void Change_below_the_minimum_comes_first_and_its_line_says_so() =>
+        Assert.That(
+            Lines(
+                Make(
+                    "Depot",
+                    Entries([("item_crate", "RifleC", 50), ("vehicle", "TruckC", 9)]),
+                    Entries([("item_crate", "RifleC", 30), ("vehicle", "TruckC", 1)]),
+                    new TargetEntry("TruckC", false, Priority: 1),
+                    new TargetEntry("riflec", true, Minimum: 40)
+                )
+            ),
+            Is.EqualTo(
+                new[] { "Depot, Main", "Test Rifle crates -20 (30, below 40)", "Test Truck -8 (1)" }
+            )
+        );
+
+    [Test]
+    public void Target_of_the_other_form_does_not_apply() =>
+        // The target is for loose rifles. The change is of rifle crates.
+        Assert.That(
+            Lines(
+                Make(
+                    "Depot",
+                    Entries([("item_crate", "RifleC", 50)]),
+                    Entries([("item_crate", "RifleC", 30)]),
+                    new TargetEntry("RifleC", false, Minimum: 40)
+                )
+            ),
+            Is.EqualTo(new[] { "Depot, Main", "Test Rifle crates -20 (30)" })
+        );
+
+    [Test]
     public void More_than_5_changes_give_the_number_of_the_others()
     {
         var before = Enumerable.Range(1, 8).Select(i => ("item_crate", $"I{i}", i)).ToArray();
@@ -117,11 +175,20 @@ public sealed class ChangeTextTests
         Assert.Multiple(() =>
         {
             Assert.That(
-                ChangeText.Make("Depot", "Main", Entries(before), Entries(after), Catalog, 2, 100),
+                ChangeText.Make(
+                    "Depot",
+                    "Main",
+                    Entries(before),
+                    Entries(after),
+                    [],
+                    Catalog,
+                    2,
+                    100
+                ),
                 Is.EqualTo("Depot, Main\nI4 crates +4 (8)\nI3 crates +3 (6)\n+2 more")
             );
             Assert.That(
-                ChangeText.Make("Depot", "Main", null, Entries(after), Catalog, 2, 10),
+                ChangeText.Make("Depot", "Main", null, Entries(after), [], Catalog, 2, 10),
                 Is.EqualTo("Depot, Ma…")
             );
         });
@@ -139,8 +206,9 @@ public sealed class ChangeTextTests
     private static string? Make(
         string label,
         Dictionary<EntryKey, int>? before,
-        Dictionary<EntryKey, int> after
-    ) => ChangeText.Make(label, "Main", before, after, Catalog, MaxChanges, MaxLength);
+        Dictionary<EntryKey, int> after,
+        params TargetEntry[] targets
+    ) => ChangeText.Make(label, "Main", before, after, targets, Catalog, MaxChanges, MaxLength);
 
     private static string[] Lines(string? text) => text?.Split('\n') ?? [];
 
