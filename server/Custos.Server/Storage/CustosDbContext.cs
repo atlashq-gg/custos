@@ -15,7 +15,7 @@ public sealed class CustosDbContext(DbContextOptions<CustosDbContext> options) :
 
     public DbSet<War> Wars => Set<War>();
     public DbSet<Upload> Uploads => Set<Upload>();
-    public DbSet<UploaderPoints> UploaderPoints => Set<UploaderPoints>();
+    public DbSet<MemberPoints> MemberPoints => Set<MemberPoints>();
     public DbSet<Structure> Structures => Set<Structure>();
     public DbSet<Stockpile> Stockpiles => Set<Stockpile>();
     public DbSet<StockpileEntry> StockpileEntries => Set<StockpileEntry>();
@@ -65,7 +65,7 @@ public sealed class CustosDbContext(DbContextOptions<CustosDbContext> options) :
             });
         });
 
-        model.Entity<UploaderPoints>(e =>
+        model.Entity<MemberPoints>(e =>
         {
             e.HasKey(p => new { p.GuildId, p.DiscordUserId });
         });

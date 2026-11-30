@@ -9,7 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Custos.Server.Tests.Storage;
 
 /// <summary>The points of the uploads and the leaderboard (issue #152).</summary>
-public sealed class UploadLeaderboardTests
+public sealed class LeaderboardTests
 {
     private const long Guild = CustosFactory.GuildId;
     private const long A = 400000000000000001;
@@ -62,7 +62,7 @@ public sealed class UploadLeaderboardTests
             );
             Assert.That(
                 await db
-                    .UploaderPoints.OrderBy(p => p.DiscordUserId)
+                    .MemberPoints.OrderBy(p => p.DiscordUserId)
                     .Select(p => new
                     {
                         p.GuildId,
@@ -103,7 +103,7 @@ public sealed class UploadLeaderboardTests
                 await db.Uploads.Select(u => u.StockpilesRefreshed).SingleAsync(),
                 Is.EqualTo(2)
             );
-            Assert.That(await db.UploaderPoints.AnyAsync(), Is.False);
+            Assert.That(await db.MemberPoints.AnyAsync(), Is.False);
         }
     }
 
@@ -165,25 +165,25 @@ public sealed class UploadLeaderboardTests
     {
         await RecordWarAsync();
         var now = DateTimeOffset.UtcNow;
-        for (var i = 1; i <= UploadLeaderboard.Size + 2; i++)
+        for (var i = 1; i <= Leaderboard.Size + 2; i++)
             await AddAsync(A + i, 100 - i, now);
 
-        var last = A + UploadLeaderboard.Size + 2;
+        var last = A + Leaderboard.Size + 2;
         var outside = await GetAsync(LeaderboardPeriod.War, (ulong)last);
         var inside = await GetAsync(LeaderboardPeriod.War, (ulong)A + 1);
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(outside.Rows, Has.Count.EqualTo(UploadLeaderboard.Size));
-            Assert.That(outside.Members, Is.EqualTo(UploadLeaderboard.Size + 2));
+            Assert.That(outside.Rows, Has.Count.EqualTo(Leaderboard.Size));
+            Assert.That(outside.Members, Is.EqualTo(Leaderboard.Size + 2));
             Assert.That(
                 outside.Caller,
                 Is.EqualTo(
                     new LeaderboardRow(
-                        UploadLeaderboard.Size + 2,
+                        Leaderboard.Size + 2,
                         (ulong)last,
-                        100 - UploadLeaderboard.Size - 2,
-                        100 - UploadLeaderboard.Size - 2
+                        100 - Leaderboard.Size - 2,
+                        100 - Leaderboard.Size - 2
                     )
                 )
             );
@@ -214,23 +214,23 @@ public sealed class UploadLeaderboardTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(result.Board, Is.Null);
+            Assert.That(result.Standings, Is.Null);
             Assert.That(result.Refusal, Does.Contain("The leaderboard is off"));
         }
     }
 
-    private async Task<Leaderboard> GetAsync(LeaderboardPeriod period, ulong? caller = null)
+    private async Task<Standings> GetAsync(LeaderboardPeriod period, ulong? caller = null)
     {
         var result = await LeaderboardAsync(period, caller);
         Assert.That(result.Refusal, Is.Null);
-        return result.Board!;
+        return result.Standings!;
     }
 
     private async Task<LeaderboardResult> LeaderboardAsync(LeaderboardPeriod period, ulong? caller)
     {
         await using var scope = _factory.Services.CreateAsyncScope();
         return await scope
-            .ServiceProvider.GetRequiredService<UploadLeaderboard>()
+            .ServiceProvider.GetRequiredService<Leaderboard>()
             .GetAsync((ulong)Guild, period, caller, default);
     }
 
@@ -271,11 +271,9 @@ public sealed class UploadLeaderboardTests
     private async Task AddTotalAsync(long user, long points)
     {
         await using var db = _factory.CreateDb();
-        var row = await db.UploaderPoints.FindAsync(Guild, user);
+        var row = await db.MemberPoints.FindAsync(Guild, user);
         if (row is null)
-            db.UploaderPoints.Add(
-                row = new UploaderPoints { GuildId = Guild, DiscordUserId = user }
-            );
+            db.MemberPoints.Add(row = new MemberPoints { GuildId = Guild, DiscordUserId = user });
         row.Points += points;
         await db.SaveChangesAsync();
     }

@@ -39,21 +39,22 @@ public sealed class Upload
     public required int SizeBytes { get; init; }
 
     /// <summary>The stockpiles that the upload made newer: new, changed, or seen again. The
-    /// leaderboard gives one point for each (<see cref="UploadLeaderboard"/>). 0 for the rows from
+    /// leaderboard gives one point for each (<see cref="Leaderboard"/>). 0 for the rows from
     /// before the leaderboard.</summary>
     public int StockpilesRefreshed { get; set; }
 }
 
-/// <summary>The all-time points of a member in a guild (<see cref="UploadLeaderboard"/>). The row
-/// stays across wars, so the purge of a war does not remove the points.</summary>
-public sealed class UploaderPoints
+/// <summary>The all-time points of a member in a guild, from each source of points (<see
+/// cref="Leaderboard"/>). The row stays across wars, so the purge of a war does not remove the
+/// points.</summary>
+public sealed class MemberPoints
 {
     public required long GuildId { get; init; }
     public required long DiscordUserId { get; init; }
     public long Points { get; set; }
 
-    /// <summary>The time of the last upload that gave points.</summary>
-    public DateTimeOffset LastUploadAt { get; set; }
+    /// <summary>The time of the last points.</summary>
+    public DateTimeOffset LastEarnedAt { get; set; }
 }
 
 /// <summary>Current state. One row for each structure that a guild knows.</summary>
