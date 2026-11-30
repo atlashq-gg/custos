@@ -52,8 +52,11 @@ internal static partial class DiscordSetup
 
         builder.Services.AddScoped<IDiscordDirectory, GatewayDirectory>();
         builder.Services.AddScoped<GuildAccessEvaluator>();
-        builder.Services.AddHttpClient<SettingsAttachmentReader>();
+        builder.Services.AddHttpClient<AttachmentReader>();
         builder.Services.AddTransient<StructureAutocomplete>();
+        builder.Services.AddTransient<StockpileAutocomplete>();
+        builder.Services.AddTransient<TemplateAutocomplete>();
+        builder.Services.AddScoped<TargetReplies>();
         return builder;
     }
 

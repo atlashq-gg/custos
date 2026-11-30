@@ -99,7 +99,7 @@ The server connects to Discord as a bot when the configuration has `Discord:Toke
    https://discord.com/oauth2/authorize?client_id=<application ID>&scope=bot%20applications.commands&permissions=0
    ```
 
-The bot sends no message to a channel, so the link asks for no permission. The server registers the commands `/custosadmin` and `/custos` when it starts.
+The bot sends no message to a channel, so the link asks for no permission. The server registers the commands `/custosadmin` and `/custos` when it starts ([Structure labels](#structure-labels), [Target commands](#target-commands)).
 
 NOTE: The Discord connection was tested on 2026-11-20 in one guild where the bot has a role with the Administrator permission: the commands, the access rule for uploads, and the MCP tools. A guild where the bot has no permission was not tested.
 
@@ -172,6 +172,33 @@ A guild sets targets for the entries of a stockpile, and keeps named templates o
 - The history records each change of the targets of a stockpile and of a template. A row holds the time, the Discord user, the origin, the action, the mode, the template, and the entries after the change. The history of a template stays after its delete. The server also writes one audit line to the log for each change.
 - A change needs the access `targets` ([Guild settings](#guild-settings)). The MCP tools read and change the targets ([MCP endpoint](#mcp-endpoint)).
 - The targets rank the changes in the text of a `stockpile.changed` event ([Events](#events)).
+
+### Target commands
+
+The commands act on the stockpiles of the current war. The option `stockpile` has autocomplete on the stockpiles that the guild can read, for example `Fort Barley Seaport, Main`. The options `template` and `from` have autocomplete on the templates. Each reply is ephemeral.
+
+| Command | Access | Content |
+|---|---|---|
+| `/custos targets view` | `read` | Shows the targets of a stockpile, and attaches them as a file. |
+| `/custos targets set` | `targets` | Changes the targets of a stockpile from a file, with the option `mode`. |
+| `/custos targets apply` | `targets` | Changes the targets of a stockpile with a template, with the option `mode`. |
+| `/custos targets history` | `read` | Shows the latest 10 changes of the targets of a stockpile. |
+| `/custos template list` | `read` | Lists the templates. |
+| `/custos template view` | `read` | Shows a template, and attaches it as a file. |
+| `/custos template create` | `targets` | Makes a template with a name, from one of the options `file`, `stockpile`, or `from`. |
+| `/custos template update` | `targets` | Changes the entries of a template from a file, with the option `mode`. |
+| `/custos template rename` | `targets` | Renames a template. |
+| `/custos template delete` | `targets` | Deletes a template. The reply gives its ID for the history. |
+| `/custos template history` | `read` | Shows the latest 10 changes of a template. The option also takes the ID of a deleted template. |
+
+A file is a JSON array of entries, as `view` attaches it. `crated` is `false` when it is absent. The server refuses a file larger than 256 KiB, and a member that an entry does not define.
+
+```json
+[
+  { "code_name": "RifleC", "crated": true, "minimum": 40, "priority": 1 },
+  { "code_name": "Cloth", "minimum": 500 }
+]
+```
 
 ## MCP endpoint
 

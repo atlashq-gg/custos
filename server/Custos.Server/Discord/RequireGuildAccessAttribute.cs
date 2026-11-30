@@ -49,14 +49,15 @@ internal static class InteractionAccess
         Interaction interaction,
         GuildAccess access,
         GuildSettingsStore settings
-    )
-    {
-        if (interaction.GuildId is not { } guildId || Member(interaction) is not { } member)
-            return false;
-        var granted = AccessRule.Evaluate(
-            member,
-            await settings.GetAsync(guildId, CancellationToken.None)
-        );
-        return (granted & access) == access;
-    }
+    ) => (await GrantedAsync(interaction, settings) & access) == access;
+
+    /// <summary>The access of the member, or <see cref="GuildAccess.None"/> outside a
+    /// guild.</summary>
+    public static async Task<GuildAccess> GrantedAsync(
+        Interaction interaction,
+        GuildSettingsStore settings
+    ) =>
+        interaction.GuildId is { } guildId && Member(interaction) is { } member
+            ? AccessRule.Evaluate(member, await settings.GetAsync(guildId, CancellationToken.None))
+            : GuildAccess.None;
 }

@@ -14,7 +14,7 @@ namespace Custos.Server.Storage;
 /// </summary>
 public sealed record TargetEntry(
     string CodeName,
-    bool Crated,
+    bool Crated = false,
     int? Minimum = null,
     int? Priority = null
 )
@@ -107,6 +107,30 @@ public sealed partial class StockpileTargets(
         RespectNullableAnnotations = true,
         RespectRequiredConstructorParameters = true,
     };
+
+    /// <summary>Reads the entries of a file: a JSON array of entries, each with
+    /// <c>code_name</c>, and optional <c>crated</c>, <c>minimum</c>, and <c>priority</c>. The
+    /// result has the entries, or the reason for the refusal. A change examines the
+    /// entries.</summary>
+    public static (IReadOnlyList<TargetEntry>? Entries, string? Refusal) Parse(string json)
+    {
+        try
+        {
+            return JsonSerializer.Deserialize<List<TargetEntry>>(json, Json) is { } entries
+                ? (entries, null)
+                : (null, "The file is empty.");
+        }
+        catch (JsonException e)
+        {
+            return (null, $"The file is not a valid list of targets: {e.Message}");
+        }
+    }
+
+    /// <summary>The entries as the JSON of a file.</summary>
+    public static string ToJson(IReadOnlyList<TargetEntry> entries) =>
+        JsonSerializer.Serialize(entries, FileJson);
+
+    private static readonly JsonSerializerOptions FileJson = new(Json) { WriteIndented = true };
 
     /// <summary>The targets of the guild for a stockpile that it can read. Empty when it has no
     /// targets, and null when the guild cannot read the stockpile.</summary>

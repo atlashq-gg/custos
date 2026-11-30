@@ -16,6 +16,8 @@ public sealed class StockpileTargetTests
     /// <summary>A guild that reads the records of <see cref="Guild"/>.</summary>
     private const long Reader = 5678;
 
+    private static readonly Guid War = FakeWarApi.War142.WarId;
+
     private static readonly TargetActor Actor = new(400000000000000001, "test");
 
     private static readonly TargetEntry RifleCrates = new("RifleC", true, Minimum: 40);
@@ -282,6 +284,46 @@ public sealed class StockpileTargetTests
                 await _targets.GetAsync(Guild, _stockpile, default),
                 Is.EqualTo(new[] { RifleCrates })
             );
+        }
+    }
+
+    [Test]
+    public void File_entry_is_loose_without_crated_and_a_file_with_another_member_is_refused()
+    {
+        var (entries, _) = StockpileTargets.Parse("""[{ "code_name": "RifleC", "minimum": 40 }]""");
+        var (_, refusal) = StockpileTargets.Parse("""[{ "code_name": "RifleC", "min": 40 }]""");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(entries, Is.EqualTo(new[] { new TargetEntry("RifleC", false, 40) }));
+            Assert.That(refusal, Does.StartWith("The file is not a valid list of targets"));
+            Assert.That(
+                StockpileTargets.Parse(StockpileTargets.ToJson([RifleCrates, Trucks])).Entries,
+                Is.EqualTo(new[] { RifleCrates, Trucks })
+            );
+        }
+    }
+
+    [Test]
+    public async Task Stockpile_names_have_the_label_and_the_name_and_a_reader_sees_shared_ones()
+    {
+        var records = _scope.ServiceProvider.GetRequiredService<GuildRecords>();
+        var before = await records.StockpileNamesAsync((ulong)Reader, War, default);
+        await ShareAsync();
+
+        var names = await records.StockpileNamesAsync((ulong)Reader, War, default);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(before, Is.Empty);
+            Assert.That(names.Select(n => n.Name), Has.All.StartsWith("Origin Test Depot "));
+            Assert.That(
+                names.Select(n =>
+                    n.Name[(n.Name.LastIndexOf(", ", StringComparison.Ordinal) + 2)..]
+                ),
+                Is.EqualTo(new[] { "ATLAS REC", "Public" })
+            );
+            Assert.That(names.Select(n => n.StockpileId), Does.Contain(_stockpile));
         }
     }
 
