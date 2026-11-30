@@ -4,6 +4,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Options;
 using Optio.Harness;
 using Optio.Queries;
+using Optio.Schedules;
 
 namespace Optio.Tests;
 
@@ -87,43 +88,8 @@ public sealed class EvaluationTests
     {
         var set = Set(file);
         var question = set.Cases[index];
-        var options = new OptioOptions();
-        Settings.Bind(options);
-        options.SystemPrompt ??= await File.ReadAllTextAsync(
-            Path.Combine(AppContext.BaseDirectory, "docs", "system-prompt.example.txt")
-        );
-        options.OperatorText = set.OperatorText ?? options.OperatorText;
-        var (services, tools) = set.Catalog();
-        // A case with approved tools is a scheduled run: its prompt, and only the approved write
-        // tools.
-        var system = QueryHarness.SystemPrompt(
-            options,
-            services,
-            Guild,
-            MemberPrompts.None,
-            scheduled: question.Approved is not null
-        );
-        if (question.Approved is { } approved)
-            tools = [.. tools.Where(t => !t.Write || approved.Contains(t.Name))];
 
-        // The opening of a query: the call of the current time after the question.
-        var opening = CurrentTime.OpeningCall("evaluation");
-        var time = await InternalTools[0]
-            .CallAsync(new ToolUser("", Guild, 0), opening.Arguments, default);
-        var turn = await new AnthropicModelClient(Options.Create(options)).NextAsync(
-            new ModelRequest(
-                system,
-                tools,
-                [
-                    new UserMessage(question.Question),
-                    .. QueryHarness.Opening(
-                        opening,
-                        new ToolResult(opening.Id, time.Content, time.IsError)
-                    ),
-                ]
-            ),
-            default
-        );
+        var turn = await FirstTurnAsync(set, question.Question, question.Approved);
 
         // The model can call one tool more than one time in a turn.
         var calls = turn.ToolCalls.Select(c => c.Name).Distinct().ToList();
@@ -136,6 +102,69 @@ public sealed class EvaluationTests
                 question.Tools.Length == 0 ? Is.Empty : Is.Not.Empty.And.SubsetOf(question.Tools)
             );
         }
+    }
+
+    /// <summary>The model API accepts the request of a run of a scheduled query, with the
+    /// opening call of its reference (#182).</summary>
+    [Test]
+    public async Task Model_API_accepts_the_first_request_of_a_scheduled_query()
+    {
+        var set = Set(Path.Combine(AppContext.BaseDirectory, "evaluation", "optio.json"));
+
+        var turn = await FirstTurnAsync(set, "What time is it?", approved: []);
+
+        Assert.That(turn.Stop, Is.AnyOf(ModelStop.End, ModelStop.ToolCalls));
+    }
+
+    /// <summary>The first turn of the real model for the <paramref name="question"/>, with the
+    /// tools of the <paramref name="set"/> and the opening of a query. With
+    /// <paramref name="approved"/>, the request is the first request of a run of a scheduled
+    /// query: its prompt, its reference, and only the approved write tools.</summary>
+    private static async Task<ModelTurn> FirstTurnAsync(
+        EvaluationSet set,
+        string question,
+        string[]? approved
+    )
+    {
+        var options = new OptioOptions();
+        Settings.Bind(options);
+        options.SystemPrompt ??= await File.ReadAllTextAsync(
+            Path.Combine(AppContext.BaseDirectory, "docs", "system-prompt.example.txt")
+        );
+        options.OperatorText = set.OperatorText ?? options.OperatorText;
+        var (services, tools) = set.Catalog();
+        var system = QueryHarness.SystemPrompt(
+            options,
+            services,
+            Guild,
+            MemberPrompts.None,
+            scheduled: approved is not null
+        );
+        if (approved is not null)
+            tools = [.. tools.Where(t => !t.Write || approved.Contains(t.Name))];
+
+        // The opening of a query: the call of the current time after the question.
+        var opening = CurrentTime.OpeningCall(
+            approved is null
+                ? "evaluation"
+                : ScheduledQuery.Reference("evaluation", DateTimeOffset.UtcNow)
+        );
+        var time = await InternalTools[0]
+            .CallAsync(new ToolUser("", Guild, 0), opening.Arguments, default);
+        return await new AnthropicModelClient(Options.Create(options)).NextAsync(
+            new ModelRequest(
+                system,
+                tools,
+                [
+                    new UserMessage(question),
+                    .. QueryHarness.Opening(
+                        opening,
+                        new ToolResult(opening.Id, time.Content, time.IsError)
+                    ),
+                ]
+            ),
+            default
+        );
     }
 
     private static EvaluationSet Set(string file) =>
@@ -224,9 +253,9 @@ public sealed class EvaluationTests
     );
 
     /// <summary>A question, and the tools that the model can call first, as
-    /// <c>{service}_{tool}</c>. With no tool, the model must answer with no tool call.</summary>
-    /// <summary>A case. With <paramref name="Approved"/>, the case is a run of a scheduled query
-    /// with these approved write tools.</summary>
+    /// <c>{service}_{tool}</c>. With no tool, the model must answer with no tool call. With
+    /// <paramref name="Approved"/>, the case is a run of a scheduled query with these approved
+    /// write tools.</summary>
     private sealed record EvaluationCase(
         string Question,
         string[] Tools,

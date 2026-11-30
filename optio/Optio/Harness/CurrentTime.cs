@@ -43,10 +43,15 @@ internal sealed class CurrentTime(TimeProvider time) : IInternalTool
         );
 
     /// <summary>The call of the tool at the start of the query <paramref name="reference"/>. It
-    /// has no argument, so the tool uses the zone of the request, and ignores an unknown
-    /// one.</summary>
+    /// has no argument, so the tool uses the zone of the request, and ignores an unknown one. The
+    /// model API accepts only letters, digits, <c>_</c>, and <c>-</c> in a call ID, and the
+    /// reference of a scheduled query has <c>:</c> (#182). Thus each other character is
+    /// <c>-</c>.</summary>
     public static ToolCall OpeningCall(string reference) =>
-        new($"optio-time-{reference}", ModelName, new Dictionary<string, JsonElement>());
+        new($"optio-time-{CallId(reference)}", ModelName, new Dictionary<string, JsonElement>());
+
+    private static string CallId(string text) =>
+        string.Concat(text.Select(c => char.IsAsciiLetterOrDigit(c) || c is '_' or '-' ? c : '-'));
 
     public Task<ToolOutput> CallAsync(
         ToolUser user,

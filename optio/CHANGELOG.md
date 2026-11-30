@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Changes
+
+- Each run of a scheduled query failed with `The query failed.`: the model API refused the ID of the opening call of `optio_current_time`, because the reference of a scheduled query has `:` ([#182](https://github.com/atlashq-gg/custos/issues/182)). The ID now has `-` in place of each character that the API does not accept. The query reference does not change.
+- The evaluation set sends a case with `approved` with the reference of a scheduled query, as a run does. A new test of the category `Evaluation` sends the first request of a scheduled query to the model API.
+
 ## 0.2.0-alpha.1
 
 ### Upgrade
