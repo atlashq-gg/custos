@@ -87,6 +87,7 @@ internal sealed class CustosFactory(
             {
                 services.AddSingleton<IDiscordDirectory>(discord);
                 services.AddScoped<GuildAccessEvaluator>();
+                services.AddScoped<MemberNames>();
             }
 
             // The retries stay, without the wait between them.

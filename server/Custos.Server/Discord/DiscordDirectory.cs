@@ -17,7 +17,13 @@ public enum MemberStatus
 /// <summary>A guild of the bot.</summary>
 public sealed record DiscordGuild(ulong Id, string Name);
 
-public sealed record MemberLookup(MemberStatus Status, MemberFacts? Facts = null)
+/// <summary>A user in a guild. A member has <paramref name="Facts"/> and
+/// <paramref name="Name"/>: the nickname, else the global name, else the user name.</summary>
+public sealed record MemberLookup(
+    MemberStatus Status,
+    MemberFacts? Facts = null,
+    string? Name = null
+)
 {
     public static readonly MemberLookup NotMember = new(MemberStatus.NotMember);
     public static readonly MemberLookup BotNotInGuild = new(MemberStatus.BotNotInGuild);
@@ -90,7 +96,8 @@ internal sealed class GatewayDirectory(GatewayClient client) : IDiscordDirectory
                 new MemberFacts(
                     [.. user.RoleIds],
                     guild.OwnerId == userId || IsAdministrator(guild, user.RoleIds)
-                )
+                ),
+                user.Nickname ?? user.GlobalName ?? user.Username
             );
         }
         catch (RestException e) when ((int)e.StatusCode >= 500)
