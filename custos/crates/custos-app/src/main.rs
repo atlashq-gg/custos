@@ -46,12 +46,16 @@ impl Tray {
     }
 
     fn overlay(&self) -> config::Overlay {
+        self.config(|config| config.overlay).unwrap_or_default()
+    }
+
+    /// A value of the configuration that the agent runs with. `None` until the configuration is valid.
+    fn config<T>(&self, value: impl FnOnce(&config::Config) -> T) -> Option<T> {
         self.agent
             .lock()
             .expect("the agent lock is not poisoned")
             .as_ref()
-            .map(|(_, config)| config.overlay)
-            .unwrap_or_default()
+            .map(|(_, config)| value(config))
     }
 }
 
@@ -326,7 +330,13 @@ fn on_agent_event(app: &AppHandle, event: Event) -> tauri::Result<()> {
             *tray.state.lock().expect("the state lock is not poisoned") = Some(state);
         }
         Event::GameRunning(running) => {
-            app.state::<Tray>().game_running.store(running, Ordering::Relaxed);
+            let tray = app.state::<Tray>();
+            tray.game_running.store(running, Ordering::Relaxed);
+            if !running && tray.config(|config| config.quit_with_game) == Some(true) {
+                tracing::info!("Foxhole stopped: Custos quits (quit_with_game)");
+                quit(app);
+                return Ok(());
+            }
             update_overlay(app, running)?;
         }
         // A message goes to the overlay when it is open, else to a desktop notification.
@@ -383,12 +393,15 @@ fn on_menu_event(app: &AppHandle, event: &tauri::menu::MenuEvent) {
             }
             Err(e) => notify(app, "Custos", &e.to_string()),
         },
-        "quit" => {
-            tray.send(Command::Shutdown);
-            app.exit(0);
-        }
+        "quit" => quit(app),
         _ => {}
     }
+}
+
+/// Stops the agent and quits Custos.
+fn quit(app: &AppHandle) {
+    app.state::<Tray>().send(Command::Shutdown);
+    app.exit(0);
 }
 
 fn notify(app: &AppHandle, title: &str, body: &str) {
