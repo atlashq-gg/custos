@@ -98,6 +98,10 @@ const REST_OF_TEMPLATE: &str = r##"
 # The distance from the top or bottom edge, in percent of the monitor height, from 0 to 90. In the
 # top left corner, the default puts the overlay below the notifications of the game.
 # offset = 28
+# The distance from the left or right edge, in percent of the monitor width, from 0 to 85.
+# horizontal_offset = 0
+# The side to which the lines justify: "left" or "right". The anchor sets only the corner.
+# align = "left"
 # The most messages, and the most lines on the screen, that the overlay shows, from 1 to 30. The
 # stricter limit applies. A line that wraps counts as more lines. The question and its answer use at
 # most half of the lines. An older line is hidden, and it comes back when a newer message goes.
@@ -190,6 +194,10 @@ pub struct Overlay {
     pub anchor: Anchor,
     /// The distance from the top or bottom edge, in percent of the monitor height.
     pub offset: u8,
+    /// The distance from the left or right edge, in percent of the monitor width.
+    pub horizontal_offset: u8,
+    /// The side to which the lines justify.
+    pub align: Align,
     /// The most messages that the overlay shows.
     pub messages: u8,
     /// The most lines on the screen that the overlay shows, for the messages and the query. A line
@@ -205,6 +213,9 @@ pub struct Overlay {
 
 /// The largest value of [`Overlay::offset`].
 pub const MAX_OVERLAY_OFFSET: u8 = 90;
+/// The largest value of [`Overlay::horizontal_offset`]: the overlay, which is
+/// [`crate::layout::MAX_LINE_WIDTH_PERCENT`] of the monitor width, stays on the monitor.
+pub const MAX_HORIZONTAL_OFFSET: u8 = 85;
 /// The largest value of [`Overlay::messages`] and [`Overlay::lines`].
 pub const MAX_OVERLAY_LIMIT: u8 = 30;
 
@@ -214,6 +225,8 @@ impl Default for Overlay {
             enabled: true,
             anchor: Anchor::TopLeft,
             offset: 28,
+            horizontal_offset: 0,
+            align: Align::Left,
             messages: 6,
             lines: 20,
             text_color: Color::rgb(0x00, 0xff, 0x41),
@@ -257,6 +270,14 @@ impl std::fmt::Display for Color {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "#{:02x}{:02x}{:02x}", self.red, self.green, self.blue)
     }
+}
+
+/// The side to which the lines of the overlay justify.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Align {
+    Left,
+    Right,
 }
 
 /// The corner of the screen where the overlay shows.
@@ -309,6 +330,8 @@ pub enum ConfigError {
     QueryOrFragment(Url),
     #[error("overlay.offset must be at most {MAX_OVERLAY_OFFSET}: {0}")]
     OverlayOffset(u8),
+    #[error("overlay.horizontal_offset must be at most {MAX_HORIZONTAL_OFFSET}: {0}")]
+    HorizontalOffset(u8),
     #[error("overlay.{0} must be from 1 to {MAX_OVERLAY_LIMIT}: {1}")]
     OverlayLimit(&'static str, u8),
     #[error("query.key is {0}")]
@@ -399,6 +422,11 @@ fn parse(text: &str) -> Result<Config, ParseError> {
     if config.overlay.offset > MAX_OVERLAY_OFFSET {
         return Err(ParseError::Rule(ConfigError::OverlayOffset(config.overlay.offset)));
     }
+    if config.overlay.horizontal_offset > MAX_HORIZONTAL_OFFSET {
+        return Err(ParseError::Rule(ConfigError::HorizontalOffset(
+            config.overlay.horizontal_offset,
+        )));
+    }
     for (name, value) in [("messages", config.overlay.messages), ("lines", config.overlay.lines)] {
         if !(1..=MAX_OVERLAY_LIMIT).contains(&value) {
             return Err(ParseError::Rule(ConfigError::OverlayLimit(name, value)));
@@ -457,6 +485,8 @@ mod tests {
             enabled = false
             anchor = "bottom-right"
             offset = 0
+            horizontal_offset = 85
+            align = "right"
             messages = 2
             lines = 30
             text_color = "#FFFFFF"
@@ -474,6 +504,8 @@ mod tests {
                 enabled: false,
                 anchor: Anchor::BottomRight,
                 offset: 0,
+                horizontal_offset: 85,
+                align: Align::Right,
                 messages: 2,
                 lines: 30,
                 text_color: Color::rgb(255, 255, 255),
@@ -497,6 +529,16 @@ mod tests {
             parse("service_url = \"https://example.com\"\n[overlay]\noffset = 91"),
             Err(ParseError::Rule(ConfigError::OverlayOffset(91)))
         ));
+    }
+
+    #[test]
+    fn horizontal_offset_above_the_limit_is_refused() {
+        assert!(matches!(
+            parse("service_url = \"https://example.com\"\n[overlay]\nhorizontal_offset = 86"),
+            Err(ParseError::Rule(ConfigError::HorizontalOffset(86)))
+        ));
+        let width = i32::from(MAX_HORIZONTAL_OFFSET) + crate::layout::MAX_LINE_WIDTH_PERCENT;
+        assert_eq!(width, 100);
     }
 
     #[test]

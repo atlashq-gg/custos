@@ -6,6 +6,8 @@
 - When the service refuses a question with `403`, because the user may not ask, the overlay no longer shows the line with the key. The line comes back at the next sign-in or sign-out (#127).
 - Custos sends the time zone (IANA name, for example `Europe/Oslo`) and the locale (BCP 47 tag, for example `nb-NO`) of the computer with each question, in the members `time_zone` and `locale` of `spec/06-query.md`. If Custos cannot find a value, it does not send it, and the service uses UTC (#147).
 - A message of the kind `reminder` stays 60 seconds in the overlay, as an error does, but in the color of the text (#147).
+- New key `horizontal_offset` in `[overlay]`: the distance of the overlay from the left or right edge, in percent of the monitor width, from 0 to 85 (default 0). The overlay always stays on the monitor (#119).
+- New key `align` in `[overlay]`: `"left"` (default) or `"right"`. The lines, the lines of a message that wraps, and the prompt justify to that side. The anchor sets only the corner. In a right corner, the lines now justify left by default. Set `align = "right"` for the look of before, with the short lines at the right edge (#119).
 - On Linux, the cursor of the prompt is again on the line of `>` when the overlay does not show the line with the key, for example with `hint = false` in `[query]`. Before, the prompt wrapped, and the cursor was half a line lower.
 - A build from source needs Rust 1.95 or later. The dependencies have their newest compatible versions, among them Tauri 2.12.
 

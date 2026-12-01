@@ -26,8 +26,22 @@ pub fn offset(height: i32, settings: Overlay, scale: f64) -> i32 {
     scaled(MARGIN, scale) + height * i32::from(settings.offset) / 100
 }
 
+/// The distance of the overlay from its left or right edge: the side margin, and the horizontal
+/// offset, which is a share of the monitor width. The overlay stays on the monitor. `scale` is the
+/// number of pixels of the monitor in one logical pixel.
+#[must_use]
+pub fn side_offset(width: i32, settings: Overlay, scale: f64) -> i32 {
+    let offset = scaled(SIDE_MARGIN, scale) + width * i32::from(settings.horizontal_offset) / 100;
+    offset.min(width - line_width(width))
+}
+
+/// The width of the overlay on a monitor of `width` pixels.
+fn line_width(width: i32) -> i32 {
+    width * MAX_LINE_WIDTH_PERCENT / 100
+}
+
 /// The area of the overlay on `monitor`. It is as wide as the longest line, and it goes from the offset
-/// to the margin at the other edge. Its anchor corner is at the margins from the same corner of the
+/// to the margin at the other edge. Its anchor corner is at the offsets from the same corner of the
 /// monitor.
 #[must_use]
 pub fn area(monitor: Rect, settings: Overlay, scale: f64) -> Rect {
@@ -35,9 +49,9 @@ pub fn area(monitor: Rect, settings: Overlay, scale: f64) -> Rect {
     let (offset, margin, side) = (
         offset(monitor.height, settings, scale),
         scaled(MARGIN, scale),
-        scaled(SIDE_MARGIN, scale),
+        side_offset(monitor.width, settings, scale),
     );
-    let width = monitor.width * MAX_LINE_WIDTH_PERCENT / 100;
+    let width = line_width(monitor.width);
     Rect {
         x: if anchor.is_left() {
             monitor.x + side
@@ -130,6 +144,28 @@ mod tests {
             area.y + area.height,
             MONITOR.height - offset(MONITOR.height, settings(Anchor::BottomRight), 1.0)
         );
+    }
+
+    #[test]
+    fn horizontal_offset_moves_the_area_from_the_side_of_the_anchor() {
+        let moved = |anchor| Overlay {
+            horizontal_offset: 10,
+            ..settings(anchor)
+        };
+        let left = area(MONITOR, moved(Anchor::TopLeft), 1.0);
+        assert_eq!(left.x, MONITOR.x + SIDE_MARGIN + 200);
+        let right = area(MONITOR, moved(Anchor::BottomRight), 1.0);
+        assert_eq!(right.x + right.width, MONITOR.x + MONITOR.width - SIDE_MARGIN - 200);
+        // The largest offset keeps the area on the monitor.
+        let most = area(
+            MONITOR,
+            Overlay {
+                horizontal_offset: crate::config::MAX_HORIZONTAL_OFFSET,
+                ..settings(Anchor::TopLeft)
+            },
+            1.0,
+        );
+        assert_eq!(most.x + most.width, MONITOR.x + MONITOR.width);
     }
 
     #[test]
