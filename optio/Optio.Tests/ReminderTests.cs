@@ -183,8 +183,9 @@ public sealed class ReminderTests
     [TestCase(null, "event")]
     [TestCase("reminder", "reminder")]
     [TestCase("event", "event")]
+    [TestCase("alert", "alert")]
     [TestCase("shout", null)]
-    public void Producer_event_has_the_kind_event_or_reminder(string? kind, string? read)
+    public void Producer_event_has_a_kind_that_Optio_knows(string? kind, string? read)
     {
         var message = kind is null ? """{"text":"x"}""" : $$"""{"text":"x","kind":"{{kind}}"}""";
         var body = Encoding.UTF8.GetBytes(
