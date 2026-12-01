@@ -6,7 +6,7 @@ using static Custos.Server.Tests.Pins.WorkflowUploads;
 
 namespace Custos.Server.Tests.Pins;
 
-/// <summary>The tech of the bunker bases. The events need Docker for the broker.</summary>
+/// <summary>The tech of the structures. The events need Docker for the broker.</summary>
 public sealed class TechWorkflowTests
 {
     private static readonly DateTimeOffset T1 = FakeWarApi.War142.StartedAt!.Value.AddDays(1);
@@ -97,21 +97,47 @@ public sealed class TechWorkflowTests
     }
 
     [Test]
-    public async Task Find_structures_shows_the_items_with_their_names()
+    public async Task Find_structures_shows_the_items_with_their_names_but_not_the_locked_ones()
     {
         using var factory = Factory();
-        await UploadAsync(factory, Base(T1, Built));
+        await UploadAsync(factory, Base(T1, [.. Built[..9], 40, 0]));
 
-        var (tech, legend) = await FindSectionAsync(factory, "bunker_tech");
+        var (tech, legend) = await FindSectionAsync(factory, "tech");
 
         var items = tech.GetProperty("items").EnumerateArray().ToList();
         using (Assert.EnterMultipleScope())
         {
             Assert.That(tech.GetProperty("version").GetString(), Is.EqualTo("fort_base.1"));
-            Assert.That(items, Has.Count.EqualTo(11));
-            Assert.That(items[10].GetProperty("name").GetString(), Is.EqualTo("Advanced Bunker"));
-            Assert.That(items[10].GetProperty("progress").GetInt32(), Is.Zero);
+            Assert.That(items, Has.Count.EqualTo(10));
+            Assert.That(items[9].GetProperty("name").GetString(), Is.EqualTo("Deployment Point"));
+            Assert.That(items[9].GetProperty("progress").GetInt32(), Is.EqualTo(40));
             Assert.That(legend, Does.StartWith("items gives the progress"));
+            Assert.That(legend, Does.Contain("An item that is not in items is locked (0 %)."));
+        }
+    }
+
+    [TestCase("ForwardBase1", "forward_base.1", 3, "Large Garrison")]
+    [TestCase("RelicBase2", "relic_base.1", 4, "Fortifications")]
+    [TestCase("TownBase3", "town_base.1", 6, "Fortifications")]
+    public async Task Other_structures_have_the_items_of_their_tech_tree(
+        string codeName,
+        string version,
+        int count,
+        string last
+    )
+    {
+        using var factory = Factory();
+        await UploadAsync(factory, Base(T1, [.. Enumerable.Repeat((byte)100, count)], codeName));
+
+        var items = (await FindSectionAsync(factory, "tech")).Section;
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(items.GetProperty("version").GetString(), Is.EqualTo(version));
+            Assert.That(items.GetProperty("items").GetArrayLength(), Is.EqualTo(count));
+            Assert.That(
+                items.GetProperty("items")[count - 1].GetProperty("name").GetString(),
+                Is.EqualTo(last)
+            );
         }
     }
 
@@ -123,7 +149,7 @@ public sealed class TechWorkflowTests
 
         await using var db = factory.CreateDb();
         var tech = await db.StructureTech.SingleAsync();
-        var items = (await FindSectionAsync(factory, "bunker_tech")).Section.GetProperty("items");
+        var items = (await FindSectionAsync(factory, "tech")).Section.GetProperty("items");
         using (Assert.EnterMultipleScope())
         {
             Assert.That(tech.Version, Is.Null);
@@ -169,6 +195,9 @@ public sealed class TechWorkflowTests
         Assert.That(await reader.AnyWithinAsync(TimeSpan.FromSeconds(2)), Is.False);
     }
 
-    private static Pinned Base(DateTimeOffset seen, byte[] values) =>
-        new("OriginHex", 0.25f, 0.75f, "FortBaseT2", seen, [], Values: values);
+    private static Pinned Base(
+        DateTimeOffset seen,
+        byte[] values,
+        string codeName = "FortBaseT2"
+    ) => new("OriginHex", 0.25f, 0.75f, codeName, seen, [], Values: values);
 }

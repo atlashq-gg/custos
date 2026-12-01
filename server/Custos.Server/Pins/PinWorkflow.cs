@@ -21,7 +21,7 @@ public sealed record PinContext(
 /// name="Legend"/>. Thus the tool description does not grow with each workflow.</summary>
 /// <param name="Legend">How to read the members of the section.</param>
 /// <param name="Summary">What the section is about, after its name in the card. Omit it when the
-/// name is sufficient, for example <c>bunker_tech</c>.</param>
+/// name is sufficient, for example <c>tech</c>.</param>
 public sealed record PinSection(string Legend, string? Summary = null);
 
 /// <summary>

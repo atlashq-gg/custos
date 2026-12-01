@@ -91,15 +91,12 @@ public sealed class PinWorkflowTests
         var card = McpSetup.CardWith(
             new Dictionary<string, PinSection>
             {
-                ["bunker_tech"] = new("legend"),
+                ["tech"] = new("legend"),
                 ["fake"] = new("legend", "the flags of the tunnels"),
             }
         );
 
-        Assert.That(
-            card,
-            Does.EndWith(" in details: bunker_tech, fake (the flags of the tunnels).")
-        );
+        Assert.That(card, Does.EndWith(" in details: tech, fake (the flags of the tunnels)."));
     }
 
     private static Pinned Pin(string codeName, float x) =>

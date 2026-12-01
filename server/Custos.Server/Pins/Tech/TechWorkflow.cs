@@ -23,7 +23,7 @@ internal sealed record TechUnlock(
     DateTimeOffset ObservedAt
 );
 
-/// <summary>The data of an event of the type <c>bunker.tech.changed</c>.</summary>
+/// <summary>The data of an event of the type <c>tech.changed</c>.</summary>
 internal sealed record TechChangedData(
     EventPolicy Policy,
     EventMessage Message,
@@ -38,7 +38,8 @@ internal sealed record TechChangedData(
 ) : EventData(Policy, Message);
 
 /// <summary>
-/// The tech of a structure, for example of a bunker base: the progress of each tech item in
+/// The tech of a structure, for example of a bunker base, an encampment, a relic base, or a town
+/// base (issue #191): the progress of each tech item in
 /// <c>Values</c>. It keeps the current progress and one history row for each change, with the
 /// version of the tech (<see cref="TechVersions"/>). When the server has a broker, it publishes
 /// <see cref="Type"/> when an item reaches 100 %. A drop gives no event.
@@ -50,19 +51,20 @@ internal sealed class TechWorkflow(
     EventPublisher? publisher = null
 ) : PinWorkflow<TechContent>
 {
-    public const string Type = "bunker.tech.changed";
+    public const string Type = "tech.changed";
     private const int Unlocked = 100;
 
     private readonly List<TechUnlock> _unlocks = [];
     private Dictionary<Guid, StructureTech> _current = [];
     private int _war;
 
-    public override string Name => "bunker_tech";
+    public override string Name => "tech";
 
     public override PinSection Section { get; } =
         new(
-            "items gives the progress of each tech item in percent, and 100 is unlocked. version "
-                + "is the tech version of the structure."
+            "items gives the progress of each tech item in percent, and 100 is unlocked. An item "
+                + "that is not in items is locked (0 %). version is the tech version of the "
+                + "structure."
         );
 
     public override IReadOnlySet<string> CodeNames => TechVersions.CodeNames;
@@ -211,13 +213,18 @@ internal sealed class TechWorkflow(
             .ToDictionary(t => t.StructureId, object (t) => ToSection(t));
     }
 
-    /// <summary>The items in the version of the row, never in the newest version.</summary>
+    /// <summary>The items in the version of the row, never in the newest version. A locked item
+    /// (0 %) is not in the section (issue #191).</summary>
     private static TechSection ToSection(StructureTech tech)
     {
         var version = TechVersions.Find(tech.Version);
         return new TechSection(
             tech.Version,
-            [.. tech.Progress.Select((p, i) => new TechItem(TechVersion.ItemName(version, i), p))]
+            [
+                .. tech
+                    .Progress.Select((p, i) => new TechItem(TechVersion.ItemName(version, i), p))
+                    .Where(item => item.Progress > 0),
+            ]
         );
     }
 

@@ -24,10 +24,14 @@ internal sealed record TechVersion(
 /// <summary>The known versions of the tech of each structure.</summary>
 internal static class TechVersions
 {
-    /// <summary>The order of the tech tree of the bunker base: the garrisons, the defenses, then
-    /// the command modifications.</summary>
+    /// <summary>
+    /// The order of the items of each tech tree of the game, in <c>Items</c> of
+    /// <c>War/Content/Blueprints/TechTree/BP*TechTree</c>. The position of an item there is its
+    /// position in <c>Values</c>.
+    /// </summary>
     public static readonly IReadOnlyList<TechVersion> All =
     [
+        // BPFortBaseTechTree: the garrisons, the defenses, then the command modifications.
         new(
             "fort_base.1",
             new HashSet<string>(StringComparer.Ordinal)
@@ -49,6 +53,39 @@ internal static class TechVersions
                 "Support Bunkers T3",
                 "Deployment Point",
                 "Advanced Bunker",
+            ]
+        ),
+        // BPForwardBaseTechTree.
+        new(
+            "forward_base.1",
+            new HashSet<string>(StringComparer.Ordinal) { "ForwardBase1" },
+            0,
+            ["Provisional Garrison", "Small Garrison", "Large Garrison"]
+        ),
+        // BPRelicBaseTechTree.
+        new(
+            "relic_base.1",
+            new HashSet<string>(StringComparer.Ordinal)
+            {
+                "RelicBase1",
+                "RelicBase2",
+                "RelicBase3",
+            },
+            0,
+            ["Provisional Garrison", "Small Garrison", "Large Garrison", "Fortifications"]
+        ),
+        // BPStaticBaseTechTree: the garrisons, then the town modifications.
+        new(
+            "town_base.1",
+            new HashSet<string>(StringComparer.Ordinal) { "TownBase1", "TownBase2", "TownBase3" },
+            0,
+            [
+                "Provisional Garrison",
+                "Small Garrison",
+                "Large Garrison",
+                "Industry",
+                "Occupied Town",
+                "Fortifications",
             ]
         ),
     ];
