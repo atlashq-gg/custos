@@ -8,10 +8,10 @@
 //!
 //! The lines of the query (see [`crate::ask`]) have their own area at the edge of the anchor, so that
 //! the lines of the events do not move them. The two areas share the limit `lines` of the
-//! configuration: the area of the query uses at most half of it, or all of it while the user types,
-//! and the events use the rest. The user types a question at the prompt: then the
-//! overlay takes the keyboard, and holds the new messages until the user sends the question or
-//! cancels it. The prompt also closes when the overlay loses the keyboard to another window, and
+//! configuration: the area of the query uses at most half of it, and the events use the rest. The user
+//! types a question at the prompt: then the overlay takes the keyboard, and holds the new messages until
+//! the user sends the question or cancels it. While the user types, the area of the query uses all of
+//! the limit: it shows the history of the messages and the last query, and the scroll keys move them. The prompt also closes when the overlay loses the keyboard to another window, and
 //! after [`query::INPUT_TIMEOUT`] with no key. Then the typed text stays for the next prompt.
 //!
 //! Call each function on the main thread.
@@ -213,20 +213,29 @@ fn end_input(close: Close) {
 }
 
 /// Shows the current lines of the query, and the line with the key. While the user types, they are
-/// the last query in full, the help after `/help`, the error of the typed line, and the line that
-/// awaits the input. Returns false when the overlay is not open.
+/// the last messages (the history of the lines), the last query in full, the help after `/help`, the
+/// error of the typed line, and the line that awaits the input. The scroll keys move the lines before
+/// the error. Then the lines of the messages do not show, because the history has them. Returns false
+/// when the overlay is not open.
 pub fn render_query() -> bool {
     OVERLAY.with_borrow_mut(|overlay| {
         let Some(overlay) = overlay else { return false };
         let (width, max) = (overlay.lines.width(), usize::from(overlay.settings.lines));
-        let (query, typed) = match &overlay.entry {
-            None => (crate::ask::overlay_lines(width, max.div_ceil(2)), 0),
+        let settings = crate::ask::settings();
+        let keys = settings.scroll_keys();
+        let (query, reserved) = match &mut overlay.entry {
+            None => {
+                let query = crate::ask::overlay_lines(width, max.div_ceil(2));
+                let reserved = query.len();
+                (query, reserved)
+            }
             Some(entry) => {
-                let mut lines = crate::ask::full_lines();
-                let answer = lines.len();
+                let mut lines: Vec<Line> = overlay.lines.history().flat_map(query::message_lines).collect();
+                lines.extend(crate::ask::full_lines());
                 if entry.help {
-                    lines.extend(query::help().into_iter().map(Line::indented));
+                    lines.extend(query::help(keys).into_iter().map(Line::indented));
                 }
+                let scrolled = lines.len();
                 if let Some(error) = &entry.error {
                     lines.push(Line {
                         prompt: ERROR_PROMPT,
@@ -241,11 +250,19 @@ pub fn render_query() -> bool {
                 });
                 // The typed line wraps at the prompt. The width leaves room for the cursor.
                 let typed = lines::wrap(&entry.text, width).len();
-                let fitted = query::fit(&lines, lines.len() - answer, width, max.saturating_sub(typed), "…");
-                (fitted, typed)
+                let (shown, scroll) = query::window(
+                    &lines,
+                    lines.len() - scrolled,
+                    width,
+                    max.saturating_sub(typed),
+                    entry.scroll,
+                    keys,
+                );
+                entry.scroll = scroll;
+                (shown, max)
             }
         };
-        if overlay.lines.reserve(query.len() + typed) {
+        if overlay.lines.reserve(reserved) {
             overlay.view.render(&overlay.lines);
         }
         if query != overlay.query {
@@ -285,20 +302,21 @@ fn tick() {
 #[tauri::command]
 #[allow(clippy::needless_pass_by_value)] // Tauri gives the arguments by value.
 pub fn overlay_key(app: AppHandle, key: String) -> Result<(), String> {
-    let key = match key.as_str() {
-        "Escape" => Key::Escape,
-        "Backspace" => Key::Backspace,
-        "Enter" => Key::Enter,
-        _ => {
-            let mut chars = key.chars();
-            match (chars.next(), chars.next()) {
-                (Some(c), None) => Key::Char(c),
-                _ => return Ok(()),
-            }
+    app.run_on_main_thread(move || {
+        let mut chars = key.chars();
+        let key = match (key.as_str(), chars.next(), chars.next()) {
+            ("Escape", ..) => Some(Key::Escape),
+            ("Backspace", ..) => Some(Key::Backspace),
+            ("Enter", ..) => Some(Key::Enter),
+            (_, Some(c), None) => Some(Key::Char(c)),
+            // The scroll keys of the configuration.
+            (name, ..) => crate::ask::scroll_key(name),
+        };
+        if let Some(key) = key {
+            self::key(key);
         }
-    };
-    app.run_on_main_thread(move || self::key(key))
-        .map_err(|e| e.to_string())
+    })
+    .map_err(|e| e.to_string())
 }
 
 /// The command of the page `dist/overlay.js` on Windows: the number of characters in a line of the
@@ -336,7 +354,7 @@ mod platform {
 
     use custos_core::layout::{self, MARGIN, Rect, SIDE_MARGIN};
     use custos_core::lines::{self, Lines, Row};
-    use custos_core::query::{Key, Line, Tone};
+    use custos_core::query::{self, Key, Line, Tone};
     use custos_core::screen;
     use gtk::prelude::*;
     use gtk::{cairo, gdk, glib, pango};
@@ -755,7 +773,11 @@ mod platform {
             keys::Escape => Some(Key::Escape),
             keys::BackSpace => Some(Key::Backspace),
             keys::Return | keys::KP_Enter => Some(Key::Enter),
-            _ => keyval.to_unicode().filter(|c| !c.is_control()).map(Key::Char),
+            _ => match keyval.name().as_deref().and_then(query::scroll_key_name) {
+                // The scroll keys of the configuration.
+                Some(name) => crate::ask::scroll_key(name),
+                None => keyval.to_unicode().filter(|c| !c.is_control()).map(Key::Char),
+            },
         }
     }
 

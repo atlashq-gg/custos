@@ -10,6 +10,7 @@ pub mod discovery;
 pub mod layout;
 pub mod lines;
 pub mod locate;
+pub mod message_log;
 pub mod process;
 pub mod query;
 pub mod schedule;

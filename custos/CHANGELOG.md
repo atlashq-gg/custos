@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- While you type a question, the overlay shows the last `messages` messages, also after their lifetime, with the last question and its full answer. PageUp and PageDown scroll the lines by pages. Set other keys with `scroll_up` and `scroll_down` in `[query]`. The messages of the overlay do not show while you type, because the history has them (#192).
+- Custos writes each message of the stream, also the messages of a question, to `messages.jsonl` in its local data folder: one JSON object on each line. At 5 MiB, the file becomes `messages.1.jsonl`, and a new file starts (#192).
 - On Linux, the cursor of the prompt is again on the line of `>` when the overlay does not show the line with the key, for example with `hint = false` in `[query]`. Before, the prompt wrapped, and the cursor was half a line lower.
 - A build from source needs Rust 1.95 or later. The dependencies have their newest compatible versions, among them Tauri 2.12.
 

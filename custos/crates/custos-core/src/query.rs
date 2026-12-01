@@ -7,7 +7,7 @@ use reqwest::StatusCode;
 use serde::{Deserialize, Serialize};
 use url::Url;
 
-use crate::lines::{ERROR_PROMPT, INDENT, PROMPT, wrap};
+use crate::lines::{ERROR_PROMPT, INDENT, Notification, PROMPT, wrap};
 use crate::upload::Problem;
 
 /// The most characters of a question.
@@ -69,17 +69,76 @@ pub fn key_hint(key: &str) -> String {
     format!("[{key}] for input. See {HELP}.")
 }
 
-/// The lines of [`HELP`].
+/// The lines of [`HELP`], with the keys that scroll the lines.
 #[must_use]
-pub fn help() -> [String; 6] {
+pub fn help(keys: ScrollKeys) -> [String; 7] {
     [
         "Enter sends the question.".into(),
         format!("{NEW} <question> starts a new conversation."),
         format!("{STOP} stops the open question."),
         format!("{HELP} shows this help."),
         "Y or N on an empty line accepts or refuses a change.".into(),
+        format!("{} and {} scroll the lines.", keys.up, keys.down),
         "Escape cancels.".into(),
     ]
+}
+
+/// The names of the keys that can scroll the lines while the user types: the names of
+/// `KeyboardEvent.key` in a browser. A key of a character cannot scroll, because it types.
+pub const SCROLL_KEY_NAMES: [&str; 18] = [
+    "PageUp",
+    "PageDown",
+    "ArrowUp",
+    "ArrowDown",
+    "Home",
+    "End",
+    "F1",
+    "F2",
+    "F3",
+    "F4",
+    "F5",
+    "F6",
+    "F7",
+    "F8",
+    "F9",
+    "F10",
+    "F11",
+    "F12",
+];
+
+/// The name in [`SCROLL_KEY_NAMES`] of an XKB key name, as GTK gives it: `Page_Up` is `PageUp`.
+/// `None` for another key.
+#[must_use]
+pub fn scroll_key_name(xkb: &str) -> Option<&'static str> {
+    let name = match xkb.strip_prefix("KP_").unwrap_or(xkb) {
+        "Page_Up" | "Prior" => "PageUp",
+        "Page_Down" | "Next" => "PageDown",
+        "Up" => "ArrowUp",
+        "Down" => "ArrowDown",
+        other => other,
+    };
+    SCROLL_KEY_NAMES.into_iter().find(|&known| known == name)
+}
+
+/// The keys that scroll the lines while the user types, from the configuration.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ScrollKeys<'a> {
+    pub up: &'a str,
+    pub down: &'a str,
+}
+
+impl ScrollKeys<'_> {
+    /// The key with this name in [`SCROLL_KEY_NAMES`], or `None` for another key.
+    #[must_use]
+    pub fn key(&self, name: &str) -> Option<Key> {
+        if name == self.up {
+            Some(Key::ScrollUp)
+        } else if name == self.down {
+            Some(Key::ScrollDown)
+        } else {
+            None
+        }
+    }
 }
 
 /// A key that the user pushes while the overlay takes the keyboard.
@@ -89,6 +148,10 @@ pub enum Key {
     Backspace,
     Enter,
     Escape,
+    /// Shows the older lines: one page up.
+    ScrollUp,
+    /// Shows the newer lines: one page down.
+    ScrollDown,
 }
 
 /// What a key does to the typed line.
@@ -110,6 +173,8 @@ pub struct Entry {
     pub error: Option<String>,
     /// True after [`HELP`], until the next change of the text.
     pub help: bool,
+    /// The pages that the lines scrolled up from the bottom (see [`window`]).
+    pub scroll: usize,
     /// The time of the start of the prompt, or of the last key.
     last_key: Instant,
 }
@@ -122,6 +187,7 @@ impl Entry {
             text: String::new(),
             error: None,
             help: false,
+            scroll: 0,
             last_key: now,
         }
     }
@@ -138,10 +204,20 @@ impl Entry {
         self.last_key = now;
         match key {
             Key::Escape => return Outcome::Close,
+            Key::ScrollUp => {
+                self.scroll += 1;
+                return Outcome::Continue;
+            }
+            Key::ScrollDown => {
+                self.scroll = self.scroll.saturating_sub(1);
+                return Outcome::Continue;
+            }
             Key::Enter if self.text.trim() == HELP => {
                 self.text.clear();
                 self.error = None;
                 self.help = true;
+                // The help is at the bottom.
+                self.scroll = 0;
                 return Outcome::Continue;
             }
             Key::Enter => {
@@ -483,29 +559,103 @@ pub struct Line {
 /// at the end, with the line `more` after them.
 #[must_use]
 pub fn fit(lines: &[Line], tail: usize, width: usize, max: usize, more: &str) -> Vec<Line> {
-    let wrapped = |lines: &[Line]| -> Vec<Line> {
-        lines
-            .iter()
-            .flat_map(|line| {
-                wrap(&line.text, width).into_iter().enumerate().map(|(i, text)| Line {
-                    prompt: if i == 0 { line.prompt } else { INDENT },
-                    text,
-                    tone: line.tone,
-                })
-            })
-            .collect()
-    };
     let split = lines.len().saturating_sub(tail);
-    let (mut head, mut tail) = (wrapped(&lines[..split]), wrapped(&lines[split..]));
+    let (mut head, mut tail) = (wrapped(&lines[..split], width), wrapped(&lines[split..], width));
     if head.len() + tail.len() > max {
         tail.drain(..tail.len().saturating_sub(max));
         let room = max - tail.len();
-        let more = wrapped(&[Line::indented(more)]);
+        let more = wrapped(&[Line::indented(more)], width);
         head.truncate(room.saturating_sub(more.len()));
         head.extend(more.into_iter().take(room));
     }
     head.append(&mut tail);
     head
+}
+
+/// The lines on the screen of `lines` while the user types, at most `max`. A line wraps at `width`
+/// characters (see [`wrap`]). The last `tail` lines always show. The lines before them scroll:
+/// `scroll` is the number of pages up from the bottom. A page is the room less one line, so that a
+/// part of the last page stays. When older lines are hidden, the first line names the key that shows
+/// them, and when newer lines are hidden, the line before the tail names the key that shows them.
+/// Returns the lines, and the scroll after the limit of the top.
+#[must_use]
+pub fn window(
+    lines: &[Line],
+    tail: usize,
+    width: usize,
+    max: usize,
+    scroll: usize,
+    keys: ScrollKeys,
+) -> (Vec<Line>, usize) {
+    let split = lines.len().saturating_sub(tail);
+    let (head, mut tail) = (wrapped(&lines[..split], width), wrapped(&lines[split..], width));
+    tail.drain(..tail.len().saturating_sub(max));
+    let room = max - tail.len();
+    // With less than three lines, no marker fits next to a line of text.
+    if head.len() <= room || room < 3 {
+        let mut shown = head[head.len().saturating_sub(room)..].to_vec();
+        shown.append(&mut tail);
+        return (shown, 0);
+    }
+    let marker = |text: String| Line {
+        prompt: INDENT,
+        text: wrap(&text, width).swap_remove(0),
+        tone: Tone::Input,
+    };
+    let older = marker(format!("[{}] shows older lines", keys.up));
+    let newer = marker(format!("[{}] shows newer lines", keys.down));
+
+    // A page between the two markers, and a step of a page less one line.
+    let page = room - 2;
+    let step = page.saturating_sub(1).max(1);
+    let top = (head.len() - page).div_ceil(step);
+    let scroll = scroll.min(top);
+    let mut shown = match scroll {
+        0 => [vec![older], head[head.len() - (room - 1)..].to_vec()].concat(),
+        _ if scroll == top => [head[..room - 1].to_vec(), vec![newer]].concat(),
+        _ => {
+            let end = head.len() - scroll * step;
+            [vec![older], head[end - page..end].to_vec(), vec![newer]].concat()
+        }
+    };
+    shown.append(&mut tail);
+    (shown, scroll)
+}
+
+/// The lines on the screen of `lines`, which wrap at `width` characters. Each next line of a line has
+/// the indent.
+fn wrapped(lines: &[Line], width: usize) -> Vec<Line> {
+    lines
+        .iter()
+        .flat_map(|line| {
+            wrap(&line.text, width).into_iter().enumerate().map(|(i, text)| Line {
+                prompt: if i == 0 { line.prompt } else { INDENT },
+                text,
+                tone: line.tone,
+            })
+        })
+        .collect()
+}
+
+/// The lines of a message of the overlay, as the lines of the query: the prompt of the message on the
+/// first line, and the indent on the next lines.
+#[must_use]
+pub fn message_lines(notification: &Notification) -> Vec<Line> {
+    let tone = if notification.is_error {
+        Tone::Error
+    } else {
+        Tone::Normal
+    };
+    notification
+        .lines()
+        .into_iter()
+        .enumerate()
+        .map(|(i, text)| Line {
+            prompt: if i == 0 { notification.prompt() } else { INDENT },
+            text,
+            tone,
+        })
+        .collect()
 }
 
 /// The color of a line.
@@ -723,6 +873,119 @@ mod tests {
         assert!(entry.is_idle(typed + INPUT_TIMEOUT));
     }
 
+    const KEYS: ScrollKeys = ScrollKeys {
+        up: "PageUp",
+        down: "PageDown",
+    };
+
+    #[test]
+    fn scroll_keys_change_only_the_scroll() {
+        let now = Instant::now();
+        let mut entry = Entry::new(now);
+        entry.key(Key::Char('a'), false, now);
+        entry.error = Some("e".into());
+        for _ in 0..3 {
+            assert_eq!(entry.key(Key::ScrollUp, false, now), Outcome::Continue);
+        }
+        entry.key(Key::ScrollDown, false, now);
+        assert_eq!(
+            (entry.scroll, entry.text.as_str(), entry.error.as_deref()),
+            (2, "a", Some("e"))
+        );
+        for _ in 0..3 {
+            entry.key(Key::ScrollDown, false, now);
+        }
+        assert_eq!(entry.scroll, 0);
+
+        entry.scroll = 4;
+        entry.text = HELP.into();
+        entry.key(Key::Enter, false, now);
+        assert_eq!(entry.scroll, 0);
+    }
+
+    #[test]
+    fn scroll_keys_have_the_names_of_the_browser() {
+        assert_eq!(scroll_key_name("Page_Up"), Some("PageUp"));
+        assert_eq!(scroll_key_name("KP_Next"), Some("PageDown"));
+        assert_eq!(scroll_key_name("Up"), Some("ArrowUp"));
+        assert_eq!(scroll_key_name("F12"), Some("F12"));
+        assert_eq!(scroll_key_name("a"), None);
+        assert_eq!(scroll_key_name("F13"), None);
+        assert_eq!(KEYS.key("PageUp"), Some(Key::ScrollUp));
+        assert_eq!(KEYS.key("PageDown"), Some(Key::ScrollDown));
+        assert_eq!(KEYS.key("Home"), None);
+    }
+
+    #[test]
+    fn window_shows_the_bottom_page_and_scrolls_by_pages_with_an_overlap() {
+        let lines: Vec<Line> = (1..=10).map(|i| Line::indented(format!("{i}"))).collect();
+        let tail = [Line::indented("awaiting")];
+        let all = [lines.as_slice(), &tail].concat();
+        let page = |scroll| {
+            let (shown, scroll) = window(&all, 1, 40, 7, scroll, KEYS);
+            (texts(&shown), scroll)
+        };
+        // 6 lines of room: a marker and 5 lines, or two markers and 4 lines.
+        let older = "  [PageUp] shows older lines";
+        let newer = "  [PageDown] shows newer lines";
+        assert_eq!(
+            page(0),
+            (
+                vec![older, "  6", "  7", "  8", "  9", "  10", "  awaiting"]
+                    .into_iter()
+                    .map(String::from)
+                    .collect(),
+                0
+            )
+        );
+        assert_eq!(
+            page(1),
+            (
+                vec![older, "  4", "  5", "  6", "  7", newer, "  awaiting"]
+                    .into_iter()
+                    .map(String::from)
+                    .collect(),
+                1
+            )
+        );
+        // The top, two steps up: no older lines, so no marker above. The lines 4 and 5 show again.
+        let top = (
+            vec!["  1", "  2", "  3", "  4", "  5", newer, "  awaiting"]
+                .into_iter()
+                .map(String::from)
+                .collect(),
+            2,
+        );
+        assert_eq!(page(2), top);
+        assert_eq!(page(9), top);
+    }
+
+    #[test]
+    fn window_with_room_for_all_lines_does_not_scroll() {
+        let lines = [Line::indented("a"), Line::indented("b"), Line::indented("tail")];
+        let (shown, scroll) = window(&lines, 1, 40, 5, 3, KEYS);
+        assert_eq!(
+            (texts(&shown), scroll),
+            (vec!["  a".to_owned(), "  b".into(), "  tail".into()], 0)
+        );
+        // With too little room for a marker, the last lines show.
+        let (shown, scroll) = window(&lines, 1, 40, 2, 3, KEYS);
+        assert_eq!((texts(&shown), scroll), (vec!["  b".to_owned(), "  tail".into()], 0));
+    }
+
+    #[test]
+    fn message_has_the_lines_of_the_overlay() {
+        let n = Notification {
+            reference: None,
+            title: "Optio".into(),
+            body: "Depot\nRifle +2".into(),
+            is_error: true,
+        };
+        let lines = message_lines(&n);
+        assert_eq!(texts(&lines), ["! Depot", "  Rifle +2"]);
+        assert!(lines.iter().all(|l| l.tone == Tone::Error));
+    }
+
     #[test]
     fn key_hint_names_the_key_and_the_help() {
         assert_eq!(key_hint("Ctrl+Alt+K"), "[Ctrl+Alt+K] for input. See /help.");
@@ -740,7 +1003,12 @@ mod tests {
         assert_eq!(entry.text, "");
         entry.key(Key::Char('a'), false, now);
         assert!(!entry.help);
-        assert!(help().iter().any(|line| line.contains(HELP)));
+        let keys = ScrollKeys {
+            up: "PageUp",
+            down: "PageDown",
+        };
+        assert!(help(keys).iter().any(|line| line.contains(HELP)));
+        assert!(help(keys).iter().any(|line| line.contains("PageUp and PageDown")));
     }
 
     #[test]

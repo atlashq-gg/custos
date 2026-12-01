@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use reqwest::StatusCode;
 use reqwest::header::{ACCEPT, CONTENT_TYPE};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use tokio::sync::mpsc;
 use url::Url;
 
@@ -20,15 +20,24 @@ pub const MAX_QUERY_TEXT: usize = 2000;
 /// seconds, so a connection that is silent for longer is dead.
 pub const READ_TIMEOUT: Duration = Duration::from_secs(45);
 
-/// A message of the service. Custos ignores the members that it does not use.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+/// A message of the service. Custos ignores the members that it does not use. The log of the messages
+/// (see [`crate::message_log`]) has the members that are set.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
 pub struct Message {
     pub kind: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub text: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub reference: Option<String>,
+    /// The part of the service that made the message.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub source: Option<String>,
     /// The state of a query message.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub state: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub deadline: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub cause: Option<String>,
 }
 

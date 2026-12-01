@@ -4,22 +4,21 @@
 //! Call each function on the main thread, except [`listen`].
 
 use std::cell::RefCell;
-use std::time::{Duration, Instant, SystemTime};
+use std::time::{Instant, SystemTime};
 
+use custos_core::config;
 use custos_core::lines::PROMPT;
-use custos_core::query::{self, Line, Query, State, Tone};
+use custos_core::query::{self, Key, Line, Query, State, Tone};
 use custos_core::shortcut::Shortcut;
 use tauri::AppHandle;
 
 /// The query that shows, and the settings of the query.
 struct Shown {
     query: Option<Query>,
-    /// The key, as the configuration has it.
+    /// The `[query]` table of the configuration.
+    settings: config::Query,
+    /// The key that starts a question: the key of the configuration, or the key that the desktop bound.
     key: String,
-    /// The time that the answer stays in the overlay.
-    lifetime: Duration,
-    /// True when the overlay shows the key and `/help`.
-    hint: bool,
     /// True when the service has a query.
     available: bool,
 }
@@ -27,21 +26,29 @@ struct Shown {
 thread_local! {
     static SHOWN: RefCell<Shown> = RefCell::new(Shown {
         query: None,
-        key: custos_core::config::Query::default().key,
-        lifetime: custos_core::config::Query::default().answer_lifetime(),
-        hint: true,
+        settings: config::Query::default(),
+        key: config::Query::default().key,
         available: false,
     });
 }
 
 /// Applies the `[query]` table of the configuration.
-pub fn configure(settings: &custos_core::config::Query) {
+pub fn configure(settings: &config::Query) {
     SHOWN.with_borrow_mut(|shown| {
         shown.key = settings.shortcut().to_string();
-        shown.lifetime = settings.answer_lifetime();
-        shown.hint = settings.hint;
+        shown.settings = settings.clone();
     });
     crate::overlay::render_query();
+}
+
+/// The `[query]` table of the configuration.
+pub fn settings() -> config::Query {
+    SHOWN.with_borrow(|shown| shown.settings.clone())
+}
+
+/// The scroll key with this name (see [`query::SCROLL_KEY_NAMES`]), or `None` for another key.
+pub fn scroll_key(name: &str) -> Option<Key> {
+    SHOWN.with_borrow(|shown| shown.settings.scroll_keys().key(name))
 }
 
 /// Sets the key that the desktop bound, which can differ from the key of the configuration.
@@ -60,7 +67,7 @@ pub fn set_available(available: bool) {
 /// The amber line with the key and `/help`, while the service has a query and the configuration
 /// shows it.
 fn key_hint(shown: &Shown) -> Option<Line> {
-    (shown.available && shown.hint).then(|| Line {
+    (shown.available && shown.settings.hint).then(|| Line {
         prompt: PROMPT,
         text: query::key_hint(&shown.key),
         tone: Tone::Input,
@@ -99,7 +106,9 @@ pub fn set(query: &Query) -> Option<String> {
 pub fn overlay_lines(width: usize, max: usize) -> Vec<Line> {
     SHOWN.with_borrow(|shown| {
         let mut lines = match &shown.query {
-            Some(query) if query.shows(Instant::now(), shown.lifetime) => query.lines(SystemTime::now()),
+            Some(query) if query.shows(Instant::now(), shown.settings.answer_lifetime()) => {
+                query.lines(SystemTime::now())
+            }
             _ => Vec::new(),
         };
         let hint = key_hint(shown);
