@@ -29,6 +29,8 @@ public sealed class CustosDbContext(DbContextOptions<CustosDbContext> options) :
     public DbSet<StructureTechChange> StructureTechChanges => Set<StructureTechChange>();
     public DbSet<Tunnel> Tunnels => Set<Tunnel>();
     public DbSet<TunnelChange> TunnelChanges => Set<TunnelChange>();
+    public DbSet<Facility> Facilities => Set<Facility>();
+    public DbSet<FacilityChange> FacilityChanges => Set<FacilityChange>();
     public DbSet<StockpileTargetsRow> StockpileTargets => Set<StockpileTargetsRow>();
     public DbSet<TargetTemplate> TargetTemplates => Set<TargetTemplate>();
     public DbSet<StockpileTargetChange> StockpileTargetChanges => Set<StockpileTargetChange>();
@@ -262,6 +264,39 @@ public sealed class CustosDbContext(DbContextOptions<CustosDbContext> options) :
                 t.WarId,
                 t.StructureId,
                 t.ObservedAt,
+            });
+        });
+
+        model.Entity<Facility>(e =>
+        {
+            e.ToTable("facilities");
+            e.HasKey(f => new
+            {
+                f.GuildId,
+                f.WarId,
+                f.StructureId,
+            });
+            e.HasOne<Structure>()
+                .WithMany()
+                .HasForeignKey(f => new
+                {
+                    f.GuildId,
+                    f.WarId,
+                    f.StructureId,
+                })
+                .OnDelete(DeleteBehavior.NoAction);
+        });
+
+        // No foreign keys, so that the server can drop the partition of a war alone.
+        model.Entity<FacilityChange>(e =>
+        {
+            e.ToTable("facility_changes");
+            e.HasKey(f => new
+            {
+                f.GuildId,
+                f.WarId,
+                f.StructureId,
+                f.ObservedAt,
             });
         });
 

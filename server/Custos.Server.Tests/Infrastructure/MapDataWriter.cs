@@ -11,8 +11,8 @@ namespace Custos.Server.Tests.Infrastructure;
 /// members, and a <c>RenderState</c>.</param>
 /// <param name="Values">The member <c>Values</c> of the details, for example the tech of a bunker
 /// base.</param>
-/// <param name="Tunnel">The members <c>DetailValue</c> and <c>AltDetailValue</c> of the details,
-/// for example the filters and the range of a maintenance tunnel.</param>
+/// <param name="DetailValues">The members <c>DetailValue</c> and <c>AltDetailValue</c> of the
+/// details, for example the filters and the range of a maintenance tunnel.</param>
 internal sealed record Pinned(
     string Region,
     float X,
@@ -23,7 +23,7 @@ internal sealed record Pinned(
     (string Name, (string Member, string CodeName, short Quantity)[] Entries)[]? Reserves = null,
     bool WithInitial = false,
     byte[]? Values = null,
-    (short DetailValue, short AltDetailValue)? Tunnel = null
+    (short DetailValue, short AltDetailValue)? DetailValues = null
 );
 
 /// <summary>
@@ -115,12 +115,12 @@ internal static class MapDataWriter
             ),
             StructArray("RefineryStorages", "MapDetailRefineryStorage", []),
             .. item.Values is null ? [] : new[] { ByteArray("Values", item.Values) },
-            .. item.Tunnel is not { } tunnel
+            .. item.DetailValues is not { } values
                 ? []
                 : new[]
                 {
-                    Int16("DetailValue", tunnel.DetailValue),
-                    Int16("AltDetailValue", tunnel.AltDetailValue),
+                    Int16("DetailValue", values.DetailValue),
+                    Int16("AltDetailValue", values.AltDetailValue),
                 },
         ]);
 
