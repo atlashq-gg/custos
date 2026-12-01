@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.4.0-alpha.2
+
+A pre-release, with the history of the prompt: it keeps the earlier questions with their answers, and it scrolls also with a small line limit.
 
 - With a small `lines` in `[overlay]`, for example 3, PageUp and PageDown did not scroll the lines at the prompt, and no marker showed that older lines were hidden. Now the keys scroll by one line when the room is too small for the markers.
 - The history of the overlay also keeps the questions that closed, each with its full answer, in order with the messages. `messages` in `[overlay]` limits both. Before, the prompt showed only the last question, so PageUp did not reach the earlier questions.
