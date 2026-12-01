@@ -58,6 +58,7 @@ public sealed class LeaderboardToolTests
             var row = war.GetProperty("items")[0];
             Assert.That(row.GetProperty("rank").GetInt32(), Is.EqualTo(1));
             Assert.That(row.GetProperty("user_id").GetString(), Is.EqualTo($"{Uploader}"));
+            Assert.That(row.GetProperty("user_name").GetString(), Is.EqualTo($"Member {Uploader}"));
             Assert.That(row.GetProperty("points").GetInt64(), Is.EqualTo(points));
             Assert.That(row.GetProperty("total_points").GetInt64(), Is.EqualTo(points));
             Assert.That(all.GetProperty("period").GetString(), Is.EqualTo("all"));

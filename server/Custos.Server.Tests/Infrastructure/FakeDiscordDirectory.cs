@@ -4,7 +4,8 @@ namespace Custos.Server.Tests.Infrastructure;
 
 /// <summary>
 /// Discord for the tests. A member is in <see cref="Members"/>. A guild in <see cref="Guilds"/>
-/// has the bot. <see cref="Unavailable"/> makes each request fail as a Discord outage.
+/// has the bot, and its name is <c>Member &lt;user ID&gt;</c>. <see cref="Unavailable"/> makes each
+/// request fail as a Discord outage.
 /// </summary>
 internal sealed class FakeDiscordDirectory : IDiscordDirectory
 {
@@ -42,7 +43,7 @@ internal sealed class FakeDiscordDirectory : IDiscordDirectory
             return Task.FromResult(MemberLookup.BotNotInGuild);
         return Task.FromResult(
             Members.TryGetValue((guildId, userId), out var facts)
-                ? new MemberLookup(MemberStatus.Member, facts)
+                ? new MemberLookup(MemberStatus.Member, facts, $"Member {userId}")
                 : MemberLookup.NotMember
         );
     }

@@ -103,6 +103,10 @@ public sealed class TargetToolTests
             Assert.That(change.GetProperty("mode").GetString(), Is.EqualTo("merge"));
             Assert.That(change.GetProperty("origin").GetString(), Is.EqualTo("mcp"));
             Assert.That(change.GetProperty("user_id").GetString(), Is.EqualTo($"{Officer}"));
+            Assert.That(
+                change.GetProperty("user_name").GetString(),
+                Is.EqualTo($"Member {Officer}")
+            );
         }
     }
 
@@ -179,6 +183,10 @@ public sealed class TargetToolTests
             )
         );
         var id = made.GetProperty("template_id").GetString();
+        Assert.That(
+            made.GetProperty("updated_by_name").GetString(),
+            Is.EqualTo($"Member {Officer}")
+        );
         var applied = await CallAsync(
             Officer,
             "apply_target_template",

@@ -428,6 +428,7 @@ internal sealed partial class KeycloakRealm
                     new FakeDiscordDirectory().Add(Guild, discordId, administrator: true)
                 );
                 services.AddScoped<Custos.Server.Discord.GuildAccessEvaluator>();
+                services.AddScoped<Custos.Server.Discord.MemberNames>();
             });
         }
     }

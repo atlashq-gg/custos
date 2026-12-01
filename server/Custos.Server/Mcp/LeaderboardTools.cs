@@ -8,8 +8,15 @@ using ModelContextProtocol.Server;
 
 namespace Custos.Server.Mcp;
 
-/// <summary>One member on the leaderboard. The user ID is a Discord user ID.</summary>
-public sealed record LeaderboardEntry(int Rank, string UserId, long Points, long TotalPoints);
+/// <summary>One member on the leaderboard. The user ID is a Discord user ID. The name is null
+/// when Discord does not give it.</summary>
+public sealed record LeaderboardEntry(
+    int Rank,
+    string UserId,
+    string? UserName,
+    long Points,
+    long TotalPoints
+);
 
 /// <summary>The leaderboard in a tool result. <paramref name="You"/> is the row of the caller
 /// when it is not in <paramref name="Items"/>.</summary>
@@ -27,7 +34,8 @@ public sealed record LeaderboardList(
 public sealed class LeaderboardTools(
     McpCallContext context,
     IServiceProvider services,
-    Leaderboard leaderboard
+    Leaderboard leaderboard,
+    MemberNames members
 ) : McpTools(context, services)
 {
     [McpServerTool(
@@ -40,8 +48,9 @@ public sealed class LeaderboardTools(
     [Description(
         "The members of the guild ranked by their points. A member gets points for activity: an "
             + "upload gives one point for each stockpile that it updates. Each row has the rank, "
-            + "the Discord user, the points of the period, and the all-time points. Equal points "
-            + "share a rank. The top 10, and your own row in you when you are not in the top 10."
+            + "the Discord user ID, the name of the user, the points of the period, and the "
+            + "all-time points. Equal points share a rank. The top 10, and your own row in you "
+            + "when you are not in the top 10."
     )]
     public Task<CallToolResult> GetLeaderboard(
         [Description("The ID of the Discord guild.")] string guild_id,
@@ -60,11 +69,17 @@ public sealed class LeaderboardTools(
                 cancellationToken
             );
             var board = result.Standings ?? throw new McpException(result.Refusal!);
+            var rows = board.Caller is { } caller ? [.. board.Rows, caller] : board.Rows;
+            var names = await members.GetAsync(
+                Context.GuildId!.Value,
+                rows.Select(r => r.UserId),
+                cancellationToken
+            );
             return new LeaderboardList(
                 period.ToLowerInvariant(),
                 board.WarNumber,
-                [.. board.Rows.Select(Entry)],
-                board.Caller is { } caller ? Entry(caller) : null,
+                [.. board.Rows.Select(r => Entry(r, names))],
+                board.Caller is { } you ? Entry(you, names) : null,
                 board.Members
             );
         });
@@ -78,10 +93,14 @@ public sealed class LeaderboardTools(
             _ => throw new McpException("period must be war, week, or all."),
         };
 
-    private static LeaderboardEntry Entry(LeaderboardRow row) =>
+    private static LeaderboardEntry Entry(
+        LeaderboardRow row,
+        IReadOnlyDictionary<ulong, string?> names
+    ) =>
         new(
             row.Rank,
             row.UserId.ToString(CultureInfo.InvariantCulture),
+            names[row.UserId],
             row.Points,
             row.TotalPoints
         );

@@ -49,15 +49,18 @@ public sealed record TemplateResult(
     string Name,
     DateTimeOffset UpdatedAt,
     string UpdatedBy,
+    string? UpdatedByName,
     IReadOnlyList<TargetRow> Entries
 );
 
 public sealed record DeletedTemplate(string TemplateId, string Name, bool Deleted = true);
 
-/// <summary>One change in the history. The user ID is a Discord user ID.</summary>
+/// <summary>One change in the history. The user ID is a Discord user ID. The name is null when
+/// Discord does not give it.</summary>
 public sealed record TargetChangeRow(
     DateTimeOffset ChangedAt,
     string UserId,
+    string? UserName,
     string Origin,
     string Action,
     string? Mode,
@@ -78,7 +81,8 @@ public sealed class TargetTools(
     McpCallContext context,
     IServiceProvider services,
     StockpileTargets targets,
-    GameCatalog catalog
+    GameCatalog catalog,
+    MemberNames members
 ) : McpTools(context, services)
 {
     private const int DefaultHistory = 20;
@@ -216,7 +220,7 @@ public sealed class TargetTools(
                     ParseTemplate(template_id),
                     cancellationToken
                 ) ?? throw new McpException("The guild has no template with this ID.");
-                return Template(template);
+                return await TemplateAsync(template, cancellationToken);
             }
 
             var all = await targets.ListTemplatesAsync(Guild, cancellationToken);
@@ -301,7 +305,7 @@ public sealed class TargetTools(
                     )
                 );
             }
-            return Template(template!);
+            return await TemplateAsync(template!, cancellationToken);
 
             async Task<TemplateResult> CreateAsync(
                 string? newName,
@@ -358,7 +362,7 @@ public sealed class TargetTools(
                         cancellationToken
                     );
                 }
-                return Template(Value(made));
+                return await TemplateAsync(Value(made), cancellationToken);
             }
         });
 
@@ -400,8 +404,8 @@ public sealed class TargetTools(
     [McpGuard(McpScope.Read, GuildAccess.Read)]
     [Description(
         "The changes of the targets of a stockpile, or of a target template, the latest first: "
-            + "the time, the Discord user, the action, the mode, the template, and the entries "
-            + "after the change. Give stockpile_id or template_id."
+            + "the time, the Discord user ID, the name of the user, the action, the mode, the "
+            + "template, and the entries after the change. Give stockpile_id or template_id."
     )]
     public Task<CallToolResult> ListTargetHistory(
         [Description("The ID of the Discord guild.")] string guild_id,
@@ -423,11 +427,13 @@ public sealed class TargetTools(
                     limit,
                     cancellationToken
                 );
+                var names = await NamesAsync(changes.Select(c => c.UserId), cancellationToken);
                 return new McpList<TargetChangeRow>(
                     [
                         .. changes.Select(c => new TargetChangeRow(
                             c.ChangedAt,
                             Id(c.UserId),
+                            names[c.UserId],
                             c.Origin,
                             c.Action,
                             c.Mode,
@@ -448,11 +454,16 @@ public sealed class TargetTools(
                 limit,
                 cancellationToken
             );
+            var templateNames = await NamesAsync(
+                templateChanges.Select(c => c.UserId),
+                cancellationToken
+            );
             return new McpList<TargetChangeRow>(
                 [
                     .. templateChanges.Select(c => new TargetChangeRow(
                         c.ChangedAt,
                         Id(c.UserId),
+                        templateNames[c.UserId],
                         c.Origin,
                         c.Action,
                         c.Mode,
@@ -490,8 +501,23 @@ public sealed class TargetTools(
             )),
         ];
 
-    private TemplateResult Template(TemplateRecord t) =>
-        new(Id(t.TemplateId), t.Name, t.UpdatedAt, Id(t.UpdatedBy), Rows(t.Entries));
+    private async Task<TemplateResult> TemplateAsync(TemplateRecord t, CancellationToken token)
+    {
+        var names = await NamesAsync([t.UpdatedBy], token);
+        return new(
+            Id(t.TemplateId),
+            t.Name,
+            t.UpdatedAt,
+            Id(t.UpdatedBy),
+            names[t.UpdatedBy],
+            Rows(t.Entries)
+        );
+    }
+
+    private Task<IReadOnlyDictionary<ulong, string?>> NamesAsync(
+        IEnumerable<ulong> userIds,
+        CancellationToken token
+    ) => members.GetAsync(Context.GuildId!.Value, userIds, token);
 
     private static IReadOnlyList<TargetEntry> Entries(TargetArgument[] entries) =>
         [.. entries.Select(e => new TargetEntry(e.CodeName, e.Crated, e.Minimum, e.Priority))];
