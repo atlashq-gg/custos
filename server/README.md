@@ -459,7 +459,9 @@ The server sends traces, metrics, and logs through OpenTelemetry. It exports the
 |---|---|---|
 | `custos.uploads` | `{upload}` | The uploads that reached the handler, with the tag `outcome`: `accepted`, `forbidden`, `too_large`, `not_map_data`, `unavailable`, or `error`. A refusal before the handler (`401`, `415`, `429`) is only in the metrics of ASP.NET Core. |
 | `custos.upload.parse.duration` | `s` | The time to parse the map data file. |
-| `custos.discord.request.duration` | `s` | The requests of the bot to the REST API of Discord, with the tag `outcome`: `ok`, `client_error`, `rate_limited` (`429`), `server_error` (`5xx`), or `error` (no answer). |
+| `custos.discord.request.duration` | `s` | The requests of the bot to the REST API of Discord, with the tags `outcome` (`ok`, `client_error`, `rate_limited` (`429`), `server_error` (`5xx`), or `error` (no answer)) and `route` (the method and the path, with `{id}` for each ID and token, for example `GET /guilds/{id}/members/{id}`). A lookup that a cache answers is not a request. |
+| `custos.discord.gateway.events` | `{event}` | The gateway events that change the cache of the guilds and their roles, with the tag `type`: `guild_create`, `guild_update`, `guild_delete`, `role_create`, `role_update`, or `role_delete`. |
+| `custos.cache.lookups` | `{lookup}` | The lookups in a cache of Discord data, with the tags `cache` and `result` (`hit` or `miss`). `guild`: a guild of an access check in the gateway cache. `member_name`: a name of a user for a tool result. |
 | `custos.war_api.answers` | `{answer}` | The requests to the war API, with the tag `outcome`: `fresh`, `stale` (the server used the last answer), or `none`. |
 | `custos.pins.unknown_versions` | `{pin}` | The pins whose values match no known version of their structure, with the tag `workflow`, for example `bunker_tech`. Add a version for a game update when this count grows. |
 

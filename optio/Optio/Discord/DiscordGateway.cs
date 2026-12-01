@@ -5,6 +5,7 @@ using NetCord.Rest;
 using NetCord.Services;
 using NetCord.Services.ApplicationCommands;
 using NetCord.Services.ComponentInteractions;
+using Optio.Telemetry;
 
 namespace Optio.Discord;
 
@@ -29,6 +30,7 @@ internal sealed partial class DiscordGateway : IHostedService, IDisposable
         IOptions<OptioOptions> options,
         IServiceScopeFactory scopes,
         ILogger<DiscordGateway> logger,
+        OptioMetrics metrics,
         bool commands
     )
     {
@@ -40,6 +42,13 @@ internal sealed partial class DiscordGateway : IHostedService, IDisposable
             {
                 Intents = GatewayIntents.Guilds | GatewayIntents.GuildUsers,
                 Logger = new GatewayLogger(logger),
+                RestClientConfiguration = new RestClientConfiguration
+                {
+                    RequestHandler = new MeteredRestRequestHandler(
+                        new RestRequestHandler(),
+                        metrics
+                    ),
+                },
             }
         );
         Client.RateLimited += OnRateLimited;

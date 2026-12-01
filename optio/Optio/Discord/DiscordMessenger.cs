@@ -2,6 +2,7 @@ using System.Net;
 using NetCord;
 using NetCord.Gateway;
 using NetCord.Rest;
+using Optio.Telemetry;
 
 namespace Optio.Discord;
 
@@ -54,7 +55,8 @@ internal interface IDiscordMessenger
 
 /// <summary>The messenger through the gateway client of the bot. The guilds, the channels, the
 /// active threads, and the roles come from the cache of NetCord.</summary>
-internal sealed class DiscordMessenger(DiscordGateway gateway) : IDiscordMessenger
+internal sealed class DiscordMessenger(DiscordGateway gateway, OptioMetrics metrics)
+    : IDiscordMessenger
 {
     private GatewayClient Client => gateway.Client;
 
@@ -71,13 +73,13 @@ internal sealed class DiscordMessenger(DiscordGateway gateway) : IDiscordMesseng
         CancellationToken cancellationToken
     )
     {
-        if (
+        GuildUser? member = null;
+        var hit =
             Client.Cache.Guilds.TryGetValue(guild, out var cached)
-            && cached.Users.TryGetValue(user, out var member)
-        )
-        {
+            && cached.Users.TryGetValue(user, out member);
+        metrics.CacheLookup("member", hit);
+        if (hit)
             return member;
-        }
         try
         {
             // No rate limit wait: the user gets an answer now and asks again.

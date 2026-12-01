@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Options;
 using Optio.Storage;
+using Optio.Telemetry;
 
 namespace Optio.Discord;
 
@@ -22,6 +23,7 @@ internal static class DiscordSetup
             services.GetRequiredService<IOptions<OptioOptions>>(),
             services.GetRequiredService<IServiceScopeFactory>(),
             services.GetRequiredService<ILogger<DiscordGateway>>(),
+            services.GetRequiredService<OptioMetrics>(),
             commands
         ));
         builder.Services.AddHostedService(services =>

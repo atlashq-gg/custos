@@ -1,6 +1,9 @@
+using System.Diagnostics.Metrics;
 using Custos.Server.Discord;
+using Custos.Server.Telemetry;
 using Custos.Server.Tests.Infrastructure;
 using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Diagnostics.Metrics.Testing;
 
 namespace Custos.Server.Tests.Discord;
 
@@ -13,17 +16,26 @@ public sealed class MemberNamesTests
 
     private readonly FakeDiscordDirectory _discord = new FakeDiscordDirectory().Add(Guild, User);
     private MemoryCache _cache = null!;
+    private Meter _meter = null!;
+    private MetricCollector<long> _lookups = null!;
     private MemberNames _names = null!;
 
     [SetUp]
     public void SetUp()
     {
         _cache = new MemoryCache(new MemoryCacheOptions());
-        _names = new MemberNames(_discord, _cache);
+        _meter = CustosTelemetry.CreateMeter();
+        _lookups = new MetricCollector<long>(_meter, ServerMetrics.CacheLookups);
+        _names = new MemberNames(_discord, _cache, new ServerMetrics(_meter));
     }
 
     [TearDown]
-    public void TearDown() => _cache.Dispose();
+    public void TearDown()
+    {
+        _lookups.Dispose();
+        _meter.Dispose();
+        _cache.Dispose();
+    }
 
     [Test]
     public async Task Each_distinct_user_is_read_once_and_then_comes_from_the_cache()
@@ -37,6 +49,14 @@ public sealed class MemberNamesTests
             Assert.That(first[Stranger], Is.Null);
             Assert.That(second, Is.EqualTo(first));
             Assert.That(_discord.Calls, Is.EqualTo(2));
+            Assert.That(
+                _lookups
+                    .GetMeasurementSnapshot()
+                    .Select(m =>
+                        $"{m.Tags[ServerMetrics.CacheTag]}:{m.Tags[ServerMetrics.ResultTag]}"
+                    ),
+                Is.EqualTo(new[] { "miss", "miss", "hit", "hit" }.Select(r => $"member_name:{r}"))
+            );
         }
     }
 

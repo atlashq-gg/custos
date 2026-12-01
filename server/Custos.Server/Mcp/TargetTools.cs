@@ -81,8 +81,7 @@ public sealed class TargetTools(
     McpCallContext context,
     IServiceProvider services,
     StockpileTargets targets,
-    GameCatalog catalog,
-    MemberNames members
+    GameCatalog catalog
 ) : McpTools(context, services)
 {
     private const int DefaultHistory = 20;
@@ -517,7 +516,7 @@ public sealed class TargetTools(
     private Task<IReadOnlyDictionary<ulong, string?>> NamesAsync(
         IEnumerable<ulong> userIds,
         CancellationToken token
-    ) => members.GetAsync(Context.GuildId!.Value, userIds, token);
+    ) => Members.GetAsync(Context.GuildId!.Value, userIds, token);
 
     private static IReadOnlyList<TargetEntry> Entries(TargetArgument[] entries) =>
         [.. entries.Select(e => new TargetEntry(e.CodeName, e.Crated, e.Minimum, e.Priority))];

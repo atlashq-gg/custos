@@ -6,6 +6,7 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Options;
+using Optio.Telemetry;
 
 namespace Optio.Tokens;
 
@@ -20,6 +21,7 @@ internal sealed partial class TokenExchange(
     IOptions<OptioOptions> options,
     IOptionsMonitor<JwtBearerOptions> jwt,
     IMemoryCache cache,
+    OptioMetrics metrics,
     ILogger<TokenExchange> logger
 )
 {
@@ -43,7 +45,9 @@ internal sealed partial class TokenExchange(
     )
     {
         var key = CacheKey(subjectToken, scope);
-        if (cache.TryGetValue<string>(key, out var cached))
+        var hit = cache.TryGetValue<string>(key, out var cached);
+        metrics.CacheLookup("token_exchange", hit);
+        if (hit)
             return cached;
 
         var o = options.Value;

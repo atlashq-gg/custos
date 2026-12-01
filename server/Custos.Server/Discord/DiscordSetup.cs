@@ -28,6 +28,9 @@ internal static partial class DiscordSetup
         if (!IsEnabled(builder.Configuration))
             return builder;
 
+        // The host starts the hosted services in order, so the counters follow the gateway from
+        // its first event.
+        builder.Services.AddHostedService<GatewayEventMetrics>();
         builder
             .Services.AddDiscordGateway(
                 (options, services) =>
