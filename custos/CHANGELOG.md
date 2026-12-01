@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- New key `horizontal_offset` in `[overlay]`: the distance of the overlay from the left or right edge, in percent of the monitor width, from 0 to 85 (default 0). The overlay always stays on the monitor (#119).
+- New key `align` in `[overlay]`: `"left"` (default) or `"right"`. The lines, the lines of a message that wraps, and the prompt justify to that side. The anchor sets only the corner. In a right corner, the lines now justify left by default. Set `align = "right"` for the look of before, with the short lines at the right edge (#119).
 - On Linux, the cursor of the prompt is again on the line of `>` when the overlay does not show the line with the key, for example with `hint = false` in `[query]`. Before, the prompt wrapped, and the cursor was half a line lower.
 - A build from source needs Rust 1.95 or later. The dependencies have their newest compatible versions, among them Tauri 2.12.
 

@@ -1,10 +1,21 @@
-/* The layout of the overlay page on Windows. overlay.css holds the look. The window has the width of
-   the longest line (see layout.rs in custos-core). */
+/* The layout of the overlay page on Windows. overlay.css holds the look. The window has the size of
+   the area of the overlay (see layout.rs in custos-core). */
 html { background: transparent; }
 html, body { height: 100%; margin: 0; overflow: hidden; }
-body { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+/* The body is as wide as its longest line, at the side of the anchor. The lines justify to the side of
+   `align` in the body, as the GTK window on Linux does. */
+body {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    width: fit-content;
+    max-width: 100%;
+}
 body.bottom { justify-content: flex-end; }
-body.right { align-items: flex-end; }
+body.right { margin-left: auto; }
+body.align-right { align-items: flex-end; }
+body.align-right label { text-align: right; }
 #lines { display: contents; }
 /* The area of the query is at the edge of the anchor, so that the lines of the events do not move it. */
 #query { display: flex; flex-direction: column; align-items: inherit; gap: 2px; order: -1; }

@@ -22,6 +22,7 @@ document.head.append(colors);
 function render(page) {
     document.body.classList.toggle("bottom", !page.top);
     document.body.classList.toggle("right", !page.left);
+    document.body.classList.toggle("align-right", page.alignRight);
     document.body.style.setProperty("--cursor-period", `${page.period}s`);
     if (colors.textContent !== page.style) {
         colors.textContent = page.style;
@@ -110,7 +111,8 @@ function reportWidth() {
     const sample = "M".repeat(100);
     const charWidth = context.measureText(sample).width / sample.length;
     if (charWidth > 0) {
-        const chars = Math.max(1, Math.floor(document.body.clientWidth / charWidth));
+        // The window has the width of the overlay. The body is only as wide as its longest line.
+        const chars = Math.max(1, Math.floor(document.documentElement.clientWidth / charWidth));
         window.__TAURI__.core.invoke("overlay_width", { chars });
     }
 }

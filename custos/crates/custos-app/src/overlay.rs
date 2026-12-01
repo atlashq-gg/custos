@@ -334,6 +334,7 @@ fn with(f: impl FnOnce(&mut Overlay)) {
 mod platform {
     use std::time::Instant;
 
+    use custos_core::config::Align;
     use custos_core::layout::{self, MARGIN, Rect, SIDE_MARGIN};
     use custos_core::lines::{self, Lines, Row};
     use custos_core::query::{Key, Line, Tone};
@@ -433,15 +434,10 @@ mod platform {
             let css = format!("{CSS}{}", layout::style(settings));
             style.load_from_data(css.as_bytes()).map_err(|e| e.to_string())?;
 
-            let align = if anchor.is_left() {
-                gtk::Align::Start
-            } else {
-                gtk::Align::End
-            };
             let terminal = gtk::Box::new(gtk::Orientation::Vertical, 2);
             let lines = gtk::Box::new(gtk::Orientation::Vertical, 2);
             let query = gtk::Box::new(gtk::Orientation::Vertical, 2);
-            let (prompt, typed, cursor) = prompt(align);
+            let (prompt, typed, cursor) = prompt(settings.align);
             connect_input(&window);
             if anchor.is_top() {
                 terminal.add(&query);
@@ -563,12 +559,7 @@ mod platform {
         /// A label for a line of `chars` characters, with the alignment and the wrap of the overlay.
         fn label(&self, chars: usize, tone: Tone) -> gtk::Label {
             let label = gtk::Label::new(None);
-            label.set_halign(if self.settings.anchor.is_left() {
-                gtk::Align::Start
-            } else {
-                gtk::Align::End
-            });
-            label.set_xalign(0.0);
+            justify(&label, self.settings.align);
             label.set_line_wrap(true);
             // The window gets its minimum size, and the minimum width of a wrapping label is its
             // longest word. Thus the minimum width is the full line with the cursor, up to the limit.
@@ -690,6 +681,9 @@ mod platform {
                 let edge = if anchor.is_top() { Edge::Top } else { Edge::Bottom };
                 self.window
                     .set_layer_shell_margin(edge, layout::offset(monitor.height, self.settings, 1.0));
+                let side = if anchor.is_left() { Edge::Left } else { Edge::Right };
+                self.window
+                    .set_layer_shell_margin(side, layout::side_offset(monitor.width, self.settings, 1.0));
             } else {
                 // On X11, GDK and the X server use the same coordinates. The gravity of the window
                 // makes this corner of the area its anchor corner.
@@ -715,12 +709,26 @@ mod platform {
         }
     }
 
+    /// Puts a label or the prompt at the side of `align` in the overlay. A label that wraps also
+    /// justifies its lines to that side.
+    fn justify(widget: &impl IsA<gtk::Widget>, align: Align) {
+        let (halign, xalign, justification) = match align {
+            Align::Left => (gtk::Align::Start, 0.0, gtk::Justification::Left),
+            Align::Right => (gtk::Align::End, 1.0, gtk::Justification::Right),
+        };
+        widget.set_halign(halign);
+        if let Some(label) = widget.dynamic_cast_ref::<gtk::Label>() {
+            label.set_xalign(xalign);
+            label.set_justify(justification);
+        }
+    }
+
     /// The prompt: its box, the label of the typed line, and the label of the cursor.
-    fn prompt(align: gtk::Align) -> (gtk::Box, gtk::Label, gtk::Label) {
+    fn prompt(align: Align) -> (gtk::Box, gtk::Label, gtk::Label) {
         let prompt = gtk::Box::new(gtk::Orientation::Horizontal, 0);
-        prompt.set_halign(align);
+        justify(&prompt, align);
         let typed = gtk::Label::new(None);
-        typed.set_xalign(0.0);
+        justify(&typed, align);
         typed.set_line_wrap(true);
         typed.set_line_wrap_mode(pango::WrapMode::WordChar);
         let cursor = gtk::Label::new(Some(&CURSOR.to_string()));
@@ -788,6 +796,7 @@ mod platform {
     use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
     use std::time::{Duration, Instant};
 
+    use custos_core::config::Align;
     use custos_core::layout::{self, Rect};
     use custos_core::lines::{self, Lines};
     use custos_core::query::{Line, Tone};
@@ -896,6 +905,7 @@ mod platform {
             let page = json!({
                 "top": anchor.is_top(),
                 "left": anchor.is_left(),
+                "alignRight": self.settings.align == Align::Right,
                 "rate": lines::TYPING_RATE,
                 "period": lines::CURSOR_PERIOD.as_secs_f64(),
                 "style": layout::style(self.settings),

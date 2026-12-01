@@ -89,6 +89,10 @@ enabled = true
 anchor = "top-left"
 # The distance from the top or bottom edge, in percent of the monitor height, from 0 to 90. Default: 28.
 offset = 28
+# The distance from the left or right edge, in percent of the monitor width, from 0 to 85. Default: 0.
+horizontal_offset = 0
+# The side to which the lines justify: "left" or "right". The anchor sets only the corner. Default: "left".
+align = "left"
 # The most messages that the overlay shows, from 1 to 30. Default: 6.
 messages = 6
 # The most lines on the screen that the overlay shows, from 1 to 30. Default: 20.
@@ -134,7 +138,7 @@ Custos keeps the tokens in the Secret Service on Linux, and in the Credential Ma
 
 ## Overlay
 
-While Foxhole runs, Custos shows its messages as lines in a corner of the monitor that shows the game. The newest line is at the bottom. A line wraps when it is wider than 15 % of the monitor width. In the top left corner, the default `offset` of 28 % puts the lines below the notifications of the game. The distance from the side of the monitor is 8 pixels. The overlay looks like an old terminal: green text with a glow, and no background. A dark shadow keeps the text readable on a light scene. Each new line types out after the line above it, as on a ticker tape. While no line types, a prompt shows at the bottom, and its cursor fades in and out. An error line is red. The lines of the input are amber. Set other colors with `text_color`, `error_color`, and `input_color` in `[overlay]`. The font is the first of these that the computer has: JetBrains Mono, Cascadia Mono, Fira Code, Source Code Pro, Hack, and Noto Sans Mono. Without them, it is the default monospace font, for example Consolas on Windows 10.
+While Foxhole runs, Custos shows its messages as lines in a corner of the monitor that shows the game. The newest line is at the bottom. A line wraps when it is wider than 15 % of the monitor width. In the top left corner, the default `offset` of 28 % puts the lines below the notifications of the game. The distance from the side of the monitor is 8 pixels, plus `horizontal_offset` in percent of the monitor width. The lines justify to the side of `align`, also the lines of a message that wraps. The overlay looks like an old terminal: green text with a glow, and no background. A dark shadow keeps the text readable on a light scene. Each new line types out after the line above it, as on a ticker tape. While no line types, a prompt shows at the bottom, and its cursor fades in and out. An error line is red. The lines of the input are amber. Set other colors with `text_color`, `error_color`, and `input_color` in `[overlay]`. The font is the first of these that the computer has: JetBrains Mono, Cascadia Mono, Fira Code, Source Code Pro, Hack, and Noto Sans Mono. Without them, it is the default monospace font, for example Consolas on Windows 10.
 
 A message can have more than one line. A line break in the text starts a new line, and each other control character shows as a space. The first line of a message has the prompt. Each next line starts with two spaces, under the text of the first line. The lines of a message type one after the other.
 
