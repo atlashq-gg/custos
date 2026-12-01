@@ -13,6 +13,7 @@
 - Custos writes each message of the stream, also the messages of a question, to `messages.jsonl` in its local data folder: one JSON object on each line. At 5 MiB, the file becomes `messages.1.jsonl`, and a new file starts (#192).
 - On Linux, the cursor of the prompt is again on the line of `>` when the overlay does not show the line with the key, for example with `hint = false` in `[query]`. Before, the prompt wrapped, and the cursor was half a line lower.
 - A build from source needs Rust 1.95 or later. The dependencies have their newest compatible versions, among them Tauri 2.12.
+- Custos uses the new major versions of three dependencies: `notify` 9 (the watch of the map data file), `ashpd` 0.14 (the global shortcut on Linux), and `sysinfo` 0.40 (the process list on Windows).
 
 ## 0.3.1
 
