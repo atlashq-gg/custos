@@ -148,7 +148,11 @@ internal sealed class StockpileEvents(
                 new StockpileLevelData(
                     changed with
                     {
-                        Message = new EventMessage(level.Text, $"stockpile.low:{diff.StockpileId}"),
+                        Message = new EventMessage(
+                            level.Text,
+                            $"stockpile.low:{diff.StockpileId}",
+                            EventMessage.AlertKind
+                        ),
                     },
                     level
                 )
