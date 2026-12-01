@@ -43,16 +43,14 @@ internal static class MapDataWriter
         "StructureCrates",
     ];
 
-    public static byte[] File(params Pinned[] items) =>
+    public static byte[] File(params Pinned[] items) => FileOf("PinnedMapToolTipsC", items);
+
+    /// <summary>A map data file with the pins in <paramref name="array"/>, for example
+    /// <c>PinnedMapToolTipsW</c> for the file of a Warden player.</summary>
+    public static byte[] FileOf(string array, params Pinned[] items) =>
         File(
             "/Script/War.PlayerMapDataSaveGame",
-            Properties(
-                StructArray(
-                    "PinnedMapToolTipsC",
-                    "PinnedMapToolTipSaveData",
-                    [.. items.Select(Item)]
-                )
-            )
+            Properties(StructArray(array, "PinnedMapToolTipSaveData", [.. items.Select(Item)]))
         );
 
     public static byte[] File(string saveGameClass, byte[] properties) =>

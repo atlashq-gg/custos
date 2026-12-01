@@ -16,6 +16,7 @@
 - `custos.discord.request.duration` has the tag `route`. New metrics `custos.discord.gateway.events` (the gateway events that change the guild cache, by type) and `custos.cache.lookups` (the cache hits and misses of the guilds and of the member names) ([Telemetry and health](README.md#telemetry-and-health), [#190](https://github.com/atlashq-gg/custos/issues/190)).
 - Production: the Server keeps the item that an assembly station or a dry dock builds, and its progress, with the history of each change ([Production](README.md#production), [#199](https://github.com/atlashq-gg/custos/issues/199)). The tables are `facilities` and `facility_changes`. `find_structures` shows the production in `details.production`, with an estimated finish time.
 - The card no longer says that Custos does not know the production of items.
+- The Server ignored the pins in the map data file of a Warden player: they are in `PinnedMapToolTipsW`, not in `PinnedMapToolTipsC`. An upload of a Warden player gave no structures and no stockpiles. The Server now reads both arrays ([#199](https://github.com/atlashq-gg/custos/issues/199)).
 
 ## 0.4.0-alpha.1
 

@@ -43,15 +43,17 @@ internal static class MapDataFile
         if (file.SaveGameClass != SaveGameClass)
             throw new GvasFormatException($"The save game is not {SaveGameClass}.");
 
-        return file.Properties["PinnedMapToolTipsC"] is JsonArray items
-            ?
-            [
-                .. items.Select(item =>
-                    PinnedItem(PinJson.Required<JsonObject>(item, "the pinned item"))
-                ),
-            ]
-            : [];
+        return
+        [
+            .. PinArrays
+                .SelectMany(name => file.Properties[name] as JsonArray ?? [])
+                .Select(item => PinnedItem(PinJson.Required<JsonObject>(item, "the pinned item"))),
+        ];
     }
+
+    /// <summary>The arrays of the pins, by faction: <c>C</c> in the file of a Colonial player, and
+    /// <c>W</c> in the file of a Warden player.</summary>
+    private static readonly string[] PinArrays = ["PinnedMapToolTipsC", "PinnedMapToolTipsW"];
 
     private static PinnedItem PinnedItem(JsonObject item)
     {
