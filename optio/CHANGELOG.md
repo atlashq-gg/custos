@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.2.0-alpha.2
+
+A pre-release, with the fix of the scheduled queries, the message kind `alert`, and the metrics of the Discord interactions.
 
 ### Changes
 

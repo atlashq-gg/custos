@@ -1,11 +1,13 @@
 # Changelog
 
-## Unreleased
+## 0.4.0-alpha.2
+
+A pre-release, with the production of the assembly stations and dry docks, the tech of more structures, the uploads of Warden players, the names of the users in the tools, the message kind `alert` for the level events, and the metrics of the Discord interactions.
 
 ### Upgrade
 
 - The tech section of `find_structures` is now `details.tech` (was `details.bunker_tech`), and the tech event type is now `tech.changed` (was `bunker.tech.changed`), because the tech covers more structures than the bunker bases. Change a consumer of the old names ([#191](https://github.com/atlashq-gg/custos/issues/191)).
-- Upgrade Optio first, to a version that accepts the message kind `alert`. An older Optio does not send the `stockpile.low` and `stockpile.restocked` events, and counts them.
+- Upgrade Optio first, to 0.2.0-alpha.2 or later, which accepts the message kind `alert`. An older Optio does not send the `stockpile.low` and `stockpile.restocked` events, and counts them.
 
 ### Changes
 
