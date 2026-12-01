@@ -123,6 +123,10 @@ const REST_OF_TEMPLATE: &str = r##"
 # answer_seconds = 180
 # Show the key and /help in the overlay, in input_color of [overlay].
 # hint = true
+# The keys that scroll the lines while you type: the last messages, the last question, and the help.
+# One of PageUp, PageDown, ArrowUp, ArrowDown, Home, End, and F1 to F12.
+# scroll_up = "PageUp"
+# scroll_down = "PageDown"
 "##;
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -158,6 +162,10 @@ pub struct Query {
     pub answer_seconds: u16,
     /// True when the overlay shows the key and `/help`.
     pub hint: bool,
+    /// The key that shows the older lines while the user types, from [`crate::query::SCROLL_KEY_NAMES`].
+    pub scroll_up: String,
+    /// The key that shows the newer lines while the user types.
+    pub scroll_down: String,
 }
 
 /// The largest value of [`Query::answer_seconds`].
@@ -169,6 +177,8 @@ impl Default for Query {
             key: "Ctrl+Alt+K".into(),
             answer_seconds: 180,
             hint: true,
+            scroll_up: "PageUp".into(),
+            scroll_down: "PageDown".into(),
         }
     }
 }
@@ -183,6 +193,15 @@ impl Query {
     #[must_use]
     pub fn answer_lifetime(&self) -> Duration {
         Duration::from_secs(u64::from(self.answer_seconds))
+    }
+
+    /// The keys that scroll the lines while the user types.
+    #[must_use]
+    pub fn scroll_keys(&self) -> crate::query::ScrollKeys<'_> {
+        crate::query::ScrollKeys {
+            up: &self.scroll_up,
+            down: &self.scroll_down,
+        }
     }
 }
 
@@ -338,6 +357,10 @@ pub enum ConfigError {
     QueryKey(String),
     #[error("query.answer_seconds must be from 1 to {MAX_ANSWER_SECONDS}: {0}")]
     AnswerSeconds(u16),
+    #[error("query.{0} must be one of PageUp, PageDown, ArrowUp, ArrowDown, Home, End, and F1 to F12: {1:?}")]
+    ScrollKey(&'static str, String),
+    #[error("query.scroll_up and query.scroll_down must be different keys: {0:?}")]
+    SameScrollKeys(String),
     #[error("cannot find the configuration folder of this user")]
     NoConfigDir,
 }
@@ -439,6 +462,19 @@ fn parse(text: &str) -> Result<Config, ParseError> {
     if !(1..=MAX_ANSWER_SECONDS).contains(&config.query.answer_seconds) {
         return Err(ParseError::Rule(ConfigError::AnswerSeconds(
             config.query.answer_seconds,
+        )));
+    }
+    for (name, key) in [
+        ("scroll_up", &config.query.scroll_up),
+        ("scroll_down", &config.query.scroll_down),
+    ] {
+        if !crate::query::SCROLL_KEY_NAMES.contains(&key.as_str()) {
+            return Err(ParseError::Rule(ConfigError::ScrollKey(name, key.clone())));
+        }
+    }
+    if config.query.scroll_up == config.query.scroll_down {
+        return Err(ParseError::Rule(ConfigError::SameScrollKeys(
+            config.query.scroll_up.clone(),
         )));
     }
 
@@ -663,6 +699,22 @@ mod tests {
         assert!(matches!(
             parse("service_url = \"https://example.com\"\n[query]\nanswer_seconds = 0"),
             Err(ParseError::Rule(ConfigError::AnswerSeconds(0)))
+        ));
+    }
+
+    #[test]
+    fn scroll_keys_are_known_and_different() {
+        let Ok(config) = parse("[query]\nscroll_up = \"F1\"\nscroll_down = \"F2\"") else {
+            panic!()
+        };
+        assert_eq!(config.query.scroll_keys().key("F1"), Some(crate::query::Key::ScrollUp));
+        assert!(matches!(
+            parse("[query]\nscroll_up = \"k\""),
+            Err(ParseError::Rule(ConfigError::ScrollKey("scroll_up", _)))
+        ));
+        assert!(matches!(
+            parse("[query]\nscroll_down = \"PageUp\""),
+            Err(ParseError::Rule(ConfigError::SameScrollKeys(_)))
         ));
     }
 

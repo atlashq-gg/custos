@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 
 use notify::RecommendedWatcher;
 use sha2::{Digest, Sha256};
@@ -17,6 +17,7 @@ use crate::discovery::{self, Service};
 use crate::lines::{self, Kind, Notification, Reference};
 use crate::locale;
 use crate::locate;
+use crate::message_log::MessageLog;
 use crate::process;
 use crate::query::{self, Input, Query, Response, State as QueryState, Update};
 use crate::root_cause;
@@ -116,6 +117,8 @@ pub struct Settings {
     pub time_zone: Option<String>,
     /// The BCP 47 locale of the user, for the questions. `None` when Custos cannot detect it.
     pub locale: Option<String>,
+    /// The log of the messages of the stream. `None` for no log.
+    pub message_log: Option<MessageLog>,
 }
 
 impl Settings {
@@ -136,6 +139,7 @@ impl Settings {
             process_poll: Duration::from_secs(10),
             time_zone: locale::time_zone(),
             locale: locale::locale(),
+            message_log: MessageLog::desktop(),
         }
     }
 }
@@ -659,6 +663,9 @@ impl Agent {
             Signal::Position(position) => self.stream.position = Some(position),
             Signal::Message(message) => {
                 self.stream.backoff.reset();
+                if let Some(log) = &self.settings.message_log {
+                    log.append(&message, SystemTime::now());
+                }
                 if let Some(update) = message.query_update() {
                     return self.on_query_update(update);
                 }
@@ -1135,6 +1142,7 @@ mod tests {
                 process_poll: Duration::from_millis(20),
                 time_zone: Some("Europe/Oslo".into()),
                 locale: Some("nb-NO".into()),
+                message_log: Some(MessageLog::new(save_dir.path().join("messages.jsonl"))),
             };
 
             let (event_tx, events) = mpsc::unbounded_channel();
@@ -1327,6 +1335,7 @@ mod tests {
             process_poll: Duration::from_millis(20),
             time_zone: None,
             locale: None,
+            message_log: None,
         };
         let (event_tx, mut events) = mpsc::unbounded_channel();
         let (_commands, command_rx) = mpsc::unbounded_channel();
@@ -1545,6 +1554,9 @@ mod tests {
         assert_eq!(n.reference, Some(Reference::Service("s:1".into())));
         assert_eq!(n.body, "Depot");
         assert!(!n.is_error);
+        let log = std::fs::read_to_string(f.save_dir.path().join("messages.jsonl")).unwrap();
+        let logged: serde_json::Value = serde_json::from_str(log.lines().next().unwrap()).unwrap();
+        assert_eq!((&logged["kind"], &logged["text"]), (&"event".into(), &"Depot".into()));
 
         // The service closed the stream, so Custos connects again from its position.
         f.request(|r| r.headers.get("last-event-id").is_some_and(|v| v == "1-2"))

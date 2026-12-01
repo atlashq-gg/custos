@@ -6,8 +6,12 @@
 //! Each line is one line on the screen: a text that is wider than the overlay wraps into more lines
 //! (see [`wrap`]), so that the limits apply to the height of the overlay.
 //!
+//! The lines also keep a history: the last messages that the overlay showed, also after their lifetime
+//! (see [`Lines::history`]). The overlay shows it while the user types a question.
+//!
 //! The caller gives the time to each operation, so the tests need no clock.
 
+use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
 use crate::config::Overlay;
@@ -253,6 +257,9 @@ pub struct Lines {
     /// The new messages while the user types a question, oldest first. `None` while no question is
     /// typed.
     held: Option<Vec<Notification>>,
+    /// The last [`Limits::messages`] messages that showed, oldest first, also after their lifetime and
+    /// after an event removed them.
+    history: VecDeque<Notification>,
 }
 
 impl Lines {
@@ -264,6 +271,7 @@ impl Lines {
             messages: Vec::new(),
             held: None,
             reserved: 0,
+            history: VecDeque::new(),
         }
     }
 
@@ -324,6 +332,7 @@ impl Lines {
             .flat_map(|m| &m.rows)
             .map(Row::end)
             .fold(now, Instant::max);
+        self.record(&notification);
         let message = Message {
             until: now + notification.lifetime,
             rows: notification.rows(start, self.width),
@@ -351,13 +360,13 @@ impl Lines {
             return true;
         }
         self.prune(now);
-        let Some(message) = self
-            .messages
-            .iter_mut()
-            .find(|m| m.notification.reference.as_ref() == Some(&reference))
-        else {
+        let Some(index) = self.position(&reference) else {
             return false;
         };
+        if let Some(old) = self.recorded(Some(&reference)) {
+            old.clone_from(&notification);
+        }
+        let message = &mut self.messages[index];
         let mut rows = notification.rows(message.rows.first().map_or(now, |row| row.start), self.width);
         for (row, old) in rows.iter_mut().zip(&message.rows) {
             row.start = old.start;
@@ -441,6 +450,32 @@ impl Lines {
         shown
     }
 
+    /// The last messages that showed, oldest first, at most [`Limits::messages`]. A message stays in
+    /// the history after its lifetime, and after an event removed it. A new message with the reference
+    /// of a message in the history replaces it in place.
+    pub fn history(&self) -> impl Iterator<Item = &Notification> {
+        self.history.iter()
+    }
+
+    /// Adds a message to the history, or replaces the message with its reference.
+    fn record(&mut self, notification: &Notification) {
+        if let Some(old) = self.recorded(notification.reference.as_ref()) {
+            return old.clone_from(notification);
+        }
+        self.history.push_back(notification.clone());
+        while self.history.len() > self.limits.messages {
+            self.history.pop_front();
+        }
+    }
+
+    /// The message in the history with this reference.
+    fn recorded(&mut self, reference: Option<&Reference>) -> Option<&mut Notification> {
+        let reference = reference?;
+        self.history
+            .iter_mut()
+            .find(|n| n.reference.as_ref() == Some(reference))
+    }
+
     /// The time when the next message becomes stale.
     #[must_use]
     pub fn next_expiry(&self) -> Option<Instant> {
@@ -514,6 +549,61 @@ mod tests {
         let at = release + LIFETIME * 3 / 4;
         lines.prune(at);
         assert_eq!(shown(&lines, at), ["Second"]);
+    }
+
+    fn history(lines: &Lines) -> Vec<String> {
+        lines.history().map(Notification::text).collect()
+    }
+
+    #[test]
+    fn history_keeps_the_last_messages_after_their_lifetime_and_their_removal() {
+        let now = Instant::now();
+        let mut lines = Lines::new(Limits { messages: 3, lines: 12 });
+        for (reference, text) in [("s:1", "One"), ("s:2", "Two"), ("s:3", "Three"), ("s:4", "Four")] {
+            lines.put(service(Some(reference), text), now);
+        }
+        assert_eq!(history(&lines), ["Two", "Three", "Four"]);
+
+        assert!(lines.expire(&Reference::Service("s:3".into())));
+        let after = now + ERROR_LIFETIME;
+        lines.prune(after);
+        assert_eq!(shown(&lines, after), Vec::<String>::new());
+        assert_eq!(history(&lines), ["Two", "Three", "Four"]);
+    }
+
+    #[test]
+    fn history_replaces_a_message_with_its_reference_in_place() {
+        let now = Instant::now();
+        let mut lines = Lines::new(LIMITS);
+        lines.put(local(Kind::Upload, "", false), now);
+        lines.put(service(None, "Depot"), now);
+        lines.update(
+            Notification {
+                title: "Counted".into(),
+                ..local(Kind::Upload, "", false)
+            },
+            now,
+        );
+        assert_eq!(history(&lines), ["Counted", "Depot"]);
+        lines.put(
+            Notification {
+                title: "Uploaded".into(),
+                ..local(Kind::Upload, "", false)
+            },
+            now,
+        );
+        assert_eq!(history(&lines), ["Uploaded", "Depot"]);
+    }
+
+    #[test]
+    fn held_messages_go_to_the_history_at_the_release() {
+        let now = Instant::now();
+        let mut lines = Lines::new(LIMITS);
+        lines.hold();
+        lines.put(service(None, "Held"), now);
+        assert_eq!(history(&lines), Vec::<String>::new());
+        lines.release(now);
+        assert_eq!(history(&lines), ["Held"]);
     }
 
     #[test]

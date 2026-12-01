@@ -11,6 +11,7 @@ pub mod layout;
 pub mod lines;
 pub mod locale;
 pub mod locate;
+pub mod message_log;
 pub mod process;
 pub mod query;
 pub mod schedule;

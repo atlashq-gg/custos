@@ -115,6 +115,10 @@ key = "Ctrl+Alt+K"
 answer_seconds = 180
 # Show the key and /help in the overlay, in input_color. Default: true.
 hint = true
+# The keys that scroll the lines while you type: PageUp, PageDown, ArrowUp, ArrowDown, Home, End,
+# or F1 to F12. They must be different. Defaults: "PageUp" and "PageDown".
+scroll_up = "PageUp"
+scroll_down = "PageDown"
 ```
 
 The file that Custos writes at the first start has each value in a comment. Its example paths are the paths of the user: on Linux below `$HOME`, and on Windows below `%LOCALAPPDATA%`. On Windows, the file has no `steam_root`, and the default `save_dir` is `%LOCALAPPDATA%\Foxhole\Saved\SaveGames`. Write a Windows path in single quotes, so that TOML reads the backslashes as text:
@@ -163,7 +167,7 @@ With each question, Custos sends the time zone of the computer as an IANA name, 
 
 The overlay shows the key in amber, for example `> [Ctrl+Alt+K] for input. See /help.`, while the service has a query. When the service refuses a question with `403`, because the user may not ask, the line goes until the next sign-in. On Linux, it shows the key that the desktop bound. Set `hint = false` in `[query]` to remove the line.
 
-1. Push the key, `Ctrl+Alt+K` by default. The overlay takes the keyboard, and you type at its prompt. While you type, the overlay holds the new messages, so that no line moves.
+1. Push the key, `Ctrl+Alt+K` by default. The overlay takes the keyboard, and you type at its prompt. While you type, the overlay holds the new messages, so that no line moves. It shows the last messages (see [History](#history)), the last question with its full answer, and the help after `/help`.
 2. Type the question, and push Enter. The game gets the keyboard back, and the held messages show.
 3. Read the progress and the answer in the overlay.
 
@@ -178,6 +182,8 @@ While you type:
 | `Y`, with an empty line | Accepts the change that the service asks about. |
 | `N`, with an empty line | Refuses the change. |
 | `/help` | Shows the commands. |
+| PageUp | Shows the older lines, one page up. Set the key with `scroll_up` in `[query]`. |
+| PageDown | Shows the newer lines, one page down. Set the key with `scroll_down` in `[query]`. |
 | Escape | Cancels. The game gets the keyboard back. |
 
 The input also stops in these conditions:
@@ -187,7 +193,7 @@ The input also stops in these conditions:
 
 In these conditions, Custos keeps the typed text. The next push of the key opens the prompt with it. Enter and Escape remove the text. While the prompt is open, the key takes the keyboard for the overlay again.
 
-While you type, the area of the query shows the last question with as much of its answer as fits, and the amber line `> Awaiting input...`. The cursor at the prompt does not fade.
+While you type, the area of the query shows the last messages, the last question with its full answer, and the amber line `> Awaiting input...`. PageUp and PageDown scroll them ([History](#history)). The cursor at the prompt does not fade.
 
 The overlay shows the question and its state in its own area, at the edge of the anchor. The lines of the events do not move it. The states are:
 
@@ -222,6 +228,24 @@ Custos shows these messages in the overlay while it is open, and as desktop noti
 | A question or an answer | A question of the service that waits for a decision, or the end of a query. Only while the overlay is not open. The title is the question of the user. |
 
 Custos shows the same error at most one time in 15 minutes.
+
+## History
+
+The overlay keeps the last `messages` messages that it showed (`[overlay]`, default 6), also after their lifetime, and also after the service or Custos removed them. A new message with the reference of a kept message replaces it in place. While you type a question, the overlay shows these messages in place of the current lines, the oldest first, then the last question with its full answer, the help after `/help`, and the line `Awaiting input...`. The lines do not type.
+
+When the lines do not fit in `lines`, the newest lines show. PageUp shows the older lines, one page up, and PageDown shows the newer lines. One line of the last page stays, so that you keep your place. The first line, `[PageUp] shows older lines`, tells you that older lines are hidden, and the line `[PageDown] shows newer lines` above `Awaiting input...` tells you that newer lines are hidden. `/help` goes back to the bottom. The error of the typed line and `Awaiting input...` always show.
+
+The history is in memory. It goes when the overlay closes, for example when Foxhole stops.
+
+## Message log
+
+Custos writes each message of the stream to a log file, also the messages of a question and its answer. The file is `~/.local/share/custos/messages.jsonl` on Linux, and `%LOCALAPPDATA%\custos\messages.jsonl` on Windows. Each line is one JSON object: `time` (when Custos got the message, in UTC as RFC 3339), and the members of the message (`kind`, `reference`, `text`, `source`, and for a question `state`, `deadline`, and `cause`). A member that the message does not have is not in the line. For example:
+
+```json
+{"time":"2026-12-01T12:00:00.123Z","kind":"event","reference":"stockpile:5f0c","text":"Fort Barley Seaport: 4 items changed.","source":"custos"}
+```
+
+When the file becomes larger than 5 MiB, it becomes `messages.1.jsonl`, in place of the older file, and a new file starts. Thus the log uses at most 10 MiB. The log stays on the computer. Custos sends it to no service. If Custos cannot write the file, it writes a warning to its own log and continues.
 
 ## Build
 
