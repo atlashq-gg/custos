@@ -94,7 +94,8 @@ pub enum Event {
     OpenUrl(url::Url),
     /// The open query of this client, or its last query, changed.
     Query(Box<Query>),
-    /// The service has a query (`true`), or it has none, or Custos does not know the service.
+    /// The user can ask questions (`true`). `false` when the service has no query, when Custos does not
+    /// know the service, or after the service refused a question of this user with `403`.
     QueryAvailable(bool),
 }
 
@@ -171,6 +172,9 @@ pub struct Agent {
     stream: StreamState,
     /// The open query of this client, or its last query.
     query: Option<Query>,
+    /// True after the service refused a question with `403`: the user may not ask. The next sign-in
+    /// resets it.
+    query_forbidden: bool,
 }
 
 /// The state of the stream of spec/05-stream.md.
@@ -235,13 +239,14 @@ impl Agent {
             stream_http: stream::client(CONNECT_TIMEOUT),
             stream: StreamState::default(),
             query: None,
+            query_forbidden: false,
         }
     }
 
     /// Runs until [`Command::Shutdown`] arrives or the command channel closes.
     pub async fn run(mut self, mut commands: mpsc::UnboundedReceiver<Command>) {
         // A new agent knows no service yet, also after a change of the service URL.
-        self.emit(Event::QueryAvailable(false));
+        self.emit_query_available();
         self.tokens = self.load_tokens().await;
         let mut ticker = tokio::time::interval(self.settings.tick);
         ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
@@ -377,8 +382,8 @@ impl Agent {
             Ok(service) => {
                 self.schedule
                     .set_service_minimum(Duration::from_secs(service.discovery.upload_min_interval_seconds));
-                self.emit(Event::QueryAvailable(service.discovery.query_endpoint().is_some()));
                 self.service = Some(service);
+                self.emit_query_available();
                 // The service is available again, so an error about it is no longer correct.
                 self.expire(Kind::ServiceError);
             }
@@ -397,7 +402,24 @@ impl Agent {
     fn forget_service(&mut self) {
         self.service = None;
         self.last_discovery_attempt = None;
-        self.emit(Event::QueryAvailable(false));
+        self.emit_query_available();
+    }
+
+    /// Tells the application whether the user can ask questions now.
+    fn emit_query_available(&self) {
+        let has_query = self
+            .service
+            .as_ref()
+            .is_some_and(|s| s.discovery.query_endpoint().is_some());
+        self.emit(Event::QueryAvailable(has_query && !self.query_forbidden));
+    }
+
+    /// Sets whether the service refused the questions of this user, and tells the application.
+    fn set_query_forbidden(&mut self, forbidden: bool) {
+        if self.query_forbidden != forbidden {
+            self.query_forbidden = forbidden;
+            self.emit_query_available();
+        }
     }
 
     fn start_watching(&mut self, now: Instant) {
@@ -768,7 +790,13 @@ impl Agent {
             Some(Ok(Response::NotFound)) => {
                 return self.close_query(&reference, format!("{name} does not know this question."));
             }
-            Some(Ok(response)) => response.error_text(&name),
+            Some(Ok(response)) => {
+                // The user may not ask in this guild: hide the key hint until the next sign-in.
+                if is_question && matches!(response, Response::Refused { status: 403, .. }) {
+                    self.set_query_forbidden(true);
+                }
+                response.error_text(&name)
+            }
         };
         if is_question {
             self.close_query(&reference, error);
@@ -873,9 +901,10 @@ impl Agent {
             Ok(tokens) => {
                 self.save_tokens(tokens).await;
                 self.expire(Kind::SignInRequired);
-                // The user can be a new one, so the stream tries again.
+                // The user can be a new one, so the stream and the query try again.
                 self.stream.forbidden = false;
                 self.stream.reauthorized = false;
+                self.set_query_forbidden(false);
                 self.notify(Notification {
                     reference: Some(Kind::Login.into()),
                     title: "Signed in".into(),
@@ -894,6 +923,7 @@ impl Agent {
         self.forget_tokens().await;
         self.stream.forbidden = false;
         self.stream.position = None;
+        self.set_query_forbidden(false);
     }
 
     async fn load_tokens(&self) -> Option<Tokens> {
@@ -1753,6 +1783,74 @@ mod tests {
         assert_eq!(closed.state, QueryState::Closed);
         assert!(closed.local_error);
         assert_eq!(closed.text.as_deref(), Some("Another client has an open query."));
+    }
+
+    #[tokio::test]
+    async fn question_refused_for_the_user_hides_the_query_until_the_next_sign_in() {
+        let mut f = Fixture::start_streaming(Some(tokens("a1"))).await;
+        Mock::given(method("GET"))
+            .and(path(STREAM))
+            .respond_with(event_stream("id: 1-1\n\n"))
+            .mount(&f.server)
+            .await;
+        Mock::given(method("POST"))
+            .and(path(QUERY))
+            .respond_with(ResponseTemplate::new(403).set_body_json(
+                serde_json::json!({"title": "Forbidden", "detail": "You may not ask questions in this guild."}),
+            ))
+            .mount(&f.server)
+            .await;
+        Mock::given(method("POST"))
+            .and(path("/token"))
+            .respond_with(
+                ResponseTemplate::new(200)
+                    .set_body_json(serde_json::json!({"access_token": "a2", "refresh_token": "r2"})),
+            )
+            .mount(&f.server)
+            .await;
+
+        f.next(|e| *e == Event::QueryAvailable(true)).await;
+        ask(&mut f, "Hi").await;
+        f.next(|e| *e == Event::QueryAvailable(false)).await;
+
+        f.commands.send(Command::SignIn).unwrap();
+        let Event::OpenUrl(url) = f.next(|e| matches!(e, Event::OpenUrl(_))).await else {
+            unreachable!()
+        };
+        let state = url.query_pairs().find(|(k, _)| k == "state").unwrap().1.into_owned();
+        f.commands
+            .send(Command::Link(format!("custos://oauth2callback/?state={state}&code=c1")))
+            .unwrap();
+        f.next(|e| *e == Event::QueryAvailable(true)).await;
+    }
+
+    #[tokio::test]
+    async fn other_refusal_keeps_the_query_available() {
+        let mut f = Fixture::start_streaming(Some(tokens("a1"))).await;
+        Mock::given(method("GET"))
+            .and(path(STREAM))
+            .respond_with(event_stream("id: 1-1\n\n"))
+            .mount(&f.server)
+            .await;
+        Mock::given(method("POST"))
+            .and(path(QUERY))
+            .respond_with(ResponseTemplate::new(409))
+            .mount(&f.server)
+            .await;
+
+        f.next(|e| *e == Event::QueryAvailable(true)).await;
+        ask(&mut f, "Hi").await;
+        // The agent tells a 403 before it closes the query, so the events until the end show it.
+        loop {
+            let event = tokio::time::timeout(Duration::from_secs(5), f.events.recv())
+                .await
+                .expect("the query did not close")
+                .unwrap();
+            assert_ne!(event, Event::QueryAvailable(false));
+            if matches!(&event, Event::Query(q) if q.state == QueryState::Closed) {
+                break;
+            }
+        }
     }
 
     #[tokio::test]

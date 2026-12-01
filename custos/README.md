@@ -155,7 +155,7 @@ On Windows, the overlay is a transparent webview window above the other windows,
 
 If the discovery document of the service lists the feature `query` in `features_supported`, the user can ask the service a question in plain language ([spec/06-query.md](../spec/06-query.md)). The service answers on its stream. Thus the query needs the stream: Custos shows the answer only while Foxhole runs, the user is signed in, and Custos is not paused.
 
-The overlay shows the key in amber, for example `> [Ctrl+Alt+K] for input. See /help.`, while the service has a query. On Linux, it shows the key that the desktop bound. Set `hint = false` in `[query]` to remove the line.
+The overlay shows the key in amber, for example `> [Ctrl+Alt+K] for input. See /help.`, while the service has a query. When the service refuses a question with `403`, because the user may not ask, the line goes until the next sign-in. On Linux, it shows the key that the desktop bound. Set `hint = false` in `[query]` to remove the line.
 
 1. Push the key, `Ctrl+Alt+K` by default. The overlay takes the keyboard, and you type at its prompt. While you type, the overlay holds the new messages, so that no line moves.
 2. Type the question, and push Enter. The game gets the keyboard back, and the held messages show.
