@@ -577,7 +577,8 @@ pub fn fit(lines: &[Line], tail: usize, width: usize, max: usize, more: &str) ->
 /// `scroll` is the number of pages up from the bottom. A page is the room less one line, so that a
 /// part of the last page stays. When older lines are hidden, the first line names the key that shows
 /// them, and when newer lines are hidden, the line before the tail names the key that shows them.
-/// Returns the lines, and the scroll after the limit of the top.
+/// With room for less than three lines, no marker fits next to a line of text: the lines scroll by
+/// one line, with no marker. Returns the lines, and the scroll after the limit of the top.
 #[must_use]
 pub fn window(
     lines: &[Line],
@@ -591,11 +592,18 @@ pub fn window(
     let (head, mut tail) = (wrapped(&lines[..split], width), wrapped(&lines[split..], width));
     tail.drain(..tail.len().saturating_sub(max));
     let room = max - tail.len();
-    // With less than three lines, no marker fits next to a line of text.
-    if head.len() <= room || room < 3 {
+    if head.len() <= room || room == 0 {
         let mut shown = head[head.len().saturating_sub(room)..].to_vec();
         shown.append(&mut tail);
         return (shown, 0);
+    }
+    if room < 3 {
+        let top = head.len() - room;
+        let scroll = scroll.min(top);
+        let end = head.len() - scroll;
+        let mut shown = head[end - room..end].to_vec();
+        shown.append(&mut tail);
+        return (shown, scroll);
     }
     let marker = |text: String| Line {
         prompt: INDENT,
@@ -968,9 +976,24 @@ mod tests {
             (texts(&shown), scroll),
             (vec!["  a".to_owned(), "  b".into(), "  tail".into()], 0)
         );
-        // With too little room for a marker, the last lines show.
-        let (shown, scroll) = window(&lines, 1, 40, 2, 3, KEYS);
-        assert_eq!((texts(&shown), scroll), (vec!["  b".to_owned(), "  tail".into()], 0));
+    }
+
+    #[test]
+    fn window_with_room_for_less_than_three_lines_scrolls_by_one_line_with_no_marker() {
+        let lines: Vec<Line> = ["a", "b", "c", "tail"].into_iter().map(Line::indented).collect();
+        let page = |scroll| {
+            // `lines = 3` in the overlay: the typed line, one line of room, and the tail.
+            let (shown, scroll) = window(&lines, 1, 40, 2, scroll, KEYS);
+            (texts(&shown), scroll)
+        };
+        assert_eq!(page(0), (vec!["  c".to_owned(), "  tail".into()], 0));
+        assert_eq!(page(1), (vec!["  b".to_owned(), "  tail".into()], 1));
+        // The top: the first line, and no step past it.
+        assert_eq!(page(2), (vec!["  a".to_owned(), "  tail".into()], 2));
+        assert_eq!(page(9), page(2));
+        // No room: only the tail, and no scroll.
+        let (shown, scroll) = window(&lines, 1, 40, 1, 3, KEYS);
+        assert_eq!((texts(&shown), scroll), (vec!["  tail".to_owned()], 0));
     }
 
     #[test]

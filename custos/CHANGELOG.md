@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- With a small `lines` in `[overlay]`, for example 3, PageUp and PageDown did not scroll the lines at the prompt, and no marker showed that older lines were hidden. Now the keys scroll by one line when the room is too small for the markers.
+
 ## 0.4.0-alpha.1
 
 A pre-release, with the history of the overlay, the alignment and the offset of the overlay, the time zone and the locale of a question, the message kinds `reminder` and `alert`, the option to quit with the game, and the new major versions of three dependencies.
