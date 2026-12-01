@@ -422,12 +422,12 @@ The production workflow ([Pins/Facilities/](Custos.Server/Pins/Facilities/)) rea
 
 | Version | Code name | Facility | Items |
 |---|---|---|---|
-| `small_assembly.1` | `FacilityVehicleFactory1` | Small Assembly Station | 13, and 3 with Naval Works |
-| `large_assembly.1` | `FacilityVehicleFactory2` | Large Assembly Station | 5 |
+| `small_assembly.1` | `FacilityVehicleFactory1` | Small Assembly Station | 13, and the items of 7 modifications |
+| `large_assembly.1` | `FacilityVehicleFactory2` | Large Assembly Station | 5, and the items of 3 modifications |
 | `dry_dock.1` | `FacilityVehicleFactory3` | Dry Dock | 12 |
 
 - `AltDetailValue` holds the item ID in the high byte and the progress in percent in the low byte. The value is an `Int16Property`, so the server reads the ID without the sign. 0 is an idle facility.
-- `DetailValue` is the installed modification, or 0. Only the value of Naval Works (59) is known.
+- `DetailValue` is the installed modification, or 0. The values follow the order of `Modifications` in the game files: 53 Motor Pool, 54 Battery Line, 55 Field Station, 56 Tank Factory, 57 Weapons Platform, 58 Advanced Structure Manufactory, and 59 Naval Works on the small station; 60 Train Assembly, 61 Heavy Tank Assembly, and 62 Aircraft Assembly on the large station. The samples confirm each value but 53, which follows from the order.
 - The item ID is the position of the item in `AssemblyItems` of the facility in the game files (`War/Content/Blueprints/Structures/Facilities/BPFacilityVehicleFactory*`). An ID after these items is an item of the modification: the ID minus the count of the items of the facility is its position in `AssemblyItems` of the modification. Without a known modification, the item is not known.
 - A facility version gives the items with their build times. [FacilityVersions.cs](Custos.Server/Pins/Facilities/FacilityVersions.cs) holds the versions. The rules are as for the [tech versions](#tech). The server stores the raw values with the ID of the version, and reads a row with its own version.
 - The history keeps each change of the production. Thus it gives the start and the rate of each build.

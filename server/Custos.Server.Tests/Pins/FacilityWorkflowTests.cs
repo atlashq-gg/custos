@@ -22,6 +22,10 @@ public sealed class FacilityWorkflowTests
     [TestCase("FacilityVehicleFactory1", NavalWorks, 3428, 13, "ShipPart1")]
     [TestCase("FacilityVehicleFactory1", NavalWorks, 3684, 14, "ShipPart2")]
     [TestCase("FacilityVehicleFactory1", NavalWorks, 3875, 15, "ShipPart3")]
+    [TestCase("FacilityVehicleFactory1", 54, 13 << 8, 13, "TruckMultiC")]
+    [TestCase("FacilityVehicleFactory1", 58, 15 << 8, 15, "RocketPartTop")]
+    [TestCase("FacilityVehicleFactory2", 61, 9 << 8, 9, "BattleTankHeavyArtilleryC")]
+    [TestCase("FacilityVehicleFactory2", 62, 5 << 8, 5, "AircraftFighterC")]
     public void Item_id_is_a_position_in_the_items_and_then_in_the_modification(
         string codeName,
         short modification,
@@ -43,7 +47,7 @@ public sealed class FacilityWorkflowTests
     }
 
     [Test]
-    public void Id_after_the_items_without_a_known_modification_is_not_known()
+    public void Id_after_the_items_of_an_unknown_modification_is_not_known()
     {
         var version = FacilityVersions.Select("FacilityVehicleFactory1", 142)!;
 
@@ -52,6 +56,8 @@ public sealed class FacilityWorkflowTests
             Assert.That(version.Item(0, 13), Is.Null);
             Assert.That(version.Item(42, 13), Is.Null);
             Assert.That(version.Item(NavalWorks, 16), Is.Null);
+            // The values of the large station are not values of the small station.
+            Assert.That(version.Item(62, 13), Is.Null);
         }
     }
 
