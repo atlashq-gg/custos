@@ -175,7 +175,7 @@ public sealed class EventTests
         await SetTargetAsync(factory, Reader, 40);
 
         await UploadAsync(factory, Reader, 30, Seen.AddHours(1));
-        await reader.NextAsync();
+        var changed = await reader.NextAsync();
         var low = await reader.NextAsync();
         await UploadAsync(factory, Reader, 20, Seen.AddHours(2));
         await reader.NextAsync();
@@ -195,7 +195,9 @@ public sealed class EventTests
                     Message(received).GetProperty("reference").GetString(),
                     Is.EqualTo($"stockpile.low:{stockpile}")
                 );
+                Assert.That(Message(received).GetProperty("kind").GetString(), Is.EqualTo("alert"));
             }
+            Assert.That(Message(changed).TryGetProperty("kind", out _), Is.False);
             Assert.That(
                 low.Subject,
                 Is.EqualTo(EventPublisher.Subject($"{Reader}", LevelText.LowType))
