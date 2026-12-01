@@ -8,7 +8,7 @@ namespace Optio.Events;
 /// <summary>
 /// An event of a producer, as Optio reads it from the stream (optio/docs/producers.md).
 /// <paramref name="Sequence"/> is its sequence in the stream. <paramref name="Kind"/> is the kind
-/// of the stream message: <c>event</c>, or <c>reminder</c>.
+/// of the stream message: <c>event</c>, <c>reminder</c>, or <c>alert</c>.
 /// </summary>
 internal sealed partial record ProducerEvent(
     string Source,
@@ -22,6 +22,7 @@ internal sealed partial record ProducerEvent(
 {
     public const string EventKind = "event";
     public const string ReminderKind = "reminder";
+    public const string AlertKind = "alert";
 
     /// <summary>The policy version that Optio knows.</summary>
     public const int PolicyVersion = 1;
@@ -110,7 +111,7 @@ internal sealed partial record ProducerEvent(
     /// does not know.</summary>
     private static string? KindOf(JsonElement message) =>
         !message.TryGetProperty("kind", out var kind) ? EventKind
-        : kind.GetString() is EventKind or ReminderKind ? kind.GetString()
+        : kind.GetString() is EventKind or ReminderKind or AlertKind ? kind.GetString()
         : null;
 
     private static ulong Id(JsonElement element) =>

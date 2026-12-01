@@ -43,7 +43,7 @@ An event MUST NOT have `data_base64`.
 | `message` | object | yes | The message for the user. |
 | `message.text` | string | yes | Plain text for the user, 500 characters at most. It can hold line breaks. Optio sends it as the `text` of the message. |
 | `message.reference` | string | no | A message with the reference of a shown message replaces it. Optio sends it as the `reference` of the message. |
-| `message.kind` | string | no | The kind of the message ([spec/05-stream.md](../../spec/05-stream.md#kinds)): `event` (the default) or `reminder`. Optio does not send an event with another kind, and counts it. |
+| `message.kind` | string | no | The kind of the message ([spec/05-stream.md](../../spec/05-stream.md#kinds)): `event` (the default), `reminder`, or `alert`. Optio does not send an event with another kind, and counts it. |
 
 An event type can have more members in `data`. The producer documents them. Optio ignores a member that it does not know.
 
