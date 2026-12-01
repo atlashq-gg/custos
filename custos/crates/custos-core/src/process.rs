@@ -24,7 +24,10 @@ pub fn is_foxhole_running() -> bool {
     use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, System};
 
     // Only the snapshot of the process list: no command line and no other data of the process.
-    let mut system = System::new();
+    // When sysinfo cannot read the system, Custos does not see the game.
+    let Ok(mut system) = System::new() else {
+        return false;
+    };
     system.refresh_processes_specifics(ProcessesToUpdate::All, true, ProcessRefreshKind::nothing());
     system
         .processes()
