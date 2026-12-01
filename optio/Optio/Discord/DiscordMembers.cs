@@ -3,6 +3,7 @@ using NetCord;
 using NetCord.Gateway;
 using NetCord.Rest;
 using Optio.Streams;
+using Optio.Telemetry;
 
 namespace Optio.Discord;
 
@@ -25,20 +26,47 @@ internal sealed partial class DiscordMembers : IMemberDirectory
         TaskCreationOptions.RunContinuationsAsynchronously
     );
     private readonly GatewayClient _client;
+    private readonly OptioMetrics _metrics;
     private readonly ILogger<DiscordMembers> _logger;
     private HashSet<ulong>? _guildIds;
 
-    public DiscordMembers(DiscordGateway gateway, ILogger<DiscordMembers> logger)
+    public DiscordMembers(
+        DiscordGateway gateway,
+        OptioMetrics metrics,
+        ILogger<DiscordMembers> logger
+    )
     {
+        _metrics = metrics;
         _logger = logger;
         _client = gateway.Client;
-        _client.Ready += OnReadyAsync;
-        _client.GuildCreate += args => WhenCachedAsync(args.GuildId);
-        _client.GuildUserChunk += OnChunk;
-        _client.GuildUserAdd += OnUser;
-        _client.GuildUserUpdate += OnUser;
+        _client.Ready += args =>
+        {
+            metrics.GatewayEvent("ready");
+            return OnReadyAsync(args);
+        };
+        _client.GuildCreate += args =>
+        {
+            metrics.GatewayEvent("guild_create");
+            return WhenCachedAsync(args.GuildId);
+        };
+        _client.GuildUserChunk += args =>
+        {
+            metrics.GatewayEvent("member_chunk");
+            return OnChunk(args);
+        };
+        _client.GuildUserAdd += user =>
+        {
+            metrics.GatewayEvent("member_add");
+            return OnUser(user);
+        };
+        _client.GuildUserUpdate += user =>
+        {
+            metrics.GatewayEvent("member_update");
+            return OnUser(user);
+        };
         _client.GuildUserRemove += args =>
         {
+            metrics.GatewayEvent("member_remove");
             Change(args.GuildId, args.User.Id, follow => follow.RoleIds = null);
             return default;
         };
@@ -59,6 +87,7 @@ internal sealed partial class DiscordMembers : IMemberDirectory
             if (!_follows.TryGetValue((guild, user), out var follow))
                 _follows[(guild, user)] = follow = new Follow();
             follow.Streams++;
+            _metrics.CacheLookup("member_connect", follow.RoleIds is not null);
             if (follow.RoleIds is not null)
             {
                 member = Task.FromResult(true);
@@ -139,6 +168,7 @@ internal sealed partial class DiscordMembers : IMemberDirectory
             if (!HasGuild(guild))
                 return MemberAccess.Not(MemberState.NoBot);
             var (roles, timeOutUntil) = FollowOf(guild, user);
+            _metrics.CacheLookup("member_access", roles is not null);
             if (roles is null)
             {
                 // No rate limit wait: the user gets an answer now and asks again.

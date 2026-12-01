@@ -7,6 +7,7 @@
 - Each run of a scheduled query failed with `The query failed.`: the model API refused the ID of the opening call of `optio_current_time`, because the reference of a scheduled query has `:` ([#182](https://github.com/atlashq-gg/custos/issues/182)). The ID now has `-` in place of each character that the API does not accept. The query reference does not change.
 - The evaluation set sends a case with `approved` with the reference of a scheduled query, as a run does. A new test of the category `Evaluation` sends the first request of a scheduled query to the model API.
 - A producer can send an event of the kind `alert`, for a message that needs the attention of the user ([#178](https://github.com/atlashq-gg/custos/issues/178)). Before, Optio did not send such an event, and counted it.
+- New metrics of the Discord interactions ([#190](https://github.com/atlashq-gg/custos/issues/190)): `optio.discord.request.duration` (the REST requests of the bot, by outcome and route), `optio.discord.gateway.events` (the gateway events that change the member cache, by type), and `optio.cache.lookups` (the cache hits and misses of the member access and of the token exchange) ([Health and telemetry](README.md#health-and-telemetry)).
 
 ## 0.2.0-alpha.1
 

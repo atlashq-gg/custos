@@ -422,6 +422,9 @@ The connection string of the broker is `ConnectionStrings:events` (`ConnectionSt
 | `optio.tool.calls` | The tool calls of the queries, by `service`, `tool`, and `outcome`: `ok`, `error` (the tool gave an error), or `failed` (no result from the service). |
 | `optio.model.tokens` | The tokens of the requests to the model, by `guild` and `type`: `input`, `output`, `cache_read`, or `cache_write`. |
 | `optio.schedules.runs` | The runs of the [schedules](#schedules), by `guild`, `kind` (`reminder` or `query`), and `outcome`: `ok`, `partial`, `failed`, `refused`, `no_grant`, `result_unknown`, or `timeout`. |
+| `optio.discord.request.duration` | The requests of the bot to the REST API of Discord, in seconds, by `outcome` (`ok`, `client_error`, `rate_limited` (`429`), `server_error` (`5xx`), or `error` (no answer)) and `route` (the method and the path, with `{id}` for each ID and token, for example `GET /guilds/{id}/members/{id}`). A lookup that a cache answers is not a request. |
+| `optio.discord.gateway.events` | The gateway events that change the cache of the members and their roles, by `type`: `ready`, `guild_create`, `member_chunk`, `member_add`, `member_update`, or `member_remove`. |
+| `optio.cache.lookups` | The lookups in a cache, by `cache` and `result` (`hit` or `miss`). `member_connect`: the roles of a user when a stream opens. `member_access`: the roles of a user for a query or a command, from the streams of the user. `member`: a member in the cache of the gateway. `token_exchange`: a token of the exchange with the authorization server. |
 
 ## Format
 

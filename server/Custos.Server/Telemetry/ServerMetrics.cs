@@ -15,7 +15,13 @@ internal sealed class ServerMetrics
     public const string McpToolDuration = "custos.mcp.tool.duration";
     public const string Events = "custos.events";
     public const string UnknownVersions = "custos.pins.unknown_versions";
+    public const string GatewayEvents = "custos.discord.gateway.events";
+    public const string CacheLookups = "custos.cache.lookups";
     public const string OutcomeTag = "outcome";
+    public const string RouteTag = "route";
+    public const string TypeTag = "type";
+    public const string CacheTag = "cache";
+    public const string ResultTag = "result";
 
     private readonly Counter<long> _uploads;
     private readonly Histogram<double> _uploadParseDuration;
@@ -25,6 +31,8 @@ internal sealed class ServerMetrics
     private readonly Histogram<double> _mcpToolDuration;
     private readonly Counter<long> _events;
     private readonly Counter<long> _unknownVersions;
+    private readonly Counter<long> _gatewayEvents;
+    private readonly Counter<long> _cacheLookups;
 
     public ServerMetrics(Meter meter)
     {
@@ -47,8 +55,8 @@ internal sealed class ServerMetrics
         _discordRequestDuration = meter.CreateHistogram<double>(
             DiscordRequestDuration,
             "s",
-            "The requests of the bot to the REST API of Discord, by outcome: ok, client_error, "
-                + "rate_limited (429), server_error (5xx), or error (no answer)."
+            "The requests of the bot to the REST API of Discord, by outcome (ok, client_error, "
+                + "rate_limited (429), server_error (5xx), or error (no answer)) and route."
         );
         _mcpToolCalls = meter.CreateCounter<long>(
             McpToolCalls,
@@ -71,7 +79,28 @@ internal sealed class ServerMetrics
             "{pin}",
             "The pins whose values match no known version of their structure, by workflow."
         );
+        _gatewayEvents = meter.CreateCounter<long>(
+            GatewayEvents,
+            "{event}",
+            "The gateway events that change the cache of the guilds and their roles, by type."
+        );
+        _cacheLookups = meter.CreateCounter<long>(
+            CacheLookups,
+            "{lookup}",
+            "The lookups in a cache of Discord data, by cache (guild or member_name) and result "
+                + "(hit or miss)."
+        );
     }
+
+    public void GatewayEvent(string type) =>
+        _gatewayEvents.Add(1, new KeyValuePair<string, object?>(TypeTag, type));
+
+    public void CacheLookup(string cache, bool hit) =>
+        _cacheLookups.Add(
+            1,
+            new KeyValuePair<string, object?>(CacheTag, cache),
+            new KeyValuePair<string, object?>(ResultTag, hit ? "hit" : "miss")
+        );
 
     public void UnknownVersion(string workflow) =>
         _unknownVersions.Add(1, new KeyValuePair<string, object?>("workflow", workflow));
@@ -102,8 +131,12 @@ internal sealed class ServerMetrics
 
     /// <summary>Records a request to Discord. <paramref name="status"/> is <c>null</c> without an
     /// answer.</summary>
-    public void DiscordRequest(TimeSpan duration, int? status) =>
-        _discordRequestDuration.Record(duration.TotalSeconds, Outcome(DiscordOutcome(status)));
+    public void DiscordRequest(TimeSpan duration, int? status, string route) =>
+        _discordRequestDuration.Record(
+            duration.TotalSeconds,
+            Outcome(DiscordOutcome(status)),
+            new KeyValuePair<string, object?>(RouteTag, route)
+        );
 
     public void McpToolCall(string tool, string outcome, string access, TimeSpan duration)
     {

@@ -15,6 +15,9 @@ public abstract partial class McpTools(McpCallContext context, IServiceProvider 
 {
     protected McpCallContext Context => context;
 
+    /// <summary>The names of the members, for a result with Discord user IDs.</summary>
+    private protected MemberNames Members => services.GetRequiredService<MemberNames>();
+
     public static CallToolResult Problem(McpProblem problem) =>
         new() { IsError = true, Content = [new TextContentBlock { Text = problem.ToJson() }] };
 

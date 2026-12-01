@@ -46,11 +46,33 @@ public sealed class DiscordSetupTests
             new HttpRequestMessage(HttpMethod.Get, "https://discord.com/api/v10/guilds/1")
         );
 
-        Assert.That(
-            collector.GetMeasurementSnapshot().Single().Tags[ServerMetrics.OutcomeTag],
-            Is.EqualTo(outcome)
-        );
+        var tags = collector.GetMeasurementSnapshot().Single().Tags;
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(tags[ServerMetrics.OutcomeTag], Is.EqualTo(outcome));
+            Assert.That(tags[ServerMetrics.RouteTag], Is.EqualTo("GET /guilds/{id}"));
+        }
     }
+
+    [TestCase("GET", "/api/v10/guilds/1/members/2", "GET /guilds/{id}/members/{id}")]
+    [TestCase(
+        "POST",
+        "/api/v10/interactions/3/aW50ZXJhY3Rpb24tdG9rZW4/callback",
+        "POST /interactions/{id}/{id}/callback"
+    )]
+    [TestCase(
+        "PATCH",
+        "/api/v10/webhooks/4/aW50ZXJhY3Rpb24tdG9rZW4/messages/@original",
+        "PATCH /webhooks/{id}/{id}/messages/@original"
+    )]
+    [TestCase("PUT", "/api/v10/applications/5/commands", "PUT /applications/{id}/commands")]
+    public void Route_has_no_id_and_no_token(string method, string path, string route) =>
+        Assert.That(
+            MeteredRestRequestHandler.Route(
+                new HttpRequestMessage(new HttpMethod(method), $"https://discord.com{path}")
+            ),
+            Is.EqualTo(route)
+        );
 
     private sealed class FixedRestHandler(HttpStatusCode status) : IRestRequestHandler
     {

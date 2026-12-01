@@ -1,3 +1,4 @@
+using Custos.Server.Telemetry;
 using NetCord;
 using NetCord.Gateway;
 using NetCord.Rest;
@@ -58,7 +59,8 @@ public interface IDiscordDirectory
 /// owner of the guild come from the gateway cache. The intent <c>Guilds</c> keeps them current.
 /// Before the gateway delivers a guild, the server gets the guild through REST.
 /// </summary>
-internal sealed class GatewayDirectory(GatewayClient client) : IDiscordDirectory
+internal sealed class GatewayDirectory(GatewayClient client, ServerMetrics metrics)
+    : IDiscordDirectory
 {
     public IReadOnlyList<DiscordGuild> ListGuilds() =>
         [.. client.Cache.Guilds.Values.Select(g => new DiscordGuild(g.Id, g.Name))];
@@ -71,9 +73,9 @@ internal sealed class GatewayDirectory(GatewayClient client) : IDiscordDirectory
     {
         try
         {
-            RestGuild? guild = client.Cache.Guilds.TryGetValue(guildId, out var cached)
-                ? cached
-                : await TryGetGuildAsync(guildId, cancellationToken);
+            var hit = client.Cache.Guilds.TryGetValue(guildId, out var cached);
+            metrics.CacheLookup("guild", hit);
+            RestGuild? guild = hit ? cached : await TryGetGuildAsync(guildId, cancellationToken);
             if (guild is null)
                 return MemberLookup.BotNotInGuild;
 

@@ -1,3 +1,4 @@
+using Custos.Server.Telemetry;
 using Microsoft.Extensions.Caching.Memory;
 
 namespace Custos.Server.Discord;
@@ -8,7 +9,11 @@ namespace Custos.Server.Discord;
 /// names. A user who is not a member has no name. When Discord fails, the name is null and the
 /// cache keeps nothing.
 /// </summary>
-public sealed class MemberNames(IDiscordDirectory directory, IMemoryCache cache)
+internal sealed class MemberNames(
+    IDiscordDirectory directory,
+    IMemoryCache cache,
+    ServerMetrics metrics
+)
 {
     public static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(10);
 
@@ -28,7 +33,9 @@ public sealed class MemberNames(IDiscordDirectory directory, IMemoryCache cache)
     private async Task<string?> NameAsync(ulong guildId, ulong userId, CancellationToken token)
     {
         var key = $"discord-name:{guildId}:{userId}";
-        if (cache.TryGetValue(key, out string? name))
+        var hit = cache.TryGetValue(key, out string? name);
+        metrics.CacheLookup("member_name", hit);
+        if (hit)
             return name;
         try
         {

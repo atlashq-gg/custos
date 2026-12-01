@@ -14,6 +14,9 @@ internal sealed class OptioMetrics
     public const string ToolCalls = "optio.tool.calls";
     public const string ModelTokens = "optio.model.tokens";
     public const string ScheduleRuns = "optio.schedules.runs";
+    public const string DiscordRequestDuration = "optio.discord.request.duration";
+    public const string GatewayEvents = "optio.discord.gateway.events";
+    public const string CacheLookups = "optio.cache.lookups";
     public const string GuildTag = "guild";
     public const string TypeTag = "type";
     public const string CauseTag = "cause";
@@ -22,6 +25,9 @@ internal sealed class OptioMetrics
     public const string OutcomeTag = "outcome";
     public const string SourceTag = "source";
     public const string KindTag = "kind";
+    public const string RouteTag = "route";
+    public const string CacheTag = "cache";
+    public const string ResultTag = "result";
 
     private readonly Counter<long> _events;
     private readonly Histogram<double> _eventAge;
@@ -32,6 +38,9 @@ internal sealed class OptioMetrics
     private readonly Counter<long> _toolCalls;
     private readonly Counter<long> _modelTokens;
     private readonly Counter<long> _scheduleRuns;
+    private readonly Histogram<double> _discordRequestDuration;
+    private readonly Counter<long> _gatewayEvents;
+    private readonly Counter<long> _cacheLookups;
 
     public OptioMetrics(IMeterFactory meterFactory)
     {
@@ -85,9 +94,56 @@ internal sealed class OptioMetrics
             "The runs of the schedules, by guild, kind (reminder or query), and outcome, for "
                 + "example ok, partial, failed, refused, no_grant, result_unknown, or timeout."
         );
+        _discordRequestDuration = Meter.CreateHistogram<double>(
+            DiscordRequestDuration,
+            "s",
+            "The requests of the bot to the REST API of Discord, by outcome (ok, client_error, "
+                + "rate_limited (429), server_error (5xx), or error (no answer)) and route."
+        );
+        _gatewayEvents = Meter.CreateCounter<long>(
+            GatewayEvents,
+            "{event}",
+            "The gateway events that change the cache of the members and their roles, by type: "
+                + "ready, guild_create, member_chunk, member_add, member_update, or member_remove."
+        );
+        _cacheLookups = Meter.CreateCounter<long>(
+            CacheLookups,
+            "{lookup}",
+            "The lookups in a cache, by cache (member_connect, member_access, member, or "
+                + "token_exchange) and result (hit or miss)."
+        );
     }
 
     public Meter Meter { get; }
+
+    /// <summary>Records a request to Discord. <paramref name="status"/> is <c>null</c> without an
+    /// answer.</summary>
+    public void DiscordRequest(TimeSpan duration, int? status, string route) =>
+        _discordRequestDuration.Record(
+            duration.TotalSeconds,
+            new KeyValuePair<string, object?>(OutcomeTag, DiscordOutcome(status)),
+            new KeyValuePair<string, object?>(RouteTag, route)
+        );
+
+    public void GatewayEvent(string type) =>
+        _gatewayEvents.Add(1, new KeyValuePair<string, object?>(TypeTag, type));
+
+    public void CacheLookup(string cache, bool hit) =>
+        _cacheLookups.Add(
+            1,
+            new KeyValuePair<string, object?>(CacheTag, cache),
+            new KeyValuePair<string, object?>(ResultTag, hit ? "hit" : "miss")
+        );
+
+    internal static string DiscordOutcome(int? status) =>
+        status switch
+        {
+            null => "error",
+            429 => "rate_limited",
+            >= 500 => "server_error",
+            >= 400 => "client_error",
+            _ => "ok",
+        };
 
     public void Event(string outcome) =>
         _events.Add(1, new KeyValuePair<string, object?>(OutcomeTag, outcome));

@@ -34,8 +34,7 @@ public sealed record LeaderboardList(
 public sealed class LeaderboardTools(
     McpCallContext context,
     IServiceProvider services,
-    Leaderboard leaderboard,
-    MemberNames members
+    Leaderboard leaderboard
 ) : McpTools(context, services)
 {
     [McpServerTool(
@@ -70,7 +69,7 @@ public sealed class LeaderboardTools(
             );
             var board = result.Standings ?? throw new McpException(result.Refusal!);
             var rows = board.Caller is { } caller ? [.. board.Rows, caller] : board.Rows;
-            var names = await members.GetAsync(
+            var names = await Members.GetAsync(
                 Context.GuildId!.Value,
                 rows.Select(r => r.UserId),
                 cancellationToken

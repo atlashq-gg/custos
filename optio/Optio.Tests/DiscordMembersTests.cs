@@ -5,6 +5,7 @@ using NetCord;
 using NetCord.Rest;
 using Optio.Discord;
 using Optio.Streams;
+using Optio.Telemetry;
 
 namespace Optio.Tests;
 
@@ -51,15 +52,19 @@ public sealed class DiscordMembersTests
         if (_guild == 0)
             Assert.Ignore("The test user is not a member of a guild of the bot.");
 
+        var services = new ServiceCollection()
+            .AddMetrics()
+            .AddSingleton<OptioMetrics>()
+            .BuildServiceProvider();
+        var metrics = services.GetRequiredService<OptioMetrics>();
         _gateway = new DiscordGateway(
             Options.Create(new OptioOptions { DiscordToken = token }),
-            new ServiceCollection()
-                .BuildServiceProvider()
-                .GetRequiredService<IServiceScopeFactory>(),
+            services.GetRequiredService<IServiceScopeFactory>(),
             NullLogger<DiscordGateway>.Instance,
+            metrics,
             commands: false
         );
-        _members = new DiscordMembers(_gateway, NullLogger<DiscordMembers>.Instance);
+        _members = new DiscordMembers(_gateway, metrics, NullLogger<DiscordMembers>.Instance);
         await _gateway.StartAsync(default);
     }
 
