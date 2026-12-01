@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- When the service refuses a question with `403`, because the user may not ask, the overlay no longer shows the line with the key. The line comes back at the next sign-in or sign-out (#127).
 - On Linux, the cursor of the prompt is again on the line of `>` when the overlay does not show the line with the key, for example with `hint = false` in `[query]`. Before, the prompt wrapped, and the cursor was half a line lower.
 - A build from source needs Rust 1.95 or later. The dependencies have their newest compatible versions, among them Tauri 2.12.
 
