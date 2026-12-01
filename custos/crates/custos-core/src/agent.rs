@@ -14,7 +14,8 @@ use tokio::task::JoinHandle;
 use crate::auth::{self, PendingLogin, TokenStore, Tokens};
 use crate::config::Config;
 use crate::discovery::{self, Service};
-use crate::lines::{Kind, Notification, Reference};
+use crate::lines::{self, Kind, Notification, Reference};
+use crate::locale;
 use crate::locate;
 use crate::process;
 use crate::query::{self, Input, Query, Response, State as QueryState, Update};
@@ -110,13 +111,18 @@ pub struct Settings {
     pub tick: Duration,
     /// How often Custos looks for the Foxhole process.
     pub process_poll: Duration,
+    /// The IANA time zone of the user, for the questions. `None` when Custos cannot detect it.
+    pub time_zone: Option<String>,
+    /// The BCP 47 locale of the user, for the questions. `None` when Custos cannot detect it.
+    pub locale: Option<String>,
 }
 
 impl Settings {
     /// The settings of the real desktop: the process list, the save folder, and the credential store.
     ///
     /// On Linux, Custos searches the configured Steam folder, or else the usual Steam folders. On
-    /// Windows, the save folder of Foxhole is the default.
+    /// Windows, the save folder of Foxhole is the default. The time zone and the locale come from the
+    /// operating system.
     #[must_use]
     pub fn desktop(mut config: Config) -> Self {
         let steam_roots = search_roots(&mut config);
@@ -127,6 +133,8 @@ impl Settings {
             steam_roots,
             tick: Duration::from_secs(1),
             process_poll: Duration::from_secs(10),
+            time_zone: locale::time_zone(),
+            locale: locale::locale(),
         }
     }
 }
@@ -791,7 +799,14 @@ impl Agent {
         let token = self.tokens.as_ref()?.access_token.clone();
         Some(match input {
             Input::Ask { text, new_conversation } => {
-                query::ask(&self.http, endpoint, &token, reference, text, *new_conversation).await
+                let question = query::Question {
+                    reference,
+                    text,
+                    new_conversation: *new_conversation,
+                    time_zone: self.settings.time_zone.as_deref(),
+                    locale: self.settings.locale.as_deref(),
+                };
+                query::ask(&self.http, endpoint, &token, question).await
             }
             Input::Act(action) => query::act(&self.http, endpoint, &token, reference, *action).await,
         })
@@ -881,6 +896,7 @@ impl Agent {
                     title: "Signed in".into(),
                     body: format!("Custos sends stockpile data to {}.", service.discovery.service_name),
                     is_error: false,
+                    lifetime: lines::LIFETIME,
                 });
             }
             Err(e) => self.notify_error(Kind::Login, &e.to_string()),
@@ -951,6 +967,7 @@ impl Agent {
             title: "Custos".into(),
             body: message.to_owned(),
             is_error: true,
+            lifetime: lines::ERROR_LIFETIME,
         });
     }
 
@@ -983,6 +1000,7 @@ fn waiting_notification(seconds: u64) -> Notification {
         title: format!("Not watching the map yet ({seconds} s)"),
         body: String::new(),
         is_error: false,
+        lifetime: lines::LIFETIME,
     }
 }
 
@@ -993,6 +1011,7 @@ fn listening_notification() -> Notification {
         title: "Watching the map for changes".into(),
         body: String::new(),
         is_error: false,
+        lifetime: lines::LIFETIME,
     }
 }
 
@@ -1003,6 +1022,7 @@ fn accepted_notification(result: &UploadResult) -> Notification {
         title: format!("Uploaded {}kB", result.size_bytes.div_ceil(1000)),
         body: String::new(),
         is_error: false,
+        lifetime: lines::LIFETIME,
     }
 }
 
@@ -1083,6 +1103,8 @@ mod tests {
                 steam_roots: vec![],
                 tick: Duration::from_millis(20),
                 process_poll: Duration::from_millis(20),
+                time_zone: Some("Europe/Oslo".into()),
+                locale: Some("nb-NO".into()),
             };
 
             let (event_tx, events) = mpsc::unbounded_channel();
@@ -1273,6 +1295,8 @@ mod tests {
             steam_roots: vec![],
             tick: Duration::from_millis(20),
             process_poll: Duration::from_millis(20),
+            time_zone: None,
+            locale: None,
         };
         let (event_tx, mut events) = mpsc::unbounded_channel();
         let (_commands, command_rx) = mpsc::unbounded_channel();
@@ -1704,6 +1728,8 @@ mod tests {
             .respond_with(|request: &wiremock::Request| {
                 let body: serde_json::Value = serde_json::from_slice(&request.body).unwrap();
                 assert_eq!(body["text"], "How many rifles?");
+                assert_eq!(body["time_zone"], "Europe/Oslo");
+                assert_eq!(body["locale"], "nb-NO");
                 ResponseTemplate::new(202).set_body_json(serde_json::json!({
                     "reference": body["reference"],
                     "state": "working",

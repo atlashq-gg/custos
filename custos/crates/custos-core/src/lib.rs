@@ -9,6 +9,7 @@ pub mod config;
 pub mod discovery;
 pub mod layout;
 pub mod lines;
+pub mod locale;
 pub mod locate;
 pub mod process;
 pub mod query;
