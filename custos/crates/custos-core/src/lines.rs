@@ -77,6 +77,9 @@ pub struct Notification {
     pub title: String,
     pub body: String,
     pub is_error: bool,
+    /// The time that the message stays: [`LIFETIME`], or [`ERROR_LIFETIME`] for an error and for a
+    /// message that the user must not miss.
+    pub lifetime: Duration,
 }
 
 /// The prompt of the first line of a message, and of the overlay while no line types.
@@ -105,11 +108,6 @@ impl Notification {
         } else {
             format!("{}. {}", self.title, self.body)
         }
-    }
-
-    /// The time that the message stays.
-    fn lifetime(&self) -> Duration {
-        if self.is_error { ERROR_LIFETIME } else { LIFETIME }
     }
 
     /// The lines of the overlay, which wrap at `width` characters and type one after the other from
@@ -327,7 +325,7 @@ impl Lines {
             .map(Row::end)
             .fold(now, Instant::max);
         let message = Message {
-            until: now + notification.lifetime(),
+            until: now + notification.lifetime,
             rows: notification.rows(start, self.width),
             notification,
         };
@@ -365,7 +363,7 @@ impl Lines {
             row.start = old.start;
         }
         *message = Message {
-            until: now + notification.lifetime(),
+            until: now + notification.lifetime,
             rows,
             notification,
         };
@@ -468,6 +466,7 @@ mod tests {
             title: "Custos".into(),
             body: body.into(),
             is_error,
+            lifetime: if is_error { ERROR_LIFETIME } else { LIFETIME },
         }
     }
 
@@ -477,6 +476,7 @@ mod tests {
             title: "Optio".into(),
             body: text.into(),
             is_error: false,
+            lifetime: LIFETIME,
         }
     }
 

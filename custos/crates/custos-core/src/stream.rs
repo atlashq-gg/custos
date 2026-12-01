@@ -9,7 +9,7 @@ use serde::Deserialize;
 use tokio::sync::mpsc;
 use url::Url;
 
-use crate::lines::{Notification, Reference};
+use crate::lines::{ERROR_LIFETIME, LIFETIME, Notification, Reference};
 use crate::sse;
 
 /// The most characters of a text that Custos shows.
@@ -34,6 +34,11 @@ pub struct Message {
 
 /// The kind of a message of a query.
 pub const QUERY: &str = "query";
+/// The kind of an error of the service.
+pub const ERROR: &str = "error";
+/// The kind of a message of a user, for example a reminder. It stays as long as an error, so that the
+/// user does not miss it.
+pub const REMINDER: &str = "reminder";
 
 /// What a message does to the lines of the overlay.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -62,7 +67,8 @@ impl Message {
     }
 
     /// The action of the message. A message of a kind that Custos does not know is an event. A
-    /// message with no text and no reference does nothing, and a query message is not a line.
+    /// message with no text and no reference does nothing, and a query message is not a line. An
+    /// error and a reminder stay for [`ERROR_LIFETIME`], the other kinds for [`LIFETIME`].
     #[must_use]
     pub fn action(self, service_name: &str) -> Option<Action> {
         if self.kind == QUERY {
@@ -74,7 +80,12 @@ impl Message {
                 reference,
                 title: service_name.to_owned(),
                 body: text.chars().take(MAX_TEXT).collect(),
-                is_error: self.kind == "error",
+                is_error: self.kind == ERROR,
+                lifetime: if [ERROR, REMINDER].contains(&self.kind.as_str()) {
+                    ERROR_LIFETIME
+                } else {
+                    LIFETIME
+                },
             })),
             None => reference.map(Action::Remove),
         }
@@ -248,6 +259,7 @@ mod tests {
                 title: "Optio".into(),
                 body: "Depot\nRifle +2 (7)".into(),
                 is_error: false,
+                lifetime: LIFETIME,
             }))
         );
     }
@@ -255,9 +267,17 @@ mod tests {
     #[test]
     fn error_is_an_error_and_an_unknown_kind_is_an_event() {
         let error = message(r#"{"kind":"error","text":"No bot."}"#).action("Optio");
-        assert!(matches!(error, Some(Action::Show(n)) if n.is_error && n.reference.is_none()));
+        assert!(
+            matches!(error, Some(Action::Show(n)) if n.is_error && n.reference.is_none() && n.lifetime == ERROR_LIFETIME)
+        );
         let future = message(r#"{"kind":"answer","text":"Yes."}"#).action("Optio");
-        assert!(matches!(future, Some(Action::Show(n)) if !n.is_error));
+        assert!(matches!(future, Some(Action::Show(n)) if !n.is_error && n.lifetime == LIFETIME));
+    }
+
+    #[test]
+    fn reminder_shows_as_an_event_that_stays_as_long_as_an_error() {
+        let reminder = message(r#"{"kind":"reminder","text":"Refill the seaport."}"#).action("Optio");
+        assert!(matches!(reminder, Some(Action::Show(n)) if !n.is_error && n.lifetime == ERROR_LIFETIME));
     }
 
     #[test]

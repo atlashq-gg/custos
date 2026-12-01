@@ -4,6 +4,8 @@
 
 - New key `quit_with_game` (default `false`). With `true`, Custos quits when Foxhole stops. Custos quits only after it saw Foxhole run, so a start of Custos before the game does not stop it (#193).
 - When the service refuses a question with `403`, because the user may not ask, the overlay no longer shows the line with the key. The line comes back at the next sign-in or sign-out (#127).
+- Custos sends the time zone (IANA name, for example `Europe/Oslo`) and the locale (BCP 47 tag, for example `nb-NO`) of the computer with each question, in the members `time_zone` and `locale` of `spec/06-query.md`. If Custos cannot find a value, it does not send it, and the service uses UTC (#147).
+- A message of the kind `reminder` stays 60 seconds in the overlay, as an error does, but in the color of the text (#147).
 - On Linux, the cursor of the prompt is again on the line of `>` when the overlay does not show the line with the key, for example with `hint = false` in `[query]`. Before, the prompt wrapped, and the cursor was half a line lower.
 - A build from source needs Rust 1.95 or later. The dependencies have their newest compatible versions, among them Tauri 2.12.
 

@@ -198,19 +198,26 @@ pub fn new_reference() -> String {
     hex::encode(rand::random::<[u8; 16]>())
 }
 
+/// A question for the service: the body of a query request.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct Question<'a> {
+    pub reference: &'a str,
+    pub text: &'a str,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub new_conversation: bool,
+    /// The IANA time zone of the user (see [`crate::locale`]).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub time_zone: Option<&'a str>,
+    /// The BCP 47 locale of the user (see [`crate::locale`]).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub locale: Option<&'a str>,
+}
+
 #[derive(Serialize)]
 #[serde(untagged)]
 enum Body<'a> {
-    Query {
-        reference: &'a str,
-        text: &'a str,
-        #[serde(skip_serializing_if = "std::ops::Not::not")]
-        new_conversation: bool,
-    },
-    Action {
-        reference: &'a str,
-        action: Action,
-    },
+    Query(Question<'a>),
+    Action { reference: &'a str, action: Action },
 }
 
 /// The state document of a response.
@@ -270,16 +277,9 @@ pub async fn ask(
     http: &reqwest::Client,
     endpoint: &Url,
     token: &str,
-    reference: &str,
-    text: &str,
-    new_conversation: bool,
+    question: Question<'_>,
 ) -> Result<Response, reqwest::Error> {
-    let body = Body::Query {
-        reference,
-        text,
-        new_conversation,
-    };
-    send(http, endpoint, token, &body).await
+    send(http, endpoint, token, &Body::Query(question)).await
 }
 
 /// Sends an action for the query with the reference. Only a transport error is an `Err`.
@@ -773,20 +773,32 @@ mod tests {
 
     #[test]
     fn bodies_match_the_schemas_of_the_spec() {
-        let query = serde_json::to_value(Body::Query {
+        let question = Question {
             reference: "r1234567",
             text: "Hi",
             new_conversation: false,
-        })
-        .unwrap();
+            time_zone: None,
+            locale: None,
+        };
+        let query = serde_json::to_value(Body::Query(question)).unwrap();
         assert_eq!(query, serde_json::json!({"reference": "r1234567", "text": "Hi"}));
-        let new = serde_json::to_value(Body::Query {
-            reference: "r1234567",
-            text: "Hi",
+        let full = serde_json::to_value(Body::Query(Question {
             new_conversation: true,
-        })
+            time_zone: Some("Europe/Oslo"),
+            locale: Some("nb-NO"),
+            ..question
+        }))
         .unwrap();
-        assert_eq!(new["new_conversation"], true);
+        assert_eq!(
+            full,
+            serde_json::json!({
+                "reference": "r1234567",
+                "text": "Hi",
+                "new_conversation": true,
+                "time_zone": "Europe/Oslo",
+                "locale": "nb-NO"
+            })
+        );
         let action = serde_json::to_value(Body::Action {
             reference: "r1234567",
             action: Action::Accept,
@@ -798,6 +810,9 @@ mod tests {
             serde_json::from_str(include_str!("../../../../spec/schemas/query.schema.json")).unwrap();
         for member in schema["required"].as_array().unwrap() {
             assert!(query.get(member.as_str().unwrap()).is_some(), "{member}");
+        }
+        for member in full.as_object().unwrap().keys() {
+            assert!(schema["properties"].get(member).is_some(), "{member}");
         }
     }
 
@@ -838,8 +853,15 @@ mod tests {
             .mount(&server)
             .await;
         let http = reqwest::Client::new();
+        let question = |reference| Question {
+            reference,
+            text: "Hi",
+            new_conversation: false,
+            time_zone: None,
+            locale: None,
+        };
 
-        let Ok(Response::Accepted(document)) = ask(&http, &endpoint, "t", "accepted", "Hi", false).await else {
+        let Ok(Response::Accepted(document)) = ask(&http, &endpoint, "t", question("accepted")).await else {
             panic!()
         };
         let update = Option::<Update>::from(document).unwrap();
@@ -847,7 +869,7 @@ mod tests {
         assert_eq!(update.deadline, parse_time("2026-11-25T20:00:05Z"));
         assert!(update.deadline.is_some());
 
-        let limited = ask(&http, &endpoint, "t", "limited", "Hi", false).await.unwrap();
+        let limited = ask(&http, &endpoint, "t", question("limited")).await.unwrap();
         assert_eq!(limited.error_text("Optio"), "Too many queries Try again in 30 s.");
 
         let conflict = act(&http, &endpoint, "t", "accepted", Action::Stop).await.unwrap();
