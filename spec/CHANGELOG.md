@@ -19,3 +19,4 @@ First version. It has no minor or patch versions.
 - Optional members `time_zone` (IANA) and `locale` (BCP 47) of the query.
 - Stream message of the kind `reminder`: a message of a user, for example a reminder at a time that the user set before.
 - Query response `403` for a user with a timeout, with the problem type `urn:custos:problem:member-timeout`.
+- Stream message of the kind `alert`: a message that needs the attention of the user, for example a stockpile entry below its minimum.

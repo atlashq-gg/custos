@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Upgrade
+
+- Upgrade Optio first, to a version that accepts the message kind `alert`. An older Optio does not send the `stockpile.low` and `stockpile.restocked` events, and counts them.
+
+### Changes
+
+- The events `stockpile.low` and `stockpile.restocked` have the message kind `alert` ([Stockpile levels](README.md#stockpile-levels), [#178](https://github.com/atlashq-gg/custos/issues/178)). Custos keeps such a message 60 seconds in the overlay.
+
 ## 0.4.0-alpha.1
 
 A pre-release, with the pin workflows (bunker tech and maintenance tunnels), the stockpile targets, the level events of the stockpiles, and the leaderboard.

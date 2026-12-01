@@ -48,6 +48,9 @@ pub const ERROR: &str = "error";
 /// The kind of a message of a user, for example a reminder. It stays as long as an error, so that the
 /// user does not miss it.
 pub const REMINDER: &str = "reminder";
+/// The kind of a message that needs the attention of the user, for example a stockpile entry below its
+/// minimum. It stays as long as an error.
+pub const ALERT: &str = "alert";
 
 /// What a message does to the lines of the overlay.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -77,7 +80,7 @@ impl Message {
 
     /// The action of the message. A message of a kind that Custos does not know is an event. A
     /// message with no text and no reference does nothing, and a query message is not a line. An
-    /// error and a reminder stay for [`ERROR_LIFETIME`], the other kinds for [`LIFETIME`].
+    /// error, a reminder, and an alert stay for [`ERROR_LIFETIME`], the other kinds for [`LIFETIME`].
     #[must_use]
     pub fn action(self, service_name: &str) -> Option<Action> {
         if self.kind == QUERY {
@@ -90,7 +93,7 @@ impl Message {
                 title: service_name.to_owned(),
                 body: text.chars().take(MAX_TEXT).collect(),
                 is_error: self.kind == ERROR,
-                lifetime: if [ERROR, REMINDER].contains(&self.kind.as_str()) {
+                lifetime: if [ERROR, REMINDER, ALERT].contains(&self.kind.as_str()) {
                     ERROR_LIFETIME
                 } else {
                     LIFETIME
@@ -284,9 +287,14 @@ mod tests {
     }
 
     #[test]
-    fn reminder_shows_as_an_event_that_stays_as_long_as_an_error() {
-        let reminder = message(r#"{"kind":"reminder","text":"Refill the seaport."}"#).action("Optio");
-        assert!(matches!(reminder, Some(Action::Show(n)) if !n.is_error && n.lifetime == ERROR_LIFETIME));
+    fn reminder_and_alert_show_as_events_that_stay_as_long_as_an_error() {
+        for kind in [REMINDER, ALERT] {
+            let shown = message(&format!(r#"{{"kind":"{kind}","text":"Refill the seaport."}}"#)).action("Optio");
+            assert!(
+                matches!(shown, Some(Action::Show(n)) if !n.is_error && n.lifetime == ERROR_LIFETIME),
+                "{kind}"
+            );
+        }
     }
 
     #[test]

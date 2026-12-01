@@ -332,7 +332,7 @@ Both types have the members of `stockpile.changed`, with these differences:
 | `low` | The entries below the minimum after the change. Each has `code_name`, `crated`, `name`, `total`, and `minimum`. |
 | `restocked` | The entries that went back to the minimum, with the same members. Empty for `stockpile.low`. |
 
-The targets are the same as for `stockpile.changed`. The kind of the message is `event`. Issue #178 adds a kind for a message that needs attention.
+The targets are the same as for `stockpile.changed`. The kind of the message is `alert` ([spec/05-stream.md](../spec/05-stream.md#kinds)), so that Custos can show it in a different way from a `stockpile.changed` message.
 
 ### Bunker tech
 

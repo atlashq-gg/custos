@@ -116,6 +116,7 @@ The set of kinds is open. Custos MUST show a message of a kind that it does not 
 | `query` | A message of a query of the client ([06-query.md](06-query.md#messages)). It has more members. |
 | `notice` | A note of the service to the user, for example about the use of a limit. |
 | `reminder` | A message of a user, for example a reminder at a time that the user set before. It can come from another user. |
+| `alert` | Something in the service that needs the attention of the user, for example a stockpile entry below its minimum. |
 
 ### Example
 
