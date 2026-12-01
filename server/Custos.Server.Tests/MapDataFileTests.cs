@@ -54,6 +54,19 @@ public sealed class MapDataFileTests
     }
 
     [Test]
+    public void Pins_of_a_warden_player_are_in_their_own_array()
+    {
+        var file = MapDataWriter.FileOf(
+            "PinnedMapToolTipsW",
+            new Pinned("RedRiverHex", 0, 0, "FacilityVehicleFactory2", LastUpdated, [])
+        );
+
+        var item = MapDataFile.Parse(file).Single();
+
+        Assert.That(item.CodeName, Is.EqualTo("FacilityVehicleFactory2"));
+    }
+
+    [Test]
     public void Pin_without_initial_details_has_none()
     {
         var file = MapDataWriter.File(

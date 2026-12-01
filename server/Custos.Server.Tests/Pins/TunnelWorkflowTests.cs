@@ -150,5 +150,5 @@ public sealed class TunnelWorkflowTests
     }
 
     private static Pinned Tunnel(DateTimeOffset seen, (short, short) values) =>
-        new("OriginHex", 0.25f, 0.75f, "MaintenanceTunnel", seen, [], Tunnel: values);
+        new("OriginHex", 0.25f, 0.75f, "MaintenanceTunnel", seen, [], DetailValues: values);
 }

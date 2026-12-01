@@ -416,6 +416,23 @@ The tunnel workflow ([Pins/Tunnels/](Custos.Server/Pins/Tunnels/)) reads the set
 - A tunnel version gives the category of each bit, for example `tunnel.1`. [TunnelVersions.cs](Custos.Server/Pins/Tunnels/TunnelVersions.cs) holds the versions. The rules are as for the [tech versions](#tech). The server stores the raw values with the ID of the version, and reads a row with its own version.
 - In `find_structures`, `details.tunnel` holds `version`, `range_m`, `filters_on`, and `filters_off`.
 
+### Production
+
+The production workflow ([Pins/Facilities/](Custos.Server/Pins/Facilities/)) reads the item that an assembly station or a dry dock builds, and its progress (#199). The stockpile of the facility is in the stockpile workflow, as for all pins. The workflow publishes no event.
+
+| Version | Code name | Facility | Items |
+|---|---|---|---|
+| `small_assembly.1` | `FacilityVehicleFactory1` | Small Assembly Station | 13, and the items of 7 modifications |
+| `large_assembly.1` | `FacilityVehicleFactory2` | Large Assembly Station | 5, and the items of 3 modifications |
+| `dry_dock.1` | `FacilityVehicleFactory3` | Dry Dock | 12 |
+
+- `AltDetailValue` holds the item ID in the high byte and the progress in percent in the low byte. The value is an `Int16Property`, so the server reads the ID without the sign. 0 is an idle facility.
+- `DetailValue` is the installed modification, or 0. The values follow the order of `Modifications` in the game files: 53 Motor Pool, 54 Battery Line, 55 Field Station, 56 Tank Factory, 57 Weapons Platform, 58 Advanced Structure Manufactory, and 59 Naval Works on the small station; 60 Train Assembly, 61 Heavy Tank Assembly, and 62 Aircraft Assembly on the large station. A sample confirms each value.
+- The item ID is the position of the item in `AssemblyItems` of the facility in the game files (`War/Content/Blueprints/Structures/Facilities/BPFacilityVehicleFactory*`). An ID after these items is an item of the modification: the ID minus the count of the items of the facility is its position in `AssemblyItems` of the modification. Without a known modification, the item is not known.
+- A facility version gives the items with their build times. [FacilityVersions.cs](Custos.Server/Pins/Facilities/FacilityVersions.cs) holds the versions. The rules are as for the [tech versions](#tech). The server stores the raw values with the ID of the version, and reads a row with its own version.
+- The history keeps each change of the production. Thus it gives the start and the rate of each build.
+- In `find_structures`, `details.production` holds `version`, `modification`, `idle`, `item_id`, `code_name`, `name`, `progress`, `observed_at`, and `estimated_finish_at`. The estimate is `observed_at` plus the rest of the build time. A build stops without materials or power, so it can finish later.
+
 ## Storage
 
 The server keeps the parsed data in PostgreSQL. It applies its migrations when it starts. Issue #1 holds the design ("Extension: guild storage in `server/`").
@@ -425,7 +442,7 @@ The server keeps the parsed data in PostgreSQL. It applies its migrations when i
 - `stockpile_targets` and `target_templates` hold the target entries as `jsonb` ([Stockpile targets](#stockpile-targets)). `stockpile_targets` has no foreign key to `stockpiles`, because the stockpile can be a record of another guild. A unique index on `lower(name)` keeps a template name unique in one guild. The history is in `stockpile_target_changes`, with one partition for each war, and in `target_template_changes`, without partitions, because a template stays across wars.
 - `structures` has `generated_label` and `label` ([Structure labels](#structure-labels)). A unique index on `lower(coalesce(label, generated_label))` keeps the label that shows unique in one guild and one war.
 - `map_regions`, `map_places`, and `map_items` hold the map data of each region for each war. They are reference data, as `wars` is.
-- The current state is in `structures`, `stockpiles`, and `stockpile_entries`. The history is in `structure_changes` and `stockpile_changes`. The tech of a structure is in `structure_tech` and `structure_tech_changes` ([Tech](#tech)). The settings of a tunnel are in `tunnels` and `tunnel_changes` ([Tunnels](#tunnels-1)). The history keeps a change, not a sighting: for equal content, the server only moves `last_seen_at`. Data that is not newer than the last sighting changes nothing.
+- The current state is in `structures`, `stockpiles`, and `stockpile_entries`. The history is in `structure_changes` and `stockpile_changes`. The tech of a structure is in `structure_tech` and `structure_tech_changes` ([Tech](#tech)). The settings of a tunnel are in `tunnels` and `tunnel_changes` ([Tunnels](#tunnels-1)). The production of a facility is in `facilities` and `facility_changes` ([Production](#production)). The history keeps a change, not a sighting: for equal content, the server only moves `last_seen_at`. Data that is not newer than the last sighting changes nothing.
 - The ID of a structure is a UUID version 5 of the shard, the war, the region, and the coordinates as exact float32. The ID of a stockpile is a UUID version 5 of the structure and the name. Thus each guild calculates the same IDs ([EntityIds.cs](Custos.Server/Storage/EntityIds.cs)).
 - The server keeps a public stockpile only when it has entries, or when the server already knows it.
 - The server ignores a pinned item with `LastUpdated` before the start of the war.

@@ -38,7 +38,7 @@ internal static partial class McpSetup
         + "A leaderboard ranks the Discord members of a guild by the points of their activity, "
         + "such as the stockpiles that their uploads update. Custos does not hold "
         + "player profiles, crews, tasks, orders, or plans. It does not know the "
-        + "war map, the front lines, or the production of items.";
+        + "war map or the front lines.";
 
     /// <summary>The card with the sections of the pin workflows, so that the model knows the data
     /// before a call. The legend of each section comes with the result of

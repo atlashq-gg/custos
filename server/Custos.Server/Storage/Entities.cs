@@ -295,6 +295,44 @@ public sealed class TunnelChange
     public required short Range { get; init; }
 }
 
+/// <summary>Current state. One row for each production facility (<see
+/// cref="Pins.Facilities.FacilityWorkflow"/>).</summary>
+public sealed class Facility
+{
+    public required long GuildId { get; init; }
+    public required Guid WarId { get; init; }
+    public required Guid StructureId { get; init; }
+
+    /// <summary>The ID of the facility version, or <c>null</c> when no version matched.</summary>
+    public string? Version { get; set; }
+
+    /// <summary><c>AltDetailValue</c> as in the file: the item ID in the high byte, and the
+    /// progress in percent in the low byte.</summary>
+    public required short Production { get; set; }
+
+    /// <summary><c>DetailValue</c> as in the file: the installed modification, or 0.</summary>
+    public required short Modification { get; set; }
+
+    public required DateTimeOffset ObservedAt { get; set; }
+    public required DateTimeOffset LastSeenAt { get; set; }
+    public required byte[] ContentHash { get; set; }
+}
+
+/// <summary>History. One row for each change of the production of a facility. One partition for
+/// each war.</summary>
+public sealed class FacilityChange
+{
+    public required long GuildId { get; init; }
+    public required Guid WarId { get; init; }
+    public required Guid StructureId { get; init; }
+    public required DateTimeOffset ObservedAt { get; init; }
+    public required DateTimeOffset LastSeenAt { get; set; }
+    public required Guid UploadId { get; init; }
+    public string? Version { get; init; }
+    public required short Production { get; init; }
+    public required short Modification { get; init; }
+}
+
 /// <summary>
 /// Current state. The targets of a guild for one stockpile in one war (<see
 /// cref="StockpileTargets"/>). The stockpile can be a record of a guild that shares with this

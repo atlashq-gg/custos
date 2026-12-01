@@ -11,8 +11,8 @@ namespace Custos.Server.Tests.Infrastructure;
 /// members, and a <c>RenderState</c>.</param>
 /// <param name="Values">The member <c>Values</c> of the details, for example the tech of a bunker
 /// base.</param>
-/// <param name="Tunnel">The members <c>DetailValue</c> and <c>AltDetailValue</c> of the details,
-/// for example the filters and the range of a maintenance tunnel.</param>
+/// <param name="DetailValues">The members <c>DetailValue</c> and <c>AltDetailValue</c> of the
+/// details, for example the filters and the range of a maintenance tunnel.</param>
 internal sealed record Pinned(
     string Region,
     float X,
@@ -23,7 +23,7 @@ internal sealed record Pinned(
     (string Name, (string Member, string CodeName, short Quantity)[] Entries)[]? Reserves = null,
     bool WithInitial = false,
     byte[]? Values = null,
-    (short DetailValue, short AltDetailValue)? Tunnel = null
+    (short DetailValue, short AltDetailValue)? DetailValues = null
 );
 
 /// <summary>
@@ -43,16 +43,14 @@ internal static class MapDataWriter
         "StructureCrates",
     ];
 
-    public static byte[] File(params Pinned[] items) =>
+    public static byte[] File(params Pinned[] items) => FileOf("PinnedMapToolTipsC", items);
+
+    /// <summary>A map data file with the pins in <paramref name="array"/>, for example
+    /// <c>PinnedMapToolTipsW</c> for the file of a Warden player.</summary>
+    public static byte[] FileOf(string array, params Pinned[] items) =>
         File(
             "/Script/War.PlayerMapDataSaveGame",
-            Properties(
-                StructArray(
-                    "PinnedMapToolTipsC",
-                    "PinnedMapToolTipSaveData",
-                    [.. items.Select(Item)]
-                )
-            )
+            Properties(StructArray(array, "PinnedMapToolTipSaveData", [.. items.Select(Item)]))
         );
 
     public static byte[] File(string saveGameClass, byte[] properties) =>
@@ -115,12 +113,12 @@ internal static class MapDataWriter
             ),
             StructArray("RefineryStorages", "MapDetailRefineryStorage", []),
             .. item.Values is null ? [] : new[] { ByteArray("Values", item.Values) },
-            .. item.Tunnel is not { } tunnel
+            .. item.DetailValues is not { } values
                 ? []
                 : new[]
                 {
-                    Int16("DetailValue", tunnel.DetailValue),
-                    Int16("AltDetailValue", tunnel.AltDetailValue),
+                    Int16("DetailValue", values.DetailValue),
+                    Int16("AltDetailValue", values.AltDetailValue),
                 },
         ]);
 
