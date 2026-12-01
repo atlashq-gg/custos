@@ -22,6 +22,7 @@ public sealed class FacilityWorkflowTests
     [TestCase("FacilityVehicleFactory1", NavalWorks, 3428, 13, "ShipPart1")]
     [TestCase("FacilityVehicleFactory1", NavalWorks, 3684, 14, "ShipPart2")]
     [TestCase("FacilityVehicleFactory1", NavalWorks, 3875, 15, "ShipPart3")]
+    [TestCase("FacilityVehicleFactory1", 55, 4964, 19, "HeavyTruckC")]
     [TestCase("FacilityVehicleFactory1", 54, 13 << 8, 13, "TruckMultiC")]
     [TestCase("FacilityVehicleFactory1", 58, 15 << 8, 15, "RocketPartTop")]
     [TestCase("FacilityVehicleFactory2", 61, 9 << 8, 9, "BattleTankHeavyArtilleryC")]
