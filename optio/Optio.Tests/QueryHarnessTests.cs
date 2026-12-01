@@ -3,6 +3,7 @@ using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 using Optio.Harness;
 using Optio.Queries;
+using Optio.Schedules;
 using Optio.Storage;
 using Optio.Telemetry;
 using Optio.Tests.Infrastructure;
@@ -65,6 +66,14 @@ public sealed class QueryHarnessTests
             Assert.That(_status, Is.Empty);
             Assert.That(result.Messages, Has.Count.EqualTo(4));
         }
+    }
+
+    [Test]
+    public void Opening_call_of_a_scheduled_query_has_an_ID_that_the_model_API_accepts()
+    {
+        var reference = ScheduledQuery.Reference("naxm38nu", DateTimeOffset.UtcNow);
+
+        Assert.That(CurrentTime.OpeningCall(reference).Id, Does.Match("^[a-zA-Z0-9_-]+$"));
     }
 
     [Test]

@@ -86,10 +86,7 @@ internal sealed partial class ScheduledQuery(
 
         var now = time.GetUtcNow();
         var query = new QueryRecord(
-            string.Create(
-                CultureInfo.InvariantCulture,
-                $"schedule:{run.Id}:{run.Due:yyyyMMddHHmm}"
-            ),
+            Reference(run.Id, run.Due),
             client.Key,
             run.Guild,
             run.User,
@@ -139,6 +136,11 @@ internal sealed partial class ScheduledQuery(
             return new(null, "failed");
         }
     }
+
+    /// <summary>The reference of the run of the schedule <paramref name="id"/> at
+    /// <paramref name="due"/>.</summary>
+    public static string Reference(string id, DateTimeOffset due) =>
+        string.Create(CultureInfo.InvariantCulture, $"schedule:{id}:{due:yyyyMMddHHmm}");
 
     /// <summary>Tells the owner why the run gave no answer.</summary>
     private Task NotifyAsync(ScheduledRun run, string cause, CancellationToken cancellationToken) =>
