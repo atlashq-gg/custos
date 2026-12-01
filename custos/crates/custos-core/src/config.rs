@@ -39,6 +39,9 @@ pub fn template() -> String {
 # The time after the start of Foxhole when Custos ignores the changes of the map data file, in seconds.
 # The file is old when the game starts. Custos sends the first change after this time.
 # upload_start_delay_seconds = {DEFAULT_UPLOAD_START_DELAY_SECONDS}
+
+# Quit Custos when Foxhole stops. Custos quits only after it saw Foxhole run.
+# quit_with_game = false
 {platform}{rest}"#,
         platform = platform_template(),
         rest = REST_OF_TEMPLATE,
@@ -129,6 +132,9 @@ pub struct Config {
     pub upload_delay_seconds: u64,
     #[serde(default = "default_start_delay")]
     pub upload_start_delay_seconds: u64,
+    /// True when Custos quits after Foxhole stops.
+    #[serde(default)]
+    pub quit_with_game: bool,
     pub save_dir: Option<PathBuf>,
     /// Linux only.
     pub steam_root: Option<PathBuf>,
@@ -431,6 +437,7 @@ mod tests {
         assert_eq!(config.upload_delay_seconds, DEFAULT_UPLOAD_DELAY_SECONDS);
         assert_eq!(config.upload_start_delay_seconds, DEFAULT_UPLOAD_START_DELAY_SECONDS);
         assert_eq!(config.save_dir, None);
+        assert!(!config.quit_with_game);
         assert_eq!(config.overlay, Overlay::default());
     }
 
@@ -442,6 +449,7 @@ mod tests {
             upload_interval_seconds = 30
             upload_delay_seconds = 5
             upload_start_delay_seconds = 120
+            quit_with_game = true
             save_dir = "/tmp/saves"
             steam_root = "/tmp/steam"
 
@@ -459,6 +467,7 @@ mod tests {
         assert_eq!(config.upload_interval_seconds, 30);
         assert_eq!(config.upload_delay_seconds, 5);
         assert_eq!(config.upload_start_delay_seconds, 120);
+        assert!(config.quit_with_game);
         assert_eq!(
             config.overlay,
             Overlay {
@@ -568,6 +577,7 @@ mod tests {
                 config.upload_interval_seconds,
                 config.upload_delay_seconds,
                 config.upload_start_delay_seconds,
+                config.quit_with_game,
                 config.overlay,
                 config.query
             ),
@@ -576,6 +586,7 @@ mod tests {
                 defaults.upload_interval_seconds,
                 defaults.upload_delay_seconds,
                 defaults.upload_start_delay_seconds,
+                defaults.quit_with_game,
                 defaults.overlay,
                 defaults.query
             )

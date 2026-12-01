@@ -6,7 +6,7 @@ Custos is a tray application for Linux and Windows. It watches the map data file
 
 ## Behavior
 
-- Custos is idle while Foxhole does not run. It does not watch the file, and it does not send data.
+- Custos is idle while Foxhole does not run. It does not watch the file, and it does not send data. With `quit_with_game = true`, Custos quits when Foxhole stops. If Foxhole does not run when Custos starts, Custos waits for it.
 - While Foxhole runs, Custos watches the save folder. The map data file is old when the game starts, so Custos ignores its changes for `upload_start_delay_seconds`. When the game starts, the overlay shows `Not watching the map yet (60 s)`. The seconds count down, and the message stays until `Watching the map for changes` replaces it at the end of the time. The log shows each change of the file at the level `debug`, also in the start delay, and the end of the start delay at the level `info`.
 - When the map data file changes after that time, Custos waits until the file did not change for `upload_delay_seconds`. Each change starts this time again, so that a set of map refreshes goes in one upload. Then Custos sends the full file at the next interval.
 - Custos does not send a file that the service already accepted, or a file that the service refused.
@@ -74,6 +74,9 @@ upload_delay_seconds = 10
 # The time after the start of Foxhole when Custos ignores the changes of the map data file, in
 # seconds. Default: 60.
 upload_start_delay_seconds = 60
+
+# Quit Custos when Foxhole stops. Custos quits only after it saw Foxhole run. Default: false.
+quit_with_game = false
 
 # Optional. The folder that holds the save files of Foxhole.
 # save_dir = "/home/user/.local/share/Steam/steamapps/compatdata/505460/pfx/drive_c/users/steamuser/AppData/Local/Foxhole/Saved/SaveGames"
