@@ -6,8 +6,9 @@
 //! Each line is one line on the screen: a text that is wider than the overlay wraps into more lines
 //! (see [`wrap`]), so that the limits apply to the height of the overlay.
 //!
-//! The lines also keep a history: the last messages that the overlay showed, also after their lifetime
-//! (see [`Lines::history`]). The overlay shows it while the user types a question.
+//! The lines also keep a history: the last messages that the overlay showed, also after their lifetime,
+//! and the closed queries (see [`Lines::history`]). The overlay shows it while the user types a
+//! question.
 //!
 //! The caller gives the time to each operation, so the tests need no clock.
 
@@ -245,6 +246,13 @@ struct Message {
     rows: Vec<Row>,
 }
 
+/// An entry of the history: a message, or a closed query with its lines.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Recorded {
+    Message(Notification),
+    Query(Vec<crate::query::Line>),
+}
+
 #[derive(Debug, Clone)]
 pub struct Lines {
     limits: Limits,
@@ -257,9 +265,9 @@ pub struct Lines {
     /// The new messages while the user types a question, oldest first. `None` while no question is
     /// typed.
     held: Option<Vec<Notification>>,
-    /// The last [`Limits::messages`] messages that showed, oldest first, also after their lifetime and
-    /// after an event removed them.
-    history: VecDeque<Notification>,
+    /// The last [`Limits::messages`] messages that showed and queries that closed, oldest first, also
+    /// after their lifetime and after an event removed them.
+    history: VecDeque<Recorded>,
 }
 
 impl Lines {
@@ -450,11 +458,16 @@ impl Lines {
         shown
     }
 
-    /// The last messages that showed, oldest first, at most [`Limits::messages`]. A message stays in
-    /// the history after its lifetime, and after an event removed it. A new message with the reference
-    /// of a message in the history replaces it in place.
-    pub fn history(&self) -> impl Iterator<Item = &Notification> {
+    /// The last messages that showed and queries that closed, oldest first, at most
+    /// [`Limits::messages`]. An entry stays in the history after its lifetime, and after an event
+    /// removed it. A new message with the reference of a message in the history replaces it in place.
+    pub fn history(&self) -> impl Iterator<Item = &Recorded> {
         self.history.iter()
+    }
+
+    /// Adds a closed query, with its lines, to the history.
+    pub fn record_query(&mut self, lines: Vec<crate::query::Line>) {
+        self.push_history(Recorded::Query(lines));
     }
 
     /// Adds a message to the history, or replaces the message with its reference.
@@ -462,7 +475,11 @@ impl Lines {
         if let Some(old) = self.recorded(notification.reference.as_ref()) {
             return old.clone_from(notification);
         }
-        self.history.push_back(notification.clone());
+        self.push_history(Recorded::Message(notification.clone()));
+    }
+
+    fn push_history(&mut self, entry: Recorded) {
+        self.history.push_back(entry);
         while self.history.len() > self.limits.messages {
             self.history.pop_front();
         }
@@ -471,9 +488,10 @@ impl Lines {
     /// The message in the history with this reference.
     fn recorded(&mut self, reference: Option<&Reference>) -> Option<&mut Notification> {
         let reference = reference?;
-        self.history
-            .iter_mut()
-            .find(|n| n.reference.as_ref() == Some(reference))
+        self.history.iter_mut().find_map(|entry| match entry {
+            Recorded::Message(n) if n.reference.as_ref() == Some(reference) => Some(n),
+            _ => None,
+        })
     }
 
     /// The time when the next message becomes stale.
@@ -552,7 +570,13 @@ mod tests {
     }
 
     fn history(lines: &Lines) -> Vec<String> {
-        lines.history().map(Notification::text).collect()
+        lines
+            .history()
+            .map(|entry| match entry {
+                Recorded::Message(n) => n.text(),
+                Recorded::Query(lines) => lines.iter().map(|l| l.text.as_str()).collect(),
+            })
+            .collect()
     }
 
     #[test]
@@ -593,6 +617,17 @@ mod tests {
             now,
         );
         assert_eq!(history(&lines), ["Uploaded", "Depot"]);
+    }
+
+    #[test]
+    fn history_keeps_the_closed_queries_in_order_with_the_messages() {
+        let now = Instant::now();
+        let mut lines = Lines::new(Limits { messages: 3, lines: 12 });
+        lines.put(service(None, "One"), now);
+        lines.record_query(vec![crate::query::Line::indented("Q1")]);
+        lines.put(service(None, "Two"), now);
+        lines.record_query(vec![crate::query::Line::indented("Q2")]);
+        assert_eq!(history(&lines), ["Q1", "Two", "Q2"]);
     }
 
     #[test]

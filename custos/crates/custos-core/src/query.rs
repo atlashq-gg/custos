@@ -7,7 +7,7 @@ use reqwest::StatusCode;
 use serde::{Deserialize, Serialize};
 use url::Url;
 
-use crate::lines::{ERROR_PROMPT, INDENT, Notification, PROMPT, wrap};
+use crate::lines::{ERROR_PROMPT, INDENT, Notification, PROMPT, Recorded, wrap};
 use crate::upload::Problem;
 
 /// The most characters of a question.
@@ -664,6 +664,15 @@ pub fn message_lines(notification: &Notification) -> Vec<Line> {
             tone,
         })
         .collect()
+}
+
+/// The lines of an entry of the history: the lines of a message, or the lines of a closed query.
+#[must_use]
+pub fn history_lines(entry: &Recorded) -> Vec<Line> {
+    match entry {
+        Recorded::Message(notification) => message_lines(notification),
+        Recorded::Query(lines) => lines.clone(),
+    }
 }
 
 /// The color of a line.

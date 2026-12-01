@@ -167,7 +167,7 @@ With each question, Custos sends the time zone of the computer as an IANA name, 
 
 The overlay shows the key in amber, for example `> [Ctrl+Alt+K] for input. See /help.`, while the service has a query. When the service refuses a question with `403`, because the user may not ask, the line goes until the next sign-in. On Linux, it shows the key that the desktop bound. Set `hint = false` in `[query]` to remove the line.
 
-1. Push the key, `Ctrl+Alt+K` by default. The overlay takes the keyboard, and you type at its prompt. While you type, the overlay holds the new messages, so that no line moves. It shows the last messages (see [History](#history)), the last question with its full answer, and the help after `/help`.
+1. Push the key, `Ctrl+Alt+K` by default. The overlay takes the keyboard, and you type at its prompt. While you type, the overlay holds the new messages, so that no line moves. It shows the last messages and questions with their answers (see [History](#history)), and the help after `/help`.
 2. Type the question, and push Enter. The game gets the keyboard back, and the held messages show.
 3. Read the progress and the answer in the overlay.
 
@@ -193,7 +193,7 @@ The input also stops in these conditions:
 
 In these conditions, Custos keeps the typed text. The next push of the key opens the prompt with it. Enter and Escape remove the text. While the prompt is open, the key takes the keyboard for the overlay again.
 
-While you type, the area of the query shows the last messages, the last question with its full answer, and the amber line `> Awaiting input...`. PageUp and PageDown scroll them ([History](#history)). The cursor at the prompt does not fade.
+While you type, the area of the query shows the last messages and questions with their full answers, and the amber line `> Awaiting input...`. PageUp and PageDown scroll them ([History](#history)). The cursor at the prompt does not fade.
 
 The overlay shows the question and its state in its own area, at the edge of the anchor. The lines of the events do not move it. The states are:
 
@@ -231,7 +231,7 @@ Custos shows the same error at most one time in 15 minutes.
 
 ## History
 
-The overlay keeps the last `messages` messages that it showed (`[overlay]`, default 6), also after their lifetime, and also after the service or Custos removed them. A new message with the reference of a kept message replaces it in place. While you type a question, the overlay shows these messages in place of the current lines, the oldest first, then the last question with its full answer, the help after `/help`, and the line `Awaiting input...`. The lines do not type.
+The overlay keeps the last `messages` entries (`[overlay]`, default 6): the messages that it showed, and the questions that closed, each with its full answer. An entry stays after its lifetime, and also after the service or Custos removed it. A new message with the reference of a kept message replaces it in place. While you type a question, the overlay shows these entries in place of the current lines, the oldest first, then the question that is still open, the help after `/help`, and the line `Awaiting input...`. The lines do not type.
 
 When the lines do not fit in `lines`, the newest lines show. PageUp shows the older lines, one page up, and PageDown shows the newer lines. One line of the last page stays, so that you keep your place. The first line, `[PageUp] shows older lines`, tells you that older lines are hidden, and the line `[PageDown] shows newer lines` above `Awaiting input...` tells you that newer lines are hidden. `/help` goes back to the bottom. The error of the typed line and `Awaiting input...` always show. With a small `lines`, for example 3, the lines above `Awaiting input...` have room for less than three lines. Then no marker shows, and PageUp and PageDown scroll by one line.
 

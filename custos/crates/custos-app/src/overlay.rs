@@ -72,8 +72,20 @@ pub fn open(app: &AppHandle, settings: Settings) -> Result<(), String> {
             set_width(overlay, chars);
         }
     });
+    crate::ask::history_cleared();
     render_query();
     Ok(())
+}
+
+/// Adds a closed query, with its lines, to the history of the overlay. Returns false when the overlay
+/// is not open.
+pub fn record_query(lines: Vec<Line>) -> bool {
+    OVERLAY.with_borrow_mut(|overlay| {
+        overlay
+            .as_mut()
+            .map(|overlay| overlay.lines.record_query(lines))
+            .is_some()
+    })
 }
 
 /// Closes the overlay, if it is open.
@@ -230,7 +242,7 @@ pub fn render_query() -> bool {
                 (query, reserved)
             }
             Some(entry) => {
-                let mut lines: Vec<Line> = overlay.lines.history().flat_map(query::message_lines).collect();
+                let mut lines: Vec<Line> = overlay.lines.history().flat_map(query::history_lines).collect();
                 lines.extend(crate::ask::full_lines());
                 if entry.help {
                     lines.extend(query::help(keys).into_iter().map(Line::indented));

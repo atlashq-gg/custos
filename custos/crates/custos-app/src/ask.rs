@@ -15,6 +15,9 @@ use tauri::AppHandle;
 /// The query that shows, and the settings of the query.
 struct Shown {
     query: Option<Query>,
+    /// True when the history of the overlay has the closed query. Then the query shows there, and
+    /// not after the history.
+    recorded: bool,
     /// The `[query]` table of the configuration.
     settings: config::Query,
     /// The key that starts a question: the key of the configuration, or the key that the desktop bound.
@@ -26,6 +29,7 @@ struct Shown {
 thread_local! {
     static SHOWN: RefCell<Shown> = RefCell::new(Shown {
         query: None,
+        recorded: false,
         settings: config::Query::default(),
         key: config::Query::default().key,
         available: false,
@@ -84,8 +88,16 @@ pub fn set(query: &Query) -> Option<String> {
             .filter(|q| q.reference == query.reference)
             .map(|q| q.state);
         shown.query = Some(query.clone());
+        if old.is_none() {
+            shown.recorded = false;
+        }
         old
     });
+    // A closed query goes into the history of the overlay, in order with the messages.
+    if query.state == State::Closed && old_state != Some(State::Closed) {
+        let recorded = crate::overlay::record_query(query.lines(SystemTime::now()));
+        SHOWN.with_borrow_mut(|shown| shown.recorded = recorded);
+    }
     let overlay_open = crate::overlay::render_query();
     let must_read = matches!(query.state, State::Waiting | State::Closed) && old_state != Some(query.state);
     (must_read && !overlay_open).then(|| {
@@ -118,12 +130,19 @@ pub fn overlay_lines(width: usize, max: usize) -> Vec<Line> {
     })
 }
 
-/// The lines of the last query with its full text, while the user types a question.
+/// The overlay opened with an empty history: the last query shows after the history again.
+pub fn history_cleared() {
+    SHOWN.with_borrow_mut(|shown| shown.recorded = false);
+}
+
+/// The lines of the last query with its full text, while the user types a question. A closed query
+/// that the history of the overlay has shows there instead.
 pub fn full_lines() -> Vec<Line> {
     SHOWN.with_borrow(|shown| {
         shown
             .query
             .as_ref()
+            .filter(|_| !shown.recorded)
             .map(|query| query.lines(SystemTime::now()))
             .unwrap_or_default()
     })
