@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.4.0-alpha.1
+
+A pre-release, with the history of the overlay, the alignment and the offset of the overlay, the time zone and the locale of a question, the message kinds `reminder` and `alert`, the option to quit with the game, and the new major versions of three dependencies.
 
 - New key `quit_with_game` (default `false`). With `true`, Custos quits when Foxhole stops. Custos quits only after it saw Foxhole run, so a start of Custos before the game does not stop it (#193).
 - When the service refuses a question with `403`, because the user may not ask, the overlay no longer shows the line with the key. The line comes back at the next sign-in or sign-out (#127).
