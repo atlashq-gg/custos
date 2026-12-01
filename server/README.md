@@ -335,9 +335,9 @@ Both types have the members of `stockpile.changed`, with these differences:
 
 The targets are the same as for `stockpile.changed`. The kind of the message is `alert` ([spec/05-stream.md](../spec/05-stream.md#kinds)), so that Custos can show it in a different way from a `stockpile.changed` message.
 
-### Bunker tech
+### Structure tech
 
-The tech workflow publishes `bunker.tech.changed` when a tech item of a structure reaches 100 %, for example the Advanced Bunker of a bunker base. Build progress below 100 % gives no event, and a drop gives no event. The first sighting of a structure gives no event. Only the progress of the same tech version compares. The policy and the guilds are as for `stockpile.changed`.
+The tech workflow publishes `tech.changed` when a tech item of a structure reaches 100 %, for example the Advanced Bunker of a bunker base. Build progress below 100 % gives no event, and a drop gives no event. The first sighting of a structure gives no event. Only the progress of the same tech version compares. The policy and the guilds are as for `stockpile.changed`.
 
 | Member | Content |
 |---|---|
@@ -387,18 +387,25 @@ To add a workflow:
 
 `find_structures` shows the section of each workflow in `details`, by the name of the workflow. A structure without a section has no `details`. The tool description does not name the sections, so it does not grow with each workflow:
 
-- The card of the server names each section, for example `bunker_tech`. `Section.Summary` adds a short text after the name, for example `tunnel (maintenance tunnels)`. Omit it when the name is sufficient. The server makes the card from the registered workflows when it starts. Thus the model knows the data before a call.
+- The card of the server names each section, for example `tech`. `Section.Summary` adds a short text after the name, for example `tunnel (maintenance tunnels)`. Omit it when the name is sufficient. The server makes the card from the registered workflows when it starts. Thus the model knows the data before a call.
 - `Section.Legend` explains the members of the section. The result of `find_structures` holds `details_legend` with the legend of each section on its page only.
 
 ### Tech
 
-The tech workflow ([Pins/Tech/](Custos.Server/Pins/Tech/)) reads `Values` of a bunker base (`FortBaseT1` to `FortBaseT3`). `Values` holds the progress of each tech item in percent, in the order of the tech tree. An item at 100 % is unlocked.
+The tech workflow ([Pins/Tech/](Custos.Server/Pins/Tech/)) reads `Values` of each structure with a tech tree. `Values` holds the progress of each tech item in percent, in the order of the tech tree. An item at 100 % is unlocked.
 
-- A tech version gives the names of the items in the order of `Values`, for example `fort_base.1` with 11 items. [TechVersions.cs](Custos.Server/Pins/Tech/TechVersions.cs) holds the versions.
+| Version | Code names | Structures | Items |
+|---|---|---|---|
+| `fort_base.1` | `FortBaseT1` to `FortBaseT3` | Bunker bases | 11 |
+| `forward_base.1` | `ForwardBase1` | Encampment | 3 |
+| `relic_base.1` | `RelicBase1` to `RelicBase3` | Relic bases | 4 |
+| `town_base.1` | `TownBase1` to `TownBase3` | Town bases | 6 |
+
+- A tech version gives the names of the items in the order of `Values`. The order comes from `Items` of the tech tree of the game (`War/Content/Blueprints/TechTree/BP*TechTree`). [TechVersions.cs](Custos.Server/Pins/Tech/TechVersions.cs) holds the versions.
 - The server stores the progress by index, with the ID of the version. It reads a row with the version of the row, never with the newest version. Thus old rows stay readable after a game update changes the tech.
 - A version never changes after a release. For a game update, add a new version with the first war number that has the new tech. For a pin, the server uses the newest version of its code name with the same count of items. The first war of that version must not be after the war of the upload.
 - When no version matches, the server stores the progress with no version, and the metric `custos.pins.unknown_versions` counts the pin. The items then show as `tech 1`, `tech 2`, and so on.
-- In `find_structures`, `details.bunker_tech` holds `version` and `items`, each with `name` and `progress`.
+- In `find_structures`, `details.tech` holds `version` and `items`, each with `name` and `progress`. A locked item (0 %) is not in `items`.
 
 ### Tunnels
 
@@ -461,7 +468,7 @@ The server sends traces, metrics, and logs through OpenTelemetry. It exports the
 | `custos.upload.parse.duration` | `s` | The time to parse the map data file. |
 | `custos.discord.request.duration` | `s` | The requests of the bot to the REST API of Discord, with the tag `outcome`: `ok`, `client_error`, `rate_limited` (`429`), `server_error` (`5xx`), or `error` (no answer). |
 | `custos.war_api.answers` | `{answer}` | The requests to the war API, with the tag `outcome`: `fresh`, `stale` (the server used the last answer), or `none`. |
-| `custos.pins.unknown_versions` | `{pin}` | The pins whose values match no known version of their structure, with the tag `workflow`, for example `bunker_tech`. Add a version for a game update when this count grows. |
+| `custos.pins.unknown_versions` | `{pin}` | The pins whose values match no known version of their structure, with the tag `workflow`, for example `tech`. Add a version for a game update when this count grows. |
 
 The health checks have tags. `/health/alive` runs the checks with the tag `live`, and `/health/ready` the checks with the tag `ready`. `ready` holds the database only.
 

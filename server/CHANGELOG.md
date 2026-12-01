@@ -4,10 +4,13 @@
 
 ### Upgrade
 
+- The tech section of `find_structures` is now `details.tech` (was `details.bunker_tech`), and the tech event type is now `tech.changed` (was `bunker.tech.changed`), because the tech covers more structures than the bunker bases. Change a consumer of the old names ([#191](https://github.com/atlashq-gg/custos/issues/191)).
 - Upgrade Optio first, to a version that accepts the message kind `alert`. An older Optio does not send the `stockpile.low` and `stockpile.restocked` events, and counts them.
 
 ### Changes
 
+- Tech: the Server also keeps the tech of the encampments (`ForwardBase1`), the relic bases (`RelicBase1` to `RelicBase3`), and the town bases (`TownBase1` to `TownBase3`), with the item names of the tech trees of the game ([Tech](README.md#tech), [#191](https://github.com/atlashq-gg/custos/issues/191)).
+- `find_structures` leaves out the tech items at 0 %. The legend says that such an item is locked.
 - The events `stockpile.low` and `stockpile.restocked` have the message kind `alert` ([Stockpile levels](README.md#stockpile-levels), [#178](https://github.com/atlashq-gg/custos/issues/178)). Custos keeps such a message 60 seconds in the overlay.
 - `get_leaderboard` and `list_target_history` give the name of each user in `user_name`, and a template in a result gives `updated_by_name`. The server gets the names from Discord when a tool runs, and keeps them 10 minutes in memory ([#184](https://github.com/atlashq-gg/custos/issues/184)).
 
@@ -20,7 +23,7 @@ A pre-release, with the pin workflows (bunker tech and maintenance tunnels), the
 - The debug log of a saved upload no longer counts the changed stockpiles.
 - Bunker tech: the Server keeps the progress of each tech item of a bunker base (`FortBaseT1` to `FortBaseT3`), with a tech version, and its history ([Tech](README.md#tech)). The tables are `structure_tech` and `structure_tech_changes`.
 - `find_structures` shows the tech of a structure in `details.bunker_tech`.
-- Events: `bunker.tech.changed` when a tech item reaches 100 % ([Bunker tech](README.md#bunker-tech)).
+- Events: `bunker.tech.changed` when a tech item reaches 100 % ([Structure tech](README.md#structure-tech)).
 - The counter `custos.pins.unknown_versions` counts the pins whose values match no known version.
 - Maintenance tunnels: the Server keeps the filter categories and the range of each tunnel, with a tunnel version, and their history ([Tunnels](README.md#tunnels-1)). The tables are `tunnels` and `tunnel_changes`.
 - `find_structures` shows the settings of a tunnel in `details.tunnel`.
