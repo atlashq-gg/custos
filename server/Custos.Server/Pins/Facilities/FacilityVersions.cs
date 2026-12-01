@@ -70,8 +70,7 @@ internal static class FacilityVersions
             ],
             new Dictionary<short, FacilityModification>
             {
-                // EFortModificationType::MotorPool. No sample: the value follows from the order
-                // of the other values.
+                // EFortModificationType::MotorPool.
                 [53] = new(
                     "Motor Pool",
                     [
