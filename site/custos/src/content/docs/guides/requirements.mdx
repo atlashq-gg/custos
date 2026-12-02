@@ -5,9 +5,9 @@ description: What works on each desktop. Custos runs on Linux and on Windows.
 
 import { ArrowLink, Badge, Links } from 'site-theme/components';
 
-## Linux
+Custos needs a PC with an x86_64 processor, and Foxhole in Steam. On Linux, Foxhole runs with Proton.
 
-Custos needs Foxhole in Steam with Proton, and a Secret Service for the tokens, for example GNOME Keyring or KWallet.
+## What works on each desktop
 
 <div class="compare">
 
@@ -16,10 +16,13 @@ Custos needs Foxhole in Steam with Proton, and a Secret Service for the tokens, 
 | KDE Plasma 6 | Works. | Works. | Works. |
 | GNOME | Needs an extension, for example AppIndicator and KStatusNotifierItem Support. | Works, through XWayland. | Works on GNOME 48 or later. |
 | Sway | Needs a tray that shows StatusNotifierItem icons. | Works. | Does not work. Use **Ask a question** in the tray menu. |
+| Windows 10 or 11 <Badge kind="status" value="experimental" /> | Works. | Works in "Windowed Fullscreen" or a windowed mode. | Works. |
 
 </div>
 
-<Badge kind="status" value="untested" /> Nobody tested the input of a question with the game yet.
+<Badge kind="status" value="untested" /> Nobody tested the input of a question with the game yet. Nobody tested the overlay on Windows with the game.
+
+Other Wayland desktops can work. Without the layer-shell protocol, Custos shows desktop notifications in place of the overlay.
 
 <details>
 <summary>The protocol names</summary>
@@ -28,9 +31,13 @@ Custos needs Foxhole in Steam with Proton, and a Secret Service for the tokens, 
 - The overlay needs a Wayland desktop with the layer-shell protocol. GNOME does not have it, so Custos starts again with the X11 backend of GTK, and the overlay is an XWayland window.
 - The key needs the `GlobalShortcuts` portal.
 
-On a desktop without the layer-shell protocol, Custos shows desktop notifications in place of the overlay.
-
 </details>
+
+## Linux
+
+- Foxhole in Steam with Proton.
+- A Secret Service for the tokens, for example GNOME Keyring or KWallet.
+- A desktop that shows tray icons.
 
 ## Windows <Badge kind="status" value="experimental" />
 

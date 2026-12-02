@@ -22,7 +22,15 @@ Until you sign in, Custos sends no data. The overlay shows `Sign in to send stoc
 
 ## If the browser does not open
 
-[FALLBACK WHEN THE BROWSER DOES NOT OPEN OR DOES NOT RETURN TO CUSTOS]
+**The browser does not open.** Custos shows a desktop notification: `Cannot open the browser: …. Open this link: …`. Copy the link from the notification, and open it in a browser.
+
+**The login page opens, but the browser does not return to Custos.** The browser must open the link `custos://oauth2callback`. Allow the browser to open Custos when it asks. On Linux, Custos registers the link when it starts, so start Custos once, then use **Sign in** again.
+
+**An error shows after the login.** Use **Sign in** again, and finish the new login. Custos accepts only the link of the newest login.
+
+**The tray item is disabled.** The status line shows `Service not available`. Custos cannot get the discovery document of the service. Check `service_url` in the settings file, and try again later.
+
+<ArrowLink href="/guides/problems/">The error texts and their causes: Fix a problem</ArrowLink>
 
 ## Where the tokens are
 
@@ -30,7 +38,7 @@ Custos keeps the tokens in the Secret Service on Linux, and in the Credential Ma
 
 ## Sign out
 
-Use **Sign out** in the tray menu. Custos deletes the tokens of the current service. The tray item shows **Sign in** again.
+The tray item shows **Sign out** while you are signed in. Use it. Custos deletes the tokens of the current service. If the service has a revocation endpoint, Custos also asks the service to revoke the refresh token. The tray item shows **Sign in** again.
 
 If you change `service_url` in the settings file, you sign in again, because the tokens belong to one service.
 
