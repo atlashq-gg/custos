@@ -38,6 +38,24 @@ The limit model, and how an administrator sets the member limits, are in the gui
 	<ArrowLink href="/run/configure/">Configure</ArrowLink>
 </Links>
 
+## Model and cost
+
+These keys set the cost of each question.
+
+| Key | Effect |
+|---|---|
+| `ModelId` | The model that answers. |
+| `ModelEffort` | The effort of the model. A higher effort uses more tokens. |
+| `MaxContextTokens` | The largest conversation. A follow-up of a larger conversation gets an error, and the user starts a new conversation. |
+| `FollowUpMinutes` | The lifetime of a conversation. |
+| `MaxToolCallsPerPart`, `PartBudgetSeconds` | The tool calls and the time of one part of a question. |
+
+The metric `optio.model.tokens` counts the tokens by regiment and type. Optio keeps a row of the use of each request for `UsageRetentionDays`. The row holds no text of the question.
+
+<Links>
+	<ArrowLink href="/run/configure/">Configure</ArrowLink>
+</Links>
+
 ## Hidden tools
 
 `HiddenTools` lists the tools that the model does not get. Write each tool as `{service}_{tool}`, for example `custos_set_structure_label`. A hidden tool is not in the tool list of the model. The same list applies to the internal tools of Optio, which have the names `optio_{tool}`.
