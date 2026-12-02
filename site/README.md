@@ -129,25 +129,51 @@ The Optio site shares its host with the Optio service. The reverse proxy sends t
 | `/health/*` | Optio |
 | All other paths | The site |
 
-An example for Caddy, with the files in `/srv/optio-site` and Optio at `optio:8080`:
+An example for Caddy. It serves the two sites, and the public routes of the services that [deploy/README.md](../deploy/README.md) gives. The files of the sites are in `/srv/custos-site` and `/srv/optio-site`. Optio is at `optio:8080`, and the Server is at `server:8080`.
 
 ```caddy
+(site_404) {
+	handle_errors 404 {
+		root * {args[0]}
+		rewrite * /404.html
+		file_server
+	}
+}
+
+custos.example.com {
+	root * /srv/custos-site
+	file_server
+	import site_404 /srv/custos-site
+}
+
 optio.example.com {
 	@optio path /.well-known/* /api/* /grant /grant/* /health/*
 	handle @optio {
-		reverse_proxy optio:8080
+		reverse_proxy optio:8080 {
+			flush_interval -1
+		}
 	}
 	handle {
 		root * /srv/optio-site
 		file_server
 	}
-	handle_errors 404 {
-		root * /srv/optio-site
-		rewrite * /404.html
-		file_server
+	import site_404 /srv/optio-site
+}
+
+records.example.com {
+	@server path /mcp /.well-known/oauth-protected-resource /.well-known/oauth-protected-resource/*
+	handle @server {
+		reverse_proxy server:8080
+	}
+	handle {
+		respond 404
 	}
 }
 ```
+
+- `flush_interval -1` sends each event of the stream `/api/v1/stream` at once. Caddy does not limit the time of a response, so the stream runs until Optio closes it.
+- Caddy keeps the `Host` header, and sends `X-Forwarded-For` and `X-Forwarded-Proto`.
+- The host of the records gives no route to the other paths of the Server.
 
 The site loads no script and no font from a third party.
 
