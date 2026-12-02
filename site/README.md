@@ -7,6 +7,7 @@ The public documentation sites of the project. They are two static sites, made w
 | `custos/` | `custos.atlashq.gg` | The app, the specification, the directory of services, the project pages. What is true for each service. |
 | `optio/` | `optio.atlashq.gg` | Optio and the stockpile records. What is true only for Optio. |
 | `theme/` | | The look that the two sites share: a Starlight plugin with the layout, the components, and the styles. |
+| `sources/` | | The content loader of the pages that come from the files of the repository. |
 
 ## Build and run
 
@@ -14,7 +15,7 @@ Use the Node.js version in `.nvmrc`.
 
 ```sh
 npm ci
-npm test               # tests of the theme
+npm test               # tests of the theme and of the loader
 npm run check          # type check of the two sites
 npm run build          # builds custos/dist/ and optio/dist/
 npm run dev:custos     # development server of a site
@@ -25,12 +26,31 @@ The search works only in a build (`npm run build`, then `npx astro preview` in t
 
 ## Pages
 
-Each page is one MDX or Markdown file in `src/content/docs/` of its site. The path of the file is the path of the page: `guides/ask.mdx` is `/guides/ask/`.
+Each page is one MDX or Markdown file in `src/content/docs/` of its site, or a page from the repository ([below](#pages-from-the-repository)). The path of the file is the path of the page: `guides/ask.mdx` is `/guides/ask/`.
 
 The sidebar in `astro.config.mjs` lists each page of the site map. Each top-level group is one section of the site, and the side menu shows the section of the current page.
 
 - A sidebar entry with no file is a WIP entry. The side menu shows it with no link and the mark `WIP`. The previous and next links skip it. A header link to a WIP page goes to the first page of its section that has content. A footer link to a WIP page does not show.
 - To add a page, write its file. To add a page to the site map, add its sidebar entry.
+
+### Pages from the repository
+
+The changelogs, the specification, the schemas, the settings file of Custos, the Discord commands, and the configuration of Optio and Server come from the files of the repository. These pages have no file in `src/content/docs/`. `src/sources.ts` of each site gives the title, the lead, and the parts of each page. The loader in `sources/` reads the files at each build, so a change of a file changes its page at the next build. In the development server, the page changes at once.
+
+| Part | Source |
+|---|---|
+| `file` | A full Markdown file without its H1. |
+| `section` | The text below a heading, up to the next heading of the same level. With `intro`, up to the next heading of any level. |
+| `marked` | The text between `<!-- site:name -->` and `<!-- /site:name -->`. Use these markers only where a heading gives no stable boundary. |
+| `settings` | The table of the keys of the TOML example in a section: each key, its default, and its effect. |
+| `commands` | The tables of the Discord commands, by role, from the NetCord attributes and the preconditions in the C# files of a folder. |
+| `schemas` | Each JSON Schema of a folder. `src/pages/schemas/[file].ts` of the Custos site serves each file at `/schemas/<file>`. |
+
+- `depth` moves the headings of a part, so that its highest heading has that level.
+- A link to a file that a page of the site renders goes to that page. `routes` in `src/sources.ts` lists these files. A link to another file of the repository goes to GitHub.
+- A heading, a marker, or an i18n key that does not exist stops the build.
+- The texts of the site in a page, for example a heading or a column head, are the keys `sources.*` of the i18n file.
+- When a page reads a new file outside `site/`, add its path to `.github/workflows/site.yml`.
 
 ### Frontmatter
 

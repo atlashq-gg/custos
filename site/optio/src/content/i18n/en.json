@@ -19,5 +19,21 @@
 	"footer.licences": "Licences",
 	"footer.contribute": "Contribute",
 	"footer.github": "GitHub",
-	"footer.discord": "Discord [DISCORD LINK]"
+	"footer.discord": "Discord [DISCORD LINK]",
+	"sources.commands.note": "`/custos` and `/custosadmin` are the commands of the records bot: the bot of the stockpile records. They do not control the Custos app on your PC.",
+	"sources.commands.member": "Members",
+	"sources.commands.moderator": "Moderators",
+	"sources.commands.admin": "Admins",
+	"sources.commands.operator": "Operators",
+	"sources.commands.command": "Command",
+	"sources.commands.options": "Options",
+	"sources.commands.access": "Access",
+	"sources.commands.description": "What it does",
+	"sources.commands.optional": "optional",
+	"sources.releases.optio": "Optio",
+	"sources.releases.server": "Server",
+	"sources.configure.optio": "Optio settings",
+	"sources.configure.server": "Server settings",
+	"sources.configure.mcp": "MCP endpoint",
+	"sources.configure.secrets": "Secrets"
 }

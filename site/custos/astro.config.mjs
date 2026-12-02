@@ -69,7 +69,19 @@ export default defineConfig({
 					items: [
 						{ label: 'Overview', link: '/developers/' },
 						{ label: 'First upload', link: '/developers/first-upload/' },
-						{ label: 'Specification', link: '/developers/specification/' },
+						{
+							label: 'Specification',
+							items: [
+								{ label: 'Introduction', link: '/developers/specification/' },
+								{ label: 'Discovery', link: '/developers/specification/discovery/' },
+								{ label: 'Authentication', link: '/developers/specification/authentication/' },
+								{ label: 'Upload', link: '/developers/specification/upload/' },
+								{ label: 'Versioning', link: '/developers/specification/versioning/' },
+								{ label: 'Stream', link: '/developers/specification/stream/' },
+								{ label: 'Query', link: '/developers/specification/query/' },
+								{ label: 'Changes', link: '/developers/specification/changes/' },
+							],
+						},
 						{ label: 'Request examples', link: '/developers/request-examples/' },
 						{ label: 'Schemas', link: '/developers/schemas/' },
 						{ label: 'Login and identity providers', link: '/developers/login/' },
