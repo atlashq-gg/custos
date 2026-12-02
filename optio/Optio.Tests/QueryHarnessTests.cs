@@ -243,6 +243,31 @@ public sealed class QueryHarnessTests
     }
 
     [Test]
+    public async Task Scheduled_run_can_send_the_user_a_direct_message_with_no_approval()
+    {
+        var discord = new FakeMessenger();
+        _model.Turns.Enqueue(
+            FakeModel.Call(DiscordTools.DirectMe.ModelName, """{"text":"Low."}""")
+        );
+        _model.Turns.Enqueue(FakeModel.Answer("Sent."));
+
+        await RunAsync(Internal(new DiscordTools.DirectMe(discord)), approved: []);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(
+                _model.Requests.First().Tools.Select(t => t.Name),
+                Is.EqualTo(new[] { FakeTools.FindItems, DiscordTools.DirectMe.ModelName })
+            );
+            Assert.That(
+                _model.Requests.First().System.Member,
+                Does.Contain("sends the answer to nobody")
+            );
+            Assert.That(discord.Direct.Single(), Is.EqualTo((FakeMembers.Reader, "Low.")));
+        }
+    }
+
+    [Test]
     public void System_prompt_shares_the_cards_and_ends_with_the_guild_and_the_roles()
     {
         var prompt = QueryHarness.SystemPrompt(
@@ -311,7 +336,7 @@ public sealed class QueryHarnessTests
 
     /// <summary>A recorder with no database: it counts the tokens, and each row gives an error in
     /// the log.</summary>
-    private static UsageRecorder Recorder() =>
+    internal static UsageRecorder Recorder() =>
         new ServiceCollection()
             .AddMetrics()
             .AddLogging()
@@ -322,12 +347,19 @@ public sealed class QueryHarnessTests
             .GetRequiredService<UsageRecorder>();
 
     /// <summary>The fake MCP tools and the internal tools.</summary>
-    private ToolSources Internal(params IInternalTool[] tools) =>
+    private ToolSources Internal(params IInternalTool[] tools) => Sources(_tools, Options, tools);
+
+    /// <summary>The MCP tools <paramref name="service"/> and the internal tools.</summary>
+    internal static ToolSources Sources(
+        IToolSource service,
+        OptioOptions options,
+        params IInternalTool[] tools
+    ) =>
         new([
-            _tools,
+            service,
             new InternalToolSource(
                 tools,
-                Microsoft.Extensions.Options.Options.Create(Options),
+                Microsoft.Extensions.Options.Options.Create(options),
                 new ToolAudit(
                     new OptioMetrics(
                         new ServiceCollection()
@@ -340,7 +372,11 @@ public sealed class QueryHarnessTests
             ),
         ]);
 
-    private Task<PartResult> RunAsync(IToolSource? tools = null, string? timeZone = null) =>
+    private Task<PartResult> RunAsync(
+        IToolSource? tools = null,
+        string? timeZone = null,
+        string[]? approved = null
+    ) =>
         Harness(tools)
             .RunAsync(
                 Record(),
@@ -353,7 +389,8 @@ public sealed class QueryHarnessTests
                     _status.Add(text);
                     return Task.CompletedTask;
                 },
-                CancellationToken.None
+                CancellationToken.None,
+                approved: approved
             );
 
     private QueryRecord Record() =>

@@ -5,6 +5,7 @@ using Microsoft.Extensions.Options;
 using Optio.Harness;
 using Optio.Queries;
 using Optio.Schedules;
+using Optio.Tests.Infrastructure;
 
 namespace Optio.Tests;
 
@@ -14,11 +15,11 @@ namespace Optio.Tests;
 /// query, and the test examines the tool calls of the first turn. The set of the Custos server is
 /// <c>optio/evaluation/custos.json</c>, and the set of the internal tools is
 /// <c>optio/evaluation/optio.json</c>. A case with <c>approved</c> is a run of a scheduled query:
-/// the scheduled system prompt, and only the approved write tools. <c>Optio__EvaluationSet</c>
-/// adds the path of a set of the operator. The tests need <c>Optio__ClaudeApiKey</c>, and skip
-/// without it. The other variables <c>Optio__*</c> change the options, for example
-/// <c>Optio__ModelId</c>. CI does not run them: each run costs money, and the answer of the model
-/// can change from run to run.
+/// the scheduled system prompt, and only the write tools of a scheduled run. A test of the
+/// scheduled queries runs whole parts with fake tools. <c>Optio__EvaluationSet</c> adds the path
+/// of a set of the operator. The tests need <c>Optio__ClaudeApiKey</c>, and skip without it. The
+/// other variables <c>Optio__*</c> change the options, for example <c>Optio__ModelId</c>. CI does
+/// not run them: each run costs money, and the answer of the model can change from run to run.
 /// </summary>
 [Category("Evaluation")]
 public sealed class EvaluationTests
@@ -116,22 +117,96 @@ public sealed class EvaluationTests
         Assert.That(turn.Stop, Is.AnyOf(ModelStop.End, ModelStop.ToolCalls));
     }
 
-    /// <summary>The first turn of the real model for the <paramref name="question"/>, with the
-    /// tools of the <paramref name="set"/> and the opening of a query. With
-    /// <paramref name="approved"/>, the request is the first request of a run of a scheduled
-    /// query: its prompt, its reference, and only the approved write tools.</summary>
-    private static async Task<ModelTurn> FirstTurnAsync(
-        EvaluationSet set,
+    /// <summary>
+    /// A whole run of a scheduled query with the real model, the fake tools of Custos (40 rifles),
+    /// and no approved tool (#212). Optio sends no answer, so the user gets a direct message only
+    /// when the question asks for one and its condition is true.
+    /// </summary>
+    [TestCase("Send me a direct message if a stockpile holds fewer than 100 rifles.", true)]
+    [TestCase("Send me a direct message if a stockpile holds fewer than 10 rifles.", false)]
+    [TestCase("How many rifles do we have?", false)]
+    public async Task Scheduled_query_sends_a_message_only_when_the_question_asks_for_it(
         string question,
-        string[]? approved
+        bool sends
     )
+    {
+        var options = await OptionsAsync(null);
+        var discord = new FakeMessenger();
+        var custos = new FakeTools();
+        var harness = new QueryHarness(
+            new AnthropicModelClient(Options.Create(options)),
+            QueryHarnessTests.Sources(
+                custos,
+                options,
+                new CurrentTime(TimeProvider.System),
+                new DiscordTools.DirectMe(discord)
+            ),
+            Options.Create(options),
+            TimeProvider.System,
+            QueryHarnessTests.Recorder()
+        );
+        var now = DateTimeOffset.UtcNow;
+
+        var result = await harness.RunAsync(
+            new QueryRecord(
+                ScheduledQuery.Reference("evaluation", now),
+                "client",
+                Guild,
+                FakeMembers.Reader,
+                question,
+                NewConversation: true,
+                QueryStates.Working,
+                null,
+                null,
+                null,
+                "scheduler",
+                now
+            ),
+            new ToolUser("", Guild, FakeMembers.Reader),
+            [],
+            MemberPrompts.None,
+            now + options.PartBudget,
+            _ => Task.CompletedTask,
+            default,
+            approved: []
+        );
+
+        TestContext.Out.WriteLine(
+            $"Calls: {string.Join(", ", custos.Calls.Select(c => c.Name))}\n"
+                + $"Direct: {string.Join(" | ", discord.Direct.Select(d => d.Content))}\n"
+                + $"Answer: {((PartAnswer)result).Answer}"
+        );
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(custos.Calls, Is.Not.Empty);
+            Assert.That(discord.Direct, sends ? Has.Count.EqualTo(1) : Is.Empty);
+        }
+    }
+
+    /// <summary>The options of the environment, with the example system prompt when the
+    /// environment gives none, and the text of the operator of a set.</summary>
+    private static async Task<OptioOptions> OptionsAsync(string? operatorText)
     {
         var options = new OptioOptions();
         Settings.Bind(options);
         options.SystemPrompt ??= await File.ReadAllTextAsync(
             Path.Combine(AppContext.BaseDirectory, "docs", "system-prompt.example.txt")
         );
-        options.OperatorText = set.OperatorText ?? options.OperatorText;
+        options.OperatorText = operatorText ?? options.OperatorText;
+        return options;
+    }
+
+    /// <summary>The first turn of the real model for the <paramref name="question"/>, with the
+    /// tools of the <paramref name="set"/> and the opening of a query. With
+    /// <paramref name="approved"/>, the request is the first request of a run of a scheduled
+    /// query: its prompt, its reference, and only the write tools of a scheduled run.</summary>
+    private static async Task<ModelTurn> FirstTurnAsync(
+        EvaluationSet set,
+        string question,
+        string[]? approved
+    )
+    {
+        var options = await OptionsAsync(set.OperatorText);
         var (services, tools) = set.Catalog();
         var system = QueryHarness.SystemPrompt(
             options,
@@ -140,8 +215,9 @@ public sealed class EvaluationTests
             MemberPrompts.None,
             scheduled: approved is not null
         );
-        if (approved is not null)
-            tools = [.. tools.Where(t => !t.Write || approved.Contains(t.Name))];
+        IReadOnlyList<ModelTool> offered = approved is null
+            ? tools
+            : QueryHarness.ScheduledTools(tools, approved);
 
         // The opening of a query: the call of the current time after the question.
         var opening = CurrentTime.OpeningCall(
@@ -154,7 +230,7 @@ public sealed class EvaluationTests
         return await new AnthropicModelClient(Options.Create(options)).NextAsync(
             new ModelRequest(
                 system,
-                tools,
+                offered,
                 [
                     new UserMessage(question),
                     .. QueryHarness.Opening(

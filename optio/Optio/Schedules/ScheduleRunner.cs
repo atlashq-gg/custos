@@ -5,14 +5,13 @@ using Optio.Storage;
 namespace Optio.Schedules;
 
 /// <summary>
-/// The delivery of a run of a schedule (#141): the text of a reminder, or the answer of a
-/// scheduled query (<see cref="ScheduledQuery"/>). It examines the permissions of the owner and
-/// of the bot again for each target, and sends the text to each target that they permit. A
-/// schedule with no target is a direct message to the owner. The owner gets a direct message for
-/// each target that fails, with the cause. The outcome is <c>ok</c>, <c>partial</c> when some
-/// targets fail, or <c>failed</c> when each target fails. A scheduled query with no answer gives
-/// the outcome of <see cref="ScheduledQuery"/>. A run of an owner in a timeout gives the outcome
-/// <c>timeout</c>, and sends nothing.
+/// The run of a schedule (#141). A scheduled query runs in <see cref="ScheduledQuery"/>, and gives
+/// its outcome: Optio sends no answer (#212). A reminder sends its text. The run examines the
+/// permissions of the owner and of the bot again for each target, and sends the text to each
+/// target that they permit. A reminder with no target is a direct message to the owner. The owner
+/// gets a direct message for each target that fails, with the cause. The outcome is <c>ok</c>,
+/// <c>partial</c> when some targets fail, or <c>failed</c> when each target fails. A run of an
+/// owner in a timeout gives the outcome <c>timeout</c>, and sends nothing.
 /// </summary>
 internal sealed partial class ScheduleRunner(
     MessageTargets targets,
@@ -23,40 +22,12 @@ internal sealed partial class ScheduleRunner(
     ILogger<ScheduleRunner> logger
 ) : IScheduleRunner
 {
-    private static readonly ScheduleTarget[] Owner = [new(ScheduleTargetKind.Direct)];
-
-    /// <summary>The texts of a run. A Discord message has <paramref name="Label"/> and
-    /// <paramref name="Text"/>. A stream message has <paramref name="StreamLabel"/> and
-    /// <paramref name="StreamText"/>. <paramref name="Name"/> names the run in the notice of a
-    /// failed target.</summary>
-    private sealed record Delivery(
-        string Name,
-        string Label,
-        string Text,
-        string StreamLabel,
-        string StreamText
-    );
+    private const string Label = "Reminder";
 
     public async Task<string> RunAsync(ScheduledRun run, CancellationToken cancellationToken)
     {
-        Delivery delivery;
         if (run.Kind == ScheduleKind.Query)
-        {
-            var answer = await query.AnswerAsync(run, cancellationToken);
-            if (answer.Answer is not { } text)
-                return answer.Outcome;
-            delivery = new(
-                $"the answer of the scheduled query {run.Id}",
-                "Scheduled query",
-                $"{run.Text}\n{text}",
-                "Scheduled action",
-                text
-            );
-        }
-        else
-        {
-            delivery = new($"the reminder {run.Id}", "Reminder", run.Text, "Reminder", run.Text);
-        }
+            return await query.RunAsync(run, cancellationToken);
 
         var (member, error) = await targets.MemberAsync(run.Guild, run.User, cancellationToken);
         if (member is null)
@@ -78,14 +49,14 @@ internal sealed partial class ScheduleRunner(
             return "timeout";
         }
 
-        var list = run.Targets.Count == 0 ? Owner : run.Targets;
+        var list = ScheduleTarget.OfRun(run.Kind, run.Targets);
         List<string> failures = [];
         foreach (var target in list)
         {
             string? cause;
             try
             {
-                cause = await DeliverAsync(run, delivery, member, target, cancellationToken);
+                cause = await DeliverAsync(run, member, target, cancellationToken);
             }
             catch (Exception e) when (!cancellationToken.IsCancellationRequested)
             {
@@ -105,7 +76,7 @@ internal sealed partial class ScheduleRunner(
         }
 
         if (failures.Count > 0)
-            await NotifyOwnerAsync(run, delivery, failures, cancellationToken);
+            await NotifyOwnerAsync(run, failures, cancellationToken);
         return failures.Count == 0 ? "ok"
             : failures.Count < list.Count ? "partial"
             : "failed";
@@ -115,7 +86,6 @@ internal sealed partial class ScheduleRunner(
     /// refusal.</summary>
     private async Task<string?> DeliverAsync(
         ScheduledRun run,
-        Delivery delivery,
         MemberInGuild member,
         ScheduleTarget target,
         CancellationToken cancellationToken
@@ -128,7 +98,7 @@ internal sealed partial class ScheduleRunner(
             case ScheduleTargetKind.Direct:
                 await discord.DirectAsync(
                     run.User,
-                    MessageTargets.DiscordText($"{delivery.Label}: {delivery.Text}"),
+                    MessageTargets.DiscordText($"{Label}: {run.Text}"),
                     cancellationToken
                 );
                 return null;
@@ -138,7 +108,7 @@ internal sealed partial class ScheduleRunner(
                 await discord.SendAsync(
                     target.ChannelId!.Value,
                     MessageTargets.DiscordText(
-                        MessageTargets.Content(delivery.Label, run.User, roles, delivery.Text)
+                        MessageTargets.Content(Label, run.User, roles, run.Text)
                     ),
                     roles,
                     target.Silent,
@@ -149,16 +119,16 @@ internal sealed partial class ScheduleRunner(
             default:
                 ulong? user =
                     target.Kind == ScheduleTargetKind.StreamUser ? target.UserId ?? run.User : null;
-                var label = $"{delivery.StreamLabel}: ";
+                var label = $"{Label}: ";
                 if (user != run.User)
                 {
                     var name = await discord.NameAsync(run.Guild, run.User, cancellationToken);
-                    label = $"{delivery.StreamLabel} from {name}: ";
+                    label = $"{Label} from {name}: ";
                 }
                 await publisher.PublishAsync(
                     run.Guild,
                     user,
-                    MessageTargets.StreamText(label, delivery.StreamText),
+                    MessageTargets.StreamText(label, run.Text),
                     $"schedule:{run.Id}",
                     cancellationToken
                 );
@@ -170,13 +140,12 @@ internal sealed partial class ScheduleRunner(
     /// message only goes to the log.</summary>
     private async Task NotifyOwnerAsync(
         ScheduledRun run,
-        Delivery delivery,
         List<string> failures,
         CancellationToken cancellationToken
     )
     {
         var text =
-            $"Optio could not deliver {delivery.Name} to each target.\n"
+            $"Optio could not deliver the reminder {run.Id} to each target.\n"
             + string.Join("\n", failures.Select(f => $"- {f}"));
         try
         {

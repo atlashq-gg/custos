@@ -8,17 +8,13 @@ using Optio.Storage;
 
 namespace Optio.Schedules;
 
-/// <summary>The answer of a run of a scheduled query, or null with the outcome of a run that
-/// gave no answer.</summary>
-internal sealed record ScheduledAnswer(string? Answer, string Outcome);
-
 /// <summary>
 /// A run of a scheduled query (#141). It examines the membership, the query roles, and the limits
 /// of the owner, as a query does. Then it refreshes the grant of the owner (ADR 0009), and runs
 /// one part of the harness with the read tools and the approved write tools, with no question.
-/// The owner gets a direct message when the run gives no answer, with the cause. A run with no
-/// grant gives no message: the owner got one when the grant ended. A run of an owner in a
-/// timeout gives no message either.
+/// Optio sends no answer (#212): only a call of a message tool sends a message. The owner gets a
+/// direct message when the run fails, with the cause. A run with no grant gives no message: the
+/// owner got one when the grant ended. A run of an owner in a timeout gives no message either.
 /// </summary>
 internal sealed partial class ScheduledQuery(
     QueryLimits limits,
@@ -40,10 +36,7 @@ internal sealed partial class ScheduledQuery(
     /// <summary>The owner of the usage rows of a run.</summary>
     private const string Owner = "scheduler";
 
-    public async Task<ScheduledAnswer> AnswerAsync(
-        ScheduledRun run,
-        CancellationToken cancellationToken
-    )
+    public async Task<string> RunAsync(ScheduledRun run, CancellationToken cancellationToken)
     {
         var client = new QueryClient($"schedule-{run.Id}", run.Guild, run.User);
         var check = await limits.CheckAsync(client, cancellationToken);
@@ -51,27 +44,24 @@ internal sealed partial class ScheduledQuery(
         {
             // A member in a timeout gets no message for each run.
             if (refusal.Type == MemberTimeouts.ProblemType)
-                return new(null, "timeout");
+                return "timeout";
             await NotifyAsync(run, refusal.Problem!, cancellationToken);
-            return new(
-                null,
-                refusal.Status == StatusCodes.Status503ServiceUnavailable ? "failed" : "refused"
-            );
+            return refusal.Status == StatusCodes.Status503ServiceUnavailable ? "failed" : "refused";
         }
 
         string token;
         await using (var scope = scopes.CreateAsyncScope())
         {
             if (scope.ServiceProvider.GetService<GrantFlow>() is not { } grants)
-                return new(null, "no_grant");
+                return "no_grant";
             var (outcome, accessToken) = await grants.RefreshAsync(run.User, cancellationToken);
             switch (outcome)
             {
                 case RefreshOutcome.NoGrant:
-                    return new(null, "no_grant");
+                    return "no_grant";
                 case RefreshOutcome.Ended:
                     await DirectAsync(run, GrantEnded, cancellationToken);
-                    return new(null, "no_grant");
+                    return "no_grant";
                 case RefreshOutcome.Unavailable:
                     await NotifyAsync(
                         run,
@@ -79,7 +69,7 @@ internal sealed partial class ScheduledQuery(
                             + "run.",
                         cancellationToken
                     );
-                    return new(null, "failed");
+                    return "failed";
             }
             token = accessToken!;
         }
@@ -102,7 +92,7 @@ internal sealed partial class ScheduledQuery(
         );
         try
         {
-            var result = await harness.RunAsync(
+            await harness.RunAsync(
                 query,
                 new ToolUser(token, run.Guild, run.User, run.TimeZone),
                 [],
@@ -112,12 +102,12 @@ internal sealed partial class ScheduledQuery(
                 cancellationToken,
                 approved: run.ApprovedTools
             );
-            return new(((PartAnswer)result).Answer, "ok");
+            return "ok";
         }
         catch (QueryFailedException e)
         {
             await NotifyAsync(run, e.Message, cancellationToken);
-            return new(null, "failed");
+            return "failed";
         }
         catch (ChangeUnknownException e)
         {
@@ -127,13 +117,13 @@ internal sealed partial class ScheduledQuery(
                 "A change failed. Its result is not known. Look at the records.",
                 cancellationToken
             );
-            return new(null, "result_unknown");
+            return "result_unknown";
         }
         catch (Exception e) when (!cancellationToken.IsCancellationRequested)
         {
             LogRunFailed(logger, e, run.Id);
             await NotifyAsync(run, "The query failed.", cancellationToken);
-            return new(null, "failed");
+            return "failed";
         }
     }
 

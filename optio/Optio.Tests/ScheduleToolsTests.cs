@@ -425,6 +425,7 @@ public sealed class ScheduleToolsTests : IDisposable
     [TestCase("""{"kind":"query","approved_tools":"optio_discord_dm_me"}""", "array of tool")]
     [TestCase("""{"kind":"query","approved_tools":[1]}""", "array of tool")]
     [TestCase("""{"kind":"query","approved_tools":ELEVEN}""", "10 approved tools at most")]
+    [TestCase("""{"kind":"query","targets":[{"kind":"direct"}]}""", "query has no targets")]
     public void Query_arguments_that_a_rule_refuses_give_the_cause(string json, string error)
     {
         var eleven = JsonSerializer.Serialize(Enumerable.Range(0, 11).Select(i => $"custos_{i}"));
@@ -488,7 +489,6 @@ public sealed class ScheduleToolsTests : IDisposable
                         "Rifles?",
                         local,
                         "once",
-                        "Direct message to you",
                         "Custos: Set the label of a structure",
                         "Optio: Send me a direct message",
                     }

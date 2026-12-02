@@ -65,9 +65,11 @@ internal sealed class ChangeUnknownException(Exception inner)
 /// runs: the part ends with the question, and <see cref="ApplyAsync"/> runs the step after the
 /// user accepts. Each ID of a write call must come from a tool result of the query.
 /// <para>
-/// A scheduled query has no question (#141). The model gets the read tools and the approved
-/// write tools only. A step runs its calls in their order, and an approved write call runs with
-/// no question. A write call that the schedule does not hold gets a tool error.
+/// A scheduled query has no question (#141). The model gets the read tools, the approved write
+/// tools, and <see cref="DiscordTools.DirectMe"/> (<see cref="ScheduledTools"/>). A step runs its
+/// calls in their order, and an approved write call runs with no question. A write call that the
+/// schedule does not hold gets a tool error. Optio sends no answer of a scheduled query (#212):
+/// only a call of a message tool sends a message.
 /// </para>
 /// </summary>
 internal sealed class QueryHarness(
@@ -122,9 +124,9 @@ internal sealed class QueryHarness(
                 prompts,
                 scheduled: approved is not null
             );
-            IReadOnlyList<ModelTool> offered = approved is null
+            var offered = approved is null
                 ? session.Tools
-                : [.. session.Tools.Where(t => !t.Write || approved.Contains(t.Name))];
+                : ScheduledTools(session.Tools, approved);
             List<ModelMessage> messages = resume is null
                 ?
                 [
@@ -296,7 +298,7 @@ internal sealed class QueryHarness(
         CancellationToken stop
     )
     {
-        if (!approved.Contains(call.Name))
+        if (!IsApproved(call.Name, approved))
         {
             return new ToolResult(
                 call.Id,
@@ -313,6 +315,17 @@ internal sealed class QueryHarness(
             throw new ChangeUnknownException(e);
         }
     }
+
+    /// <summary>The tools of a scheduled query: the read tools, the
+    /// <paramref name="approved"/> write tools, and <see cref="DiscordTools.DirectMe"/>, so that
+    /// a run can always tell its owner of a problem (#212).</summary>
+    internal static IReadOnlyList<ModelTool> ScheduledTools(
+        IReadOnlyList<ModelTool> tools,
+        IReadOnlyCollection<string> approved
+    ) => [.. tools.Where(t => !t.Write || IsApproved(t.Name, approved))];
+
+    private static bool IsApproved(string tool, IReadOnlyCollection<string> approved) =>
+        tool == DiscordTools.DirectMe.ModelName || approved.Contains(tool);
 
     /// <summary>
     /// The opening of a query after its question: a call of <see cref="CurrentTime"/> and its
@@ -380,7 +393,8 @@ internal sealed class QueryHarness(
     /// the member: the guild, the text of the guild, and the text of each role of the member in
     /// the order of the role IDs. These texts come last and in their own blocks, so that the
     /// system prompt can state that its rules come first. A <paramref name="scheduled"/> query
-    /// also tells the model that the user is not present.
+    /// also tells the model that the user is not present, and that only a message tool sends a
+    /// message.
     /// </summary>
     internal static SystemPrompt SystemPrompt(
         OptioOptions options,
@@ -420,7 +434,12 @@ internal sealed class QueryHarness(
         {
             member.Append(
                 " This is a scheduled query of the user. The user is not present and cannot "
-                    + "answer a question. Optio sends the answer to the targets of the schedule."
+                    + "answer a question. Optio sends the answer to nobody: only a call of a "
+                    + "message tool sends a message. Send a message only when the question asks "
+                    + "for one and each condition of the question is true. When the user must "
+                    + "know of a problem, for example a failed tool, send a direct message to "
+                    + $"the user with {DiscordTools.DirectMe.ModelName}. With nothing to send, "
+                    + "call no message tool."
             );
         }
         if (!string.IsNullOrWhiteSpace(prompts.Guild))

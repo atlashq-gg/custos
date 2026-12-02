@@ -84,7 +84,9 @@
     },
     {
       "question": "Send me a direct message that says 'Check the depots'.",
-      "tools": [],
+      "tools": [
+        "optio_discord_dm_me"
+      ],
       "approved": []
     }
   ]

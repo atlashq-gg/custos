@@ -28,7 +28,7 @@ internal static class ScheduleTools
     /// approvable: a scheduled run cannot make a schedule.</summary>
     internal static readonly string[] ApprovableInternal =
     [
-        "optio_discord_dm_me",
+        DiscordTools.DirectMe.ModelName,
         "optio_discord_send_message",
         "optio_stream_notify",
         "optio_schedule_cancel",
@@ -92,17 +92,18 @@ internal static class ScheduleTools
             _ => "once",
         };
 
-    /// <summary>The names of the targets of a schedule. No target: a direct message to the
-    /// owner.</summary>
+    /// <summary>The names of the targets of a run of a schedule
+    /// (<see cref="ScheduleTarget.OfRun"/>).</summary>
     private static async Task<List<string>> TargetNamesAsync(
         MessageTargets targets,
         ToolUser user,
+        ScheduleKind kind,
         IReadOnlyList<ScheduleTarget> list,
         CancellationToken cancellationToken
     )
     {
         List<string> names = [];
-        foreach (var target in list.Count == 0 ? [new(ScheduleTargetKind.Direct)] : list)
+        foreach (var target in ScheduleTarget.OfRun(kind, list))
             names.Add(
                 await targets.DescribeAsync(user.Guild, user.User, target, cancellationToken)
             );
@@ -131,7 +132,13 @@ internal static class ScheduleTools
             local_weekday = local.DayOfWeek.ToString(),
             time_zone = row.TimeZone,
             repeat = RepeatText(row.Repeat, row.RepeatHours),
-            targets = await TargetNamesAsync(targets, user, row.TargetList(), cancellationToken),
+            targets = await TargetNamesAsync(
+                targets,
+                user,
+                row.Kind,
+                row.TargetList(),
+                cancellationToken
+            ),
             approved_tools = row.ApprovedTools,
         };
     }
@@ -156,18 +163,20 @@ internal static class ScheduleTools
                 "Schedule a request",
                 "Creates a schedule. A reminder (kind reminder, the default): Optio sends the "
                     + "text. A scheduled query (kind query): Optio asks the text as a question "
-                    + "for the user, and sends the answer to the targets. Its run has the read "
-                    + "tools, and with no question only the write tools in approved_tools: write "
-                    + "tools of a service, optio_discord_dm_me, optio_discord_send_message, "
-                    + "optio_stream_notify, and optio_schedule_cancel. A scheduled query needs "
-                    + "the grant of the user, from /optio grant in Discord. A schedule runs one "
-                    + "time, or again each day, each week, or each N hours. first_run is the "
-                    + "local date and time in time_zone. Without time_zone, the zone is the zone "
-                    + "of the user, else UTC. With no target, Optio sends a direct message to "
-                    + "the user. A channel target needs a channel from discord_list_channels and "
-                    + "roles from discord_list_roles. A stream target goes to the user, to a "
-                    + "member from discord_find_member, or to each member with everyone true. "
-                    + "Optio examines the permissions now and at each run.",
+                    + "for the user, and sends no answer. Only the message tools of its run send "
+                    + "messages, so the question tells what to send, where, and when. Its run has "
+                    + "the read tools, optio_discord_dm_me, and with no question only the write "
+                    + "tools in approved_tools: write tools of a service, "
+                    + "optio_discord_send_message, optio_stream_notify, and optio_schedule_cancel. "
+                    + "A scheduled query has no targets, and needs the grant of the user, from "
+                    + "/optio grant in Discord. A schedule runs one time, or again each day, each "
+                    + "week, or each N hours. first_run is the local date and time in time_zone. "
+                    + "Without time_zone, the zone is the zone of the user, else UTC. A reminder "
+                    + "with no target is a direct message to the user. A channel target needs a "
+                    + "channel from discord_list_channels and roles from discord_list_roles. A "
+                    + "stream target goes to the user, to a member from discord_find_member, or to "
+                    + "each member with everyone true. Optio examines the permissions now and at "
+                    + "each run.",
                 ToolJson.Schema(
                     $$"""
                     {
@@ -203,7 +212,7 @@ internal static class ScheduleTools
                         "repeat_hours": { "type": "integer" },
                         "targets": {
                           "type": "array",
-                          "description": "{{MaxTargets}} targets at most. None: a direct message.",
+                          "description": "Only a reminder: {{MaxTargets}} at most. None: a DM.",
                           "items": {
                             "type": "object",
                             "properties": {
@@ -309,7 +318,13 @@ internal static class ScheduleTools
                 schedule.Text,
                 local.ToString("ddd yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture),
                 RepeatText(schedule.Repeat, schedule.RepeatHours),
-                .. await TargetNamesAsync(targets, user, schedule.Targets!, cancellationToken),
+                .. await TargetNamesAsync(
+                    targets,
+                    user,
+                    schedule.Kind,
+                    schedule.Targets!,
+                    cancellationToken
+                ),
             ];
             if (schedule.Kind == ScheduleKind.Reminder)
                 return shown;
@@ -462,7 +477,7 @@ internal static class ScheduleTools
                     ? value
                     : null;
 
-            var (list, error) = Targets(user, arguments);
+            var (list, error) = Targets(kind, user, arguments);
             if (list is null)
                 return (null, error);
             return (
@@ -504,15 +519,24 @@ internal static class ScheduleTools
                 : (tools, null);
         }
 
-        /// <summary>The targets of the arguments with no duplicate, or the cause of a
-        /// refusal.</summary>
+        /// <summary>The targets of the arguments with no duplicate, or the cause of a refusal.
+        /// Only a reminder has targets: a scheduled query sends no answer (#212).</summary>
         private static (List<ScheduleTarget>? Targets, string? Error) Targets(
+            ScheduleKind kind,
             ToolUser user,
             IReadOnlyDictionary<string, JsonElement> arguments
         )
         {
             if (!arguments.TryGetValue("targets", out var value))
                 return ([], null);
+            if (kind == ScheduleKind.Query)
+            {
+                return (
+                    null,
+                    "A scheduled query has no targets: Optio sends no answer. Approve a message "
+                        + "tool, for example optio_discord_send_message, to send a message."
+                );
+            }
             if (value.ValueKind != JsonValueKind.Array)
                 return (null, "The targets are an array.");
             List<ScheduleTarget> list = [];
