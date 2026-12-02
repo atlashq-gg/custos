@@ -29,21 +29,23 @@ You set the member limits. Only an admin can do this.
 
 Send `/optioadmin limit role role:@R [tokens]` to set the limit of a role. Send no value to remove the limit. The command `limit user` does the same for one member.
 
-The value are tokens for one hour. Optio keeps the limits in your settings document, in `Limits.Roles` and `Limits.Users`. A document holds 25 roles at most.
+The value is the number of tokens in one hour, for example `50000`. It must be 1 or more. Optio keeps the limits in the Optio settings document, in `Limits.Roles` and `Limits.Users`. [First setup](/manage/#filled-settings-examples) shows the document. It holds limits for 25 roles at most.
+
+To test a limit, use a member who is not an admin. An admin has no member limit.
 
 ## Read the usage
 
-A member sends `/optio usage`. The reply shows percents only: the highest use of the member limit and the user cap, and the use of the regiment pool.
+A member sends `/optio usage`. The reply shows percents only: the highest use of the member limit and the user cap, and the use of the regiment pool. A member with no role to ask Optio gets no report.
 
 An admin sends `/optioadmin usage`. The reply shows the use of your regiment against its pool, in tokens. With the option `user`, it also shows the use of that member in your regiment, and the source of the member limit.
 
 The admin report does not show the cap of a member, because the cap counts the use in other regiments.
 
-When the use of a limit reaches a set percent, the member gets a notice in the game with the time until the use falls again. The operator sets that percent.
+When the use of a limit reaches a set percent, the member gets a notice in the overlay with the time until the use falls again. A member gets this notice one time in each hour. The operator sets the percent.
 
 ## What the operator sets
 
-The operator sets the regiment pool and the user cap. The operator also sets the defaults for regiments with no pool. If your members reach the pool too soon, ask the operator in the Discord [DISCORD LINK].
+The operator sets the regiment pool and the user cap. The operator also sets the defaults for a regiment with no pool of its own, and the percent for the notice. You cannot change these values. If your members reach the pool too soon, ask the operator in the Discord [DISCORD LINK].
 
 ## Related pages
 

@@ -59,7 +59,7 @@ import { ArrowLink, Links, Placeholder, Result, Results, Section } from 'site-th
 </Section>
 
 <Section title="What costs money" id="costs">
-	- The model. Each question costs tokens of the Claude API. The cost depends on the model that you select with `ModelId`, the number of questions, and the size of each conversation. Optio caps the tokens for each hour for each regiment and each user, so you can limit the spend. See [Operator controls](/run/operator/).
+	- The model. Each question costs tokens of the Claude API. The cost depends on the model that you select with `ModelId`, the number of questions, and the size of each conversation. Optio caps the tokens for each hour for each regiment and each user, so you can limit the spend. See [Operator controls](/run/operator/#model-and-cost).
 	- The hosts. The containers, the broker, PostgreSQL, and Keycloak need compute and storage. The load grows with the number of uploads and open streams.
 	- Your time. You do the upgrades, the backups, and the checks of the system.
 
@@ -68,8 +68,8 @@ import { ArrowLink, Links, Placeholder, Result, Results, Section } from 'site-th
 
 <Section title="Your duties" id="duties">
 	<Results>
-		<Result title="AGPL-3.0-or-later" href="https://custos.atlashq.gg/project/legal/" link="Licences and legal, on the Custos site">Optio and the Server are under the AGPL. The licence sets conditions for a service that users reach over a network. Read it before you change the code.</Result>
-		<Result title="Privacy">You hold the data of your users. The Server holds the uploaded stockpile records of each regiment. Optio holds the settings of each regiment, the token use of each query, and the encrypted grants of the users. The broker holds events for a short time. Tell your users what you keep, who can read it, and how long.</Result>
+		<Result title="AGPL-3.0-or-later" href="https://custos.atlashq.gg/project/legal/" link="Licences and legal, on the Custos site">Optio and the Server are under the AGPL. The licence sets conditions for a service that users reach over a network. Read it before you change the code. The image of the Server also holds a data file from the Foxhole wiki under CC BY-NC-SA 4.0, and its NonCommercial term applies to the image.</Result>
+		<Result title="Privacy">You hold the data of your users. The Server holds the uploaded stockpile records of each regiment. Optio holds the settings of each regiment, the token use of each query, and the encrypted grants of the users. The broker holds the events for a short time, and the open questions and conversations for the follow-up window. Tell your users what you keep, who can read it, and how long.</Result>
 		<Result title="The model provider">Optio sends each question, the tool results, and the texts of the regiment to the Claude API. Your agreement with the provider applies. Tell your users that a provider processes their questions.</Result>
 		<Result title="Game and community rules">The tool is public for the two factions. If it is found to be inappropriate, development stops and the service ends.</Result>
 	</Results>
@@ -81,7 +81,10 @@ import { ArrowLink, Links, Placeholder, Result, Results, Section } from 'site-th
 		<ArrowLink href="/run/configure/">Configure</ArrowLink>
 		<ArrowLink href="/run/onboard/">Onboard regiments and users</ArrowLink>
 		<ArrowLink href="/run/operator/">Operator controls</ArrowLink>
+		<ArrowLink href="/run/upgrade/">Upgrade</ArrowLink>
 		<ArrowLink href="/run/extend/">Extend</ArrowLink>
+		<ArrowLink href="/run/tell-your-players/">Tell your players</ArrowLink>
+		<ArrowLink href="https://custos.atlashq.gg/project/security/">Security, on the Custos site</ArrowLink>
 		<ArrowLink href="/players/privacy/">Who can see what</ArrowLink>
 	</Links>
 </Section>

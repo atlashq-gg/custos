@@ -9,11 +9,20 @@ import { ArrowLink, Links, Overlay, ServiceBox } from 'site-theme/components';
 
 ## What Custos sends
 
-Custos sends the map data file of Foxhole. It reads the save files only. It sends no file name and no other data. The file name holds your Steam ID, so Custos does not send it.
+Custos sends the map data file of Foxhole. It sends the full file, and only after the file changed. Each request also holds your access token and the name and version of Custos.
 
-With a question, Custos also sends the time zone and the language of your PC. The service uses them for times in the answer.
+With a question, Custos also sends the text of the question, and the time zone and the language of your PC. The service uses them for times in the answer.
 
-<ArrowLink href="/guides/privacy/">Privacy</ArrowLink>
+<ArrowLink href="/guides/privacy/">The full list of data that Custos sends: Privacy</ArrowLink>
+
+## What Custos never sends
+
+- The name of the file. It holds your Steam ID.
+- Any other save file. Custos reads the save files only.
+- The message log of Custos. It stays on your PC.
+- Usage data, crash reports, or analytics. Custos has no telemetry.
+
+Custos sends data only to the service in `service_url`, and only while Foxhole runs.
 
 ## When Custos sends
 
@@ -21,7 +30,7 @@ Custos does nothing while Foxhole does not run. When the game runs, Custos follo
 
 1. **Start delay.** The map data file is old when the game starts, so Custos ignores its changes for a short time. The overlay shows a countdown.
 2. **Watching.** After the start delay, the overlay shows that Custos watches the map for changes.
-3. **Settle time.** When the file changes, Custos waits until the file does not change for a short time. A set of map refreshes then goes in one upload.
+3. **Settle time.** When the file changes, Custos waits until the file does not change for a short time. Each change starts this time again, so a set of map refreshes goes in one upload.
 4. **Interval.** Custos sends the file at the next interval. The interval is the larger of your setting and the minimum of the service. If the service answers that you send too often, Custos waits longer.
 5. **Result.** The overlay shows `Uploaded` and the size of the file.
 

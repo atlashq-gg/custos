@@ -46,7 +46,7 @@ A producer is a domain service that sends events to Optio. The events go to the 
 4. After each committed change, publish one event for each Discord server that can read the change. The event is a CloudEvents event in JSON. It holds the text for the user, and a policy with the Discord server and the roles that can read it.
 5. Check that the subject is `events.<source>.<guild>.<type>`, and that it agrees with the event.
 
-Optio needs no change, and no restart. It makes the stream when it starts.
+Optio needs no change. It makes the stream when it starts.
 
 Four rules apply to each producer:
 

@@ -9,9 +9,7 @@ import { ArrowLink, ClientBox, Links, Placeholder } from 'site-theme/components'
 You need a role that your regiment's admin gave you for this task. If a command refuses you, ask your admin. The admin sets the roles on the page [Access to the records](/manage/records-access/).
 :::
 
-:::note
-The commands `/custos` and `/custosadmin` are the record commands of your regiment's Discord server. They do not control the Custos app.
-:::
+Note: `/custos` and `/custosadmin` are the record commands of your regiment's Discord server. They do not control the Custos app. See [Discord commands](/commands/).
 
 ## Name a depot
 
@@ -63,12 +61,12 @@ To manage templates in Discord: `/custos template list`
 
 Each change of the targets of a stockpile or of a template goes into a history. The history shows the time, the member, and the new list. The history of a deleted template stays.
 
-- `/custos targets history` shows the last changes of a stockpile.
-- `/custos template history` shows the last changes of a template.
+- `/custos targets history` shows the last 10 changes of a stockpile.
+- `/custos template history` shows the last 10 changes of a template.
 
 ## Do it with a question
 
-You can ask Optio to do these tasks. For example: ask Optio to set a minimum of an item in a stockpile. Optio asks you to accept the change. A change that replaces all targets, or deletes a template, also needs your acceptance.
+You can ask Optio to do these tasks. For example: ask Optio to set a minimum of an item in a stockpile. Optio asks you to accept each change before it makes the change.
 
 <ClientBox href="https://custos.atlashq.gg/guides/messages/" link="Messages on your screen, on the Custos site">The Custos app shows the alerts of low stock in the overlay of the game. The page on the Custos site tells how long a line stays and how to read it.</ClientBox>
 
