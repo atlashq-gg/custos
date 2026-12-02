@@ -227,6 +227,8 @@ The leaderboard ranks the members of a guild by their points, as an incentive to
 
 ## MCP endpoint
 
+<!-- site:mcp-settings -->
+
 `/mcp` is an MCP (Model Context Protocol) endpoint with stateless HTTP. A user searches the records of a guild through an LLM harness. The endpoint is an OAuth resource server: the authorization server issues the tokens, and the server validates them. It needs `Mcp:Enabled` and the [Discord connection](#discord).
 
 | Key | Default | Content |
@@ -236,6 +238,8 @@ The leaderboard ranks the members of a guild by their points, as an incentive to
 | `Mcp:ReadScope` | `custos:read` | The scope of the read tools. |
 | `Mcp:WriteScope` | `custos:write` | The scope of the write tools and of the upload API. |
 | `Mcp:RequestsPerMinute` | `60` | The largest number of requests of one caller in one minute. Each call can cost a request to Discord. |
+
+<!-- /site:mcp-settings -->
 
 - `Custos:Resource` is the URL of the endpoint as a harness sees it. Its path must be `/mcp`.
 - The server serves the metadata document (RFC 9728) at `/.well-known/oauth-protected-resource` on the origin of `Custos:Resource`. `/.well-known/oauth-protected-resource/mcp` redirects to it.
