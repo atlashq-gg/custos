@@ -1,0 +1,65 @@
+---
+title: Access to the records
+description: Choose which roles of your regiment's Discord server can send map data, read the stockpile records, name depots, and set stock targets.
+---
+
+import { Steps } from '@astrojs/starlight/components';
+import { ArrowLink, Links } from 'site-theme/components';
+
+Four lists of roles give the access to the stockpile records. You keep the lists in one settings document. Only an admin can change it.
+
+## The four lists
+
+| List | Who can | If the list is empty |
+|---|---|---|
+| `ReportRoleIds` | Send map data | Each member can |
+| `ReadRoleIds` | Read the records, the targets, and the leaderboard | Admins only |
+| `LabelRoleIds` | Name a depot | Admins only |
+| `TargetRoleIds` | Set stock targets and templates | Admins only |
+
+- An admin has all four kinds of access, whatever the lists say.
+- The records bot reads the roles of a member for each request. A change of role applies at the next request.
+- A list holds 25 roles at most.
+
+## Set the roles
+
+<Steps>
+
+1. Copy the ID of each role that you will use. First setup shows how.
+
+2. Send `/custosadmin settings view`. The reply shows the current document and attaches it as a file.
+
+3. Change the lists. Replace the example IDs below with your own IDs. Keep each ID in quotes.
+
+4. Send `/custosadmin settings update` with the file. Without a file, you get a form that shows the current document.
+
+</Steps>
+
+The update replaces the full document. Keep the parts that you do not change, such as `Sharing` and `Leaderboard`.
+
+```json
+{
+  "SchemaVersion": 1,
+  "Access": {
+    "ReportRoleIds": [],
+    "ReadRoleIds": ["111111111111111111"],
+    "LabelRoleIds": ["222222222222222222"],
+    "TargetRoleIds": ["222222222222222222"]
+  },
+  "Sharing": { "ReadGuildIds": [] },
+  "Leaderboard": { "Enabled": true }
+}
+```
+
+In this example, each member can send map data. The role `111111111111111111` can read. The role `222222222222222222` can read, name depots, and set targets. To view targets, a member needs the read access too.
+
+The records bot refuses a document with an unknown member, an ID that is not a Discord ID, or more than 25 roles in a list. If a role ID does not exist in your regiment's Discord server, it accepts it and names it in the reply.
+
+## Related pages
+
+<Links>
+	<ArrowLink href="/manage/">First setup</ArrowLink>
+	<ArrowLink href="/manage/rights/">Who can do what</ArrowLink>
+	<ArrowLink href="/manage/allies/">Share with allies</ArrowLink>
+	<ArrowLink href="/commands/">Discord commands</ArrowLink>
+</Links>

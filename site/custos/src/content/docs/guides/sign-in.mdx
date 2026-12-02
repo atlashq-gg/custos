@@ -1,0 +1,43 @@
+---
+title: Sign in and out
+description: Custos signs in through the login page of your service in the browser. It keeps the tokens in the secret storage of your PC.
+---
+
+import { ArrowLink, Links, Overlay, Placeholder, ServiceBox } from 'site-theme/components';
+
+<ServiceBox href="https://optio.atlashq.gg/players/access/" link="Get access, on the Optio site">Optio: who can sign in, and what you accept at the login, is on the Optio site.</ServiceBox>
+
+## Sign in
+
+1. Use **Sign in** in the tray menu. Custos opens the login page of your service in the browser.
+2. Log in on that page.
+3. The browser opens the link `custos://oauth2callback`, and the desktop gives the link to Custos. The browser can ask before it opens Custos. Allow it.
+4. The overlay shows `Signed in`.
+
+<Overlay lines={['Signed in']} />
+
+<Placeholder text='[SCREENSHOT PLACEHOLDER: The sign-in page in the browser, then the overlay line "Signed in".]' />
+
+Until you sign in, Custos sends no data. The overlay shows `Sign in to send stockpile data`.
+
+## If the browser does not open
+
+[FALLBACK WHEN THE BROWSER DOES NOT OPEN OR DOES NOT RETURN TO CUSTOS]
+
+## Where the tokens are
+
+Custos keeps the tokens in the Secret Service on Linux, and in the Credential Manager on Windows. It keeps one entry for each service address. A network error does not sign you out. Custos gets a new access token before the old one expires.
+
+## Sign out
+
+Use **Sign out** in the tray menu. Custos deletes the tokens of the current service. The tray item shows **Sign in** again.
+
+If you change `service_url` in the settings file, you sign in again, because the tokens belong to one service.
+
+## Related pages
+
+<Links>
+	<ArrowLink href="/start/default-service/">Start here: with the default service (Optio)</ArrowLink>
+	<ArrowLink href="/start/your-service/">Start here: with your regiment's service</ArrowLink>
+	<ArrowLink href="/guides/problems/">Fix a problem</ArrowLink>
+</Links>
