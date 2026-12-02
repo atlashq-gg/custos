@@ -27,5 +27,6 @@ The rules that apply now are in these files. Read an ADR only to learn why a rul
 | `optio/` | [optio/AGENTS.md](optio/AGENTS.md) |
 | `custos/` | [custos/AGENTS.md](custos/AGENTS.md) |
 | `deploy/` | [deploy/AGENTS.md](deploy/AGENTS.md) |
+| `site/` | [site/AGENTS.md](site/AGENTS.md) |
 
 Add one row in the commit that creates a project folder.

@@ -1,0 +1,107 @@
+---
+// The cards of the directory: one card for each file in src/content/directory/. The default
+// service comes first, then the other services by name.
+import { getCollection } from 'astro:content';
+import { ArrowLink, Badge } from 'site-theme/components';
+
+const t = Astro.locals.t as (key: string) => string;
+const entries = (await getCollection('directory')).sort(
+	(a, b) => Number(b.data.default) - Number(a.data.default) || a.data.name.localeCompare(b.data.name)
+);
+const isUrl = (value: string) => value.startsWith('https://');
+---
+
+<div class="cards not-content">
+	{entries.map(({ data }) => (
+		<article class="card">
+			<div class="title"><h3>{data.name}</h3>{data.default && <Badge kind="default" />}</div>
+			<p>{data.summary}</p>
+			<dl>
+				<dt>{t('directory.operator')}</dt><dd>{data.operator}</dd>
+				<dt>{t('directory.contact')}</dt>
+				<dd>{isUrl(data.contact) ? <a href={data.contact}>{data.contact}</a> : data.contact}</dd>
+				<dt>{t('directory.access')}</dt><dd>{data.access_note}</dd>
+				<dt>{t('directory.tested')}</dt><dd>{data.custos_tested}</dd>
+				<dt>{t('directory.basedOn')}</dt><dd>{t(`directory.basedOn.${data.based_on}`)}</dd>
+			</dl>
+			<div class="chips">{data.features.map((feature) => <span class="chip">{t(`directory.feature.${feature}`)}</span>)}</div>
+			<div class="links">
+				<ArrowLink href={data.documentation_url}>{t('directory.documentation')}</ArrowLink>
+				<ArrowLink href={data.privacy_url}>{t('directory.privacy')}</ArrowLink>
+				{data.source_url && <ArrowLink href={data.source_url}>{t('directory.source')}</ArrowLink>}
+			</div>
+		</article>
+	))}
+</div>
+
+<style>
+	.cards {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(290px, 100%), 1fr));
+		gap: var(--space-4);
+		margin-top: var(--space-2);
+	}
+	.card {
+		display: flex;
+		flex-direction: column;
+		gap: 14px;
+		padding: var(--space-6);
+		border-radius: var(--radius-xl);
+		background: var(--sheet);
+	}
+	.title {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-2) 10px;
+	}
+	h3 {
+		margin: 0;
+		font-family: var(--font-display);
+		font-size: 24px;
+		line-height: 1.25;
+		font-weight: 600;
+	}
+	p {
+		margin: 0;
+	}
+	dl {
+		display: grid;
+		grid-template-columns: auto minmax(0, 1fr);
+		gap: 4px var(--space-4);
+		margin: 0;
+		font-size: 15px;
+		line-height: 1.5;
+	}
+	dt {
+		color: var(--mute);
+	}
+	dd {
+		margin: 0;
+		overflow-wrap: anywhere;
+	}
+	dd a {
+		color: var(--ink);
+	}
+	.chips {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px;
+	}
+	.chip {
+		display: inline-flex;
+		align-items: center;
+		padding: 3px 11px;
+		border-radius: var(--radius-pill);
+		background: var(--paper);
+		font-size: 13px;
+		line-height: 1.4;
+		font-weight: 600;
+	}
+	.links {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0 var(--space-6);
+		margin-top: auto;
+	}
+</style>

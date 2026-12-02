@@ -1,0 +1,72 @@
+---
+title: 'Developers: Overview'
+description: A service that obeys the specification works with the Custos app. The specification is the authority.
+---
+
+import { ArrowLink, Badge, Grid, Links, Panel, Placeholder } from 'site-theme/components';
+
+<Placeholder text="[DIAGRAM PLACEHOLDER: The contract between the app and a service: discovery, sign-in, upload, stream, query.]" />
+
+## Levels
+
+<Grid>
+	<Panel>
+		### 1. Upload
+
+		Required. Discovery, sign-in, and upload of the map data file.
+	</Panel>
+	<Panel>
+		### 2. Stream
+
+		Optional. Messages from the service to the app.
+
+		<Badge kind="status" value="unstable" />
+	</Panel>
+	<Panel>
+		### 3. Query
+
+		Optional. Needs the stream. Questions and approvals.
+
+		<Badge kind="status" value="unstable" />
+	</Panel>
+</Grid>
+
+## Status of the specification
+
+<Badge kind="status" value="unstable" />
+
+At this stage the contract can change without notice. The app and a service must use the same revision.
+
+<Links>
+	<ArrowLink href="/developers/specification/">Specification</ArrowLink>
+	<ArrowLink href="/releases/">Release notes</ArrowLink>
+</Links>
+
+## Reading order
+
+1. First upload <Badge kind="wip" />
+2. [Specification](/developers/specification/)
+3. Login and identity providers <Badge kind="wip" />
+4. [Test with Custos](/developers/test/)
+5. Conformance checklist <Badge kind="wip" />
+6. [Document your service](/developers/document-your-service/)
+7. [List your service](/services/list/)
+
+## What the app does for you
+
+<Links>
+	<ArrowLink href="/guides/messages/">Messages on your screen</ArrowLink>
+	<ArrowLink href="/guides/ask/">Ask a question</ArrowLink>
+	<ArrowLink href="/guides/problems/">Fix a problem</ArrowLink>
+</Links>
+
+## Reference implementation
+
+<Badge kind="default" />
+
+The source of Optio and Server is in the repository. [NOTE ON THE AGPL LICENCE]
+
+<Links>
+	<ArrowLink href="/developers/reference-implementation/">Reference implementation</ArrowLink>
+	<ArrowLink href="/project/legal/">Licences and legal</ArrowLink>
+</Links>

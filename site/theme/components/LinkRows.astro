@@ -1,0 +1,21 @@
+---
+// A list of strips. `columns` puts the strips in a grid of columns.
+interface Props {
+	columns?: boolean;
+}
+const { columns = false } = Astro.props;
+---
+
+<div class:list={['rows', 'not-content', { columns }]}><slot /></div>
+
+<style>
+	.rows {
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
+	}
+	.columns {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+	}
+</style>

@@ -1,0 +1,84 @@
+---
+import TableOfContents from 'virtual:starlight/components/TableOfContents';
+import Icon from '../components/Icon.astro';
+import TocList from '../components/TocList.astro';
+
+const { toc } = Astro.locals.starlightRoute;
+---
+
+{toc && (
+	<>
+		<details class="toc-narrow">
+			<summary>{Astro.locals.t('tableOfContents.onThisPage')}<Icon name="down" /></summary>
+			<TocList items={toc.items} />
+		</details>
+		<div class="toc-wide"><TableOfContents /></div>
+	</>
+)}
+
+<style>
+	.toc-narrow {
+		border-radius: var(--radius-md);
+		background: var(--sheet);
+	}
+	.toc-narrow summary {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-3);
+		min-height: 52px;
+		padding: 0 18px;
+		font-weight: 700;
+		cursor: pointer;
+		list-style: none;
+	}
+	.toc-narrow summary::-webkit-details-marker {
+		display: none;
+	}
+	.toc-narrow[open] summary :global(.icon) {
+		transform: rotate(180deg);
+	}
+	.toc-narrow :global(ul) {
+		padding: 0 18px 12px;
+	}
+	.toc-wide {
+		display: none;
+	}
+	.toc-wide :global(h2) {
+		margin: 0;
+		padding-bottom: 6px;
+		font-family: var(--font-display);
+		font-size: 16px;
+		font-weight: 600;
+	}
+	:global(.toc-column) :global(ul) {
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	:global(.toc-column) :global(ul ul) {
+		padding-left: var(--space-3);
+	}
+	:global(.toc-column) :global(a) {
+		display: flex;
+		align-items: center;
+		min-height: var(--target);
+		padding: 0;
+		color: var(--mute);
+		font-size: 14.5px;
+		line-height: 1.35;
+		text-decoration: none;
+	}
+	:global(.toc-column) :global(a:hover),
+	:global(.toc-column) :global(a[aria-current='true']) {
+		color: var(--ink);
+	}
+	@media (min-width: 72rem) {
+		.toc-narrow {
+			display: none;
+		}
+		.toc-wide {
+			display: block;
+		}
+	}
+</style>

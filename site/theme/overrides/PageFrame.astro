@@ -1,0 +1,145 @@
+---
+// The frame of each page: the header, the side menu, the content, and the footer of the site.
+// The side menu is also the menu of a narrow screen. Starlight opens it as a popover.
+import MobileMenuFooter from 'virtual:starlight/components/MobileMenuFooter';
+import SectionLinks from '../components/SectionLinks.astro';
+import SiteFooter from '../components/SiteFooter.astro';
+
+const { hasSidebar } = Astro.locals.starlightRoute;
+const t = Astro.locals.t as (key: string) => string;
+---
+
+<div class="page">
+	<header class="header"><slot name="header" /></header>
+	<div class:list={['body', { docs: hasSidebar }]}>
+		<nav class="sidebar print:hidden" aria-label={Astro.locals.t('sidebarNav.accessibleLabel')}>
+			<sl-sidebar-pane popover="" id="starlight__sidebar" class="sidebar-pane">
+				<div class="sections"><SectionLinks /></div>
+				<slot name="sidebar" />
+				<div class="preferences"><MobileMenuFooter /></div>
+			</sl-sidebar-pane>
+		</nav>
+		<div class="main-frame"><slot /></div>
+	</div>
+	<SiteFooter />
+</div>
+
+<script>
+	// The menu of a narrow screen uses the popover API. On a wide screen, the side menu is a column
+	// of the page and has no popover attribute. While the menu is open, the content is inert.
+	class SidebarPane extends HTMLElement {
+		constructor() {
+			super();
+			const wide = matchMedia('(min-width: 50rem)');
+			const reset = () => {
+				this.popover = wide.matches ? null : 'auto';
+			};
+			reset();
+			wide.addEventListener('change', reset);
+			this.addEventListener('toggle', (event) => {
+				const open = (event as ToggleEvent).newState === 'open';
+				document.documentElement.toggleAttribute('data-menu-open', open);
+				document.querySelectorAll<HTMLElement>('.main-frame, .sl-skip-link').forEach((el) => {
+					el.toggleAttribute('inert', open);
+				});
+			});
+		}
+	}
+	customElements.define('sl-sidebar-pane', SidebarPane);
+</script>
+
+<style>
+	.page {
+		display: flex;
+		flex-direction: column;
+		min-height: 100vh;
+	}
+	.body {
+		flex: 1 0 auto;
+		box-sizing: border-box;
+		width: 100%;
+		max-width: var(--container-docs);
+		margin: 0 auto;
+		padding: var(--space-4) var(--gutter) var(--space-18);
+		display: flex;
+		align-items: flex-start;
+		gap: var(--space-10) var(--space-14);
+	}
+	.body:not(.docs) {
+		max-width: var(--container);
+		padding-top: 0;
+	}
+	.main-frame {
+		flex: 1 1 0;
+		min-width: 0;
+	}
+	.sidebar-pane {
+		box-sizing: border-box;
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+	}
+	.sections {
+		display: none;
+	}
+
+	@media (min-width: 50rem) {
+		.body:not(.docs) .sidebar {
+			display: none;
+		}
+		.docs .sidebar {
+			flex: 0 0 var(--side-menu);
+			position: sticky;
+			top: var(--space-4);
+			max-height: calc(100vh - 2 * var(--space-4));
+			overflow-y: auto;
+		}
+		.preferences {
+			display: none;
+		}
+	}
+
+	@media (max-width: 49.99rem) {
+		.body {
+			display: block;
+			padding-top: var(--space-2);
+			padding-bottom: var(--space-12);
+		}
+		.sidebar-pane:not(:popover-open) {
+			display: none;
+		}
+		.sidebar-pane {
+			position: fixed;
+			inset: 72px 12px auto 12px;
+			max-height: calc(100vh - 84px);
+			overflow-y: auto;
+			margin: 0;
+			padding: var(--space-4);
+			border: 0;
+			border-radius: var(--radius-xl);
+			background: var(--key);
+			box-shadow: var(--shadow-menu);
+			color: var(--ink);
+		}
+		.sections {
+			display: flex;
+			flex-direction: column;
+			order: 1;
+		}
+		.sections :global(a) {
+			padding: 0 var(--space-3);
+			border-radius: var(--radius-sm);
+			font-size: 16.5px;
+		}
+		.sections :global(.other) {
+			order: 1;
+		}
+		.preferences {
+			order: 3;
+			padding-top: var(--space-3);
+		}
+		.sidebar-pane > :global(*:not(.sections):not(.preferences)) {
+			order: 2;
+		}
+	}
+</style>

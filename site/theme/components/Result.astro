@@ -1,0 +1,43 @@
+---
+// One result: a title, one sentence (the slot), and an optional link.
+import ArrowLink from './ArrowLink.astro';
+
+interface Props {
+	title: string;
+	href?: string;
+	link?: string;
+}
+const { title, href, link } = Astro.props;
+---
+
+<div class="result">
+	<h3>{title}</h3>
+	<div class="text"><slot /></div>
+	{href && link && <ArrowLink href={href}>{link}</ArrowLink>}
+</div>
+
+<style>
+	.result {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 10px;
+	}
+	h3 {
+		display: flex;
+		align-items: center;
+		gap: var(--space-3);
+		margin: 0;
+		font-family: var(--font-display);
+		font-size: 22px;
+		line-height: 1.25;
+		font-weight: 600;
+	}
+	.text {
+		font-size: 16.5px;
+		color: var(--mute);
+	}
+	.text :global(p) {
+		margin: 0;
+	}
+</style>

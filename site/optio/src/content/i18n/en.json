@@ -1,0 +1,23 @@
+{
+	"site.line": "the service of your regiment",
+	"site.other": "Custos: the app on your PC",
+	"site.legal": "Optio is not made or endorsed by Siege Camp. Foxhole is a game by Siege Camp. A not-for-profit project.",
+	"nav.players": "Players",
+	"nav.regiments": "Regiments",
+	"nav.manage": "Manage your regiment",
+	"nav.run": "Run it yourself",
+	"nav.getCustos": "Get Custos",
+	"footer.features": "Features",
+	"footer.commands": "Discord commands",
+	"footer.players": "Players",
+	"footer.regiments": "Regiments",
+	"footer.manage": "Manage your regiment",
+	"footer.run": "Run it yourself",
+	"footer.releases": "Release notes",
+	"footer.privacy": "Privacy",
+	"footer.security": "Security",
+	"footer.licences": "Licences",
+	"footer.contribute": "Contribute",
+	"footer.github": "GitHub",
+	"footer.discord": "Discord [DISCORD LINK]"
+}

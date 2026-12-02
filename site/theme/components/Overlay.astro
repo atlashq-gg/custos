@@ -1,0 +1,66 @@
+---
+// A drawing of the overlay lines of the app, with the real texts of the app. The first line of a
+// message has the prompt ">"; each next line starts with two spaces.
+import type { OverlayLine } from '../schema.ts';
+
+interface Props {
+	lines: OverlayLine[];
+	/** Describes the drawing for a screen reader. */
+	label?: string;
+	/** Draws the lines with no frame, for a figure that has its own frame. */
+	bare?: boolean;
+}
+
+const { lines, label = Astro.locals.t('theme.overlay' as never), bare = false } = Astro.props;
+const normalized = lines.map((line) =>
+	typeof line === 'string' ? { text: line, tone: 'text', more: false } : { tone: 'text', more: false, ...line }
+);
+---
+
+<div class:list={['overlay', 'not-content', { bare }]} role="img" aria-label={label}>
+	{normalized.map(({ text, tone, more }) => (
+		<div class:list={[tone, { more }]}>{more ? text : `> ${text}`}</div>
+	))}
+</div>
+
+<style>
+	.overlay {
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+		padding: 18px 22px;
+		border-radius: var(--radius-md);
+		background: var(--frame);
+		font-family: var(--font-mono);
+		font-size: 15px;
+		line-height: 23px;
+		overflow-x: auto;
+		white-space: pre;
+	}
+	.bare {
+		padding: 0;
+		background: none;
+		border-radius: 0;
+	}
+	.text {
+		color: var(--overlay-text);
+		text-shadow: 0 0 8px rgba(0, 255, 65, 0.55), 0 1px 2px #000000;
+	}
+	.input {
+		color: var(--overlay-input);
+		text-shadow: 0 0 8px rgba(255, 176, 0, 0.5), 0 1px 2px #000000;
+	}
+	.error {
+		color: var(--overlay-error);
+		text-shadow: 0 0 8px rgba(255, 65, 65, 0.5), 0 1px 2px #000000;
+	}
+	.more {
+		padding-left: 2ch;
+	}
+	@media (max-width: 49.99rem) {
+		.overlay {
+			font-size: 12.5px;
+			line-height: 20px;
+		}
+	}
+</style>

@@ -1,0 +1,18 @@
+---
+import type { StarlightRouteData } from '@astrojs/starlight/route-data';
+
+type Items = NonNullable<StarlightRouteData['toc']>['items'];
+interface Props {
+	items: Items;
+}
+const { items } = Astro.props;
+---
+
+<ul>
+	{items.map((item) => (
+		<li>
+			<a href={`#${item.slug}`}>{item.text}</a>
+			{item.children.length > 0 && <Astro.self items={item.children} />}
+		</li>
+	))}
+</ul>

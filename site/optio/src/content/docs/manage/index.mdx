@@ -1,0 +1,66 @@
+---
+title: First setup
+description: 'An administrator of your regiment''s Discord server does this setup. Time for the setup: [TIME].'
+---
+
+import { ArrowLink, Links, Placeholder } from 'site-theme/components';
+
+## Checklist
+
+- [ ] Invite the two bots: the Optio bot and the records bot.
+- [ ] Copy the IDs of the roles that you will use.
+- [ ] Set who can upload, read, label, and set targets: `/custosadmin settings update`
+- [ ] Set who can ask Optio: `/optioadmin access add role:@R`
+- [ ] Set the moderator roles: `/optioadmin moderators add role:@R`
+- [ ] Set the limits for roles: `/optioadmin limit role role:@R [tokens]`
+- [ ] Check: one upload and one question.
+- [ ] Bring your members: send them the start page of Custos.
+
+<Links>
+	<ArrowLink href="/manage/records-access/">Access to the records</ArrowLink>
+	<ArrowLink href="/manage/optio-access/">Access to Optio</ArrowLink>
+	<ArrowLink href="/commands/">Discord commands</ArrowLink>
+	<ArrowLink href="https://custos.atlashq.gg/start/default-service/">Start here, on the Custos site</ArrowLink>
+</Links>
+
+## Filled settings example
+
+Copy this document, and change the IDs.
+
+```json
+{
+  "SchemaVersion": 1,
+  "Access": {
+    "ReportRoleIds": [],
+    "ReadRoleIds": ["111111111111111111"],
+    "LabelRoleIds": ["222222222222222222"],
+    "TargetRoleIds": ["222222222222222222"]
+  },
+  "Sharing": { "ReadGuildIds": ["333333333333333333"] },
+  "Leaderboard": { "Enabled": true }
+}
+```
+
+<Placeholder text="[SCREENSHOT PLACEHOLDER: The two bots in the member list, and the step that copies a role ID.]" />
+
+## Who can do what
+
+| Action | Member | Role holder | Moderator | Admin | Operator |
+|---|---|---|---|---|---|
+| Send map data | Yes, if no role is set | Yes | As a member | Yes | Not a role |
+| Read the stockpile records | No | Yes | As a member | Yes | Not a role |
+| Name a depot | No | Yes | As a member | Yes | Not a role |
+| Set stock targets and templates | No | Yes | As a member | Yes | Not a role |
+| Ask Optio | No | Yes | As a member | Yes | Not a role |
+| Time out a member | No | No | Yes | Yes | Not a role |
+| Change the regiment settings | No | No | No | Yes | Not a role |
+| Set the limits of roles and members | No | No | No | Yes | Not a role |
+| Set the token pool of the regiment | No | No | No | No | Yes |
+
+"Role holder" means a member with a role that an admin set for that action. "Not a role" means that the operator runs the service and is not a role in the regiment.
+
+<Links>
+	<ArrowLink href="/players/privacy/">Who can see what</ArrowLink>
+	<ArrowLink href="/manage/moderation/">Moderation</ArrowLink>
+	<ArrowLink href="/manage/limits/">Limits and usage</ArrowLink>
+</Links>

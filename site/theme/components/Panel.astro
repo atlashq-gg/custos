@@ -1,0 +1,29 @@
+---
+// A large surface with a padding, for example one panel for each OS on the download page.
+interface Props {
+	/** The heading level of the title. */
+	as?: 'section' | 'article' | 'div';
+}
+const { as: Tag = 'div' } = Astro.props;
+---
+
+<Tag class="panel"><slot /></Tag>
+
+<style>
+	.panel {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: var(--space-4);
+		padding: var(--space-7);
+		border-radius: var(--radius-2xl);
+		background: var(--sheet);
+	}
+	.panel > :global(*) {
+		margin: 0;
+	}
+	.panel :global(h2),
+	.panel :global(h3) {
+		margin: 0 !important;
+	}
+</style>

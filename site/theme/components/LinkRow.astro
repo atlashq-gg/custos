@@ -1,0 +1,90 @@
+---
+// A strip: one row with a title, one sentence, and an arrow circle. The whole row is the link.
+import Badge from './Badge.astro';
+import Icon from './Icon.astro';
+import { isExternal } from '../utils.ts';
+
+interface Props {
+	href: string;
+	title: string;
+	/** Text next to the arrow, for example the name of the target page. */
+	action?: string;
+	/** Shows the label "Default service" next to the title. */
+	defaultService?: boolean;
+}
+
+const { href, title, action, defaultService = false } = Astro.props;
+---
+
+<a href={href} class="strip not-content">
+	<span class="text">
+		<span class="title">{title}{defaultService && <Badge kind="default" />}</span>
+		{Astro.slots.has('default') && <span class="description"><slot /></span>}
+	</span>
+	<span class="action">
+		{action}
+		<span class="go"><Icon name={isExternal(href) ? 'external' : 'right'} /></span>
+	</span>
+</a>
+
+<style>
+	.strip {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 10px 32px;
+		padding: 18px 18px 18px 28px;
+		border-radius: 22px;
+		background: var(--sheet);
+		color: var(--ink);
+		text-decoration: none;
+	}
+	.text {
+		flex: 1 1 320px;
+		min-width: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+	}
+	.title {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 10px;
+		font-size: 18.5px;
+		line-height: 1.35;
+		font-weight: 700;
+	}
+	.description {
+		font-size: 15.5px;
+		line-height: 1.45;
+		color: var(--mute);
+	}
+	.description :global(p) {
+		margin: 0;
+	}
+	.action {
+		display: inline-flex;
+		align-items: center;
+		gap: 14px;
+		margin-left: auto;
+		font-size: 15px;
+		font-weight: 600;
+	}
+	.go {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		flex: none;
+		width: var(--target);
+		height: var(--target);
+		border-radius: var(--radius-pill);
+		background: var(--lion);
+		color: var(--ink);
+	}
+	.strip:hover .go {
+		background: var(--cta);
+		color: var(--on-cta);
+	}
+</style>
