@@ -1,0 +1,60 @@
+---
+// A badge: the label "Default service", a feature badge, a status mark, or the WIP mark.
+// Each badge has a word, so that the color never carries the meaning alone.
+interface Props {
+	kind: 'default' | 'needs' | 'status' | 'wip';
+	/** The feature for `needs`, the status for `status`. */
+	value?: 'events' | 'questions' | 'experimental' | 'unstable' | 'untested';
+}
+
+const { kind, value } = Astro.props;
+const t = Astro.locals.t as (key: string) => string;
+const text = {
+	default: () => t('theme.defaultService'),
+	needs: () => t(`theme.needs.${value}`),
+	status: () => t(`theme.status.${value}`),
+	wip: () => t('theme.wip'),
+}[kind]();
+---
+
+<span class:list={['badge', kind]}>{kind === 'status' && <span class="dot" aria-hidden="true" />}{text}</span>
+
+<style>
+	.badge {
+		display: inline-flex;
+		align-items: center;
+		gap: 7px;
+		padding: 4px 12px;
+		border-radius: var(--radius-pill);
+		font-family: var(--font-body);
+		font-size: 13px;
+		line-height: 1.4;
+		font-weight: 700;
+		white-space: nowrap;
+	}
+	.default {
+		background: var(--green);
+		color: var(--on-green);
+	}
+	.needs {
+		background: var(--lion);
+		color: var(--ink);
+	}
+	.status {
+		box-shadow: inset 0 0 0 1.5px var(--cta);
+		color: var(--ink);
+	}
+	.wip {
+		padding: 2px 9px;
+		background: var(--sheet-soft);
+		color: var(--ink);
+		font-size: 12px;
+	}
+	.dot {
+		flex: none;
+		width: 8px;
+		height: 8px;
+		border-radius: var(--radius-pill);
+		background: var(--cta);
+	}
+</style>

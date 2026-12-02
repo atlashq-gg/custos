@@ -1,0 +1,18 @@
+# Entry 1 of the directory: the default service of the app. Each other service adds one file like
+# this one with a pull request. The fields are in src/directory.ts.
+name: Optio
+service_url: https://optio.atlashq.gg
+documentation_url: https://optio.atlashq.gg/players/
+summary: The service of this project.
+operator: "[OPERATOR]"
+contact: "[CONTACT]"
+access: invite
+access_note: Supported regiments only.
+features: [upload, stream, query]
+privacy_url: https://optio.atlashq.gg/players/privacy/
+custos_tested: "[CUSTOS VERSION]"
+based_on: optio
+added: 2026-12-02
+source_url: https://github.com/atlashq-gg/custos/tree/main/optio
+license: AGPL-3.0-or-later
+default: true

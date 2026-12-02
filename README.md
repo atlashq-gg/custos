@@ -14,6 +14,7 @@ Each project is a folder at the root ([ADR 0002](docs/adr/0002-monorepo-with-pro
 | `custos/` | The tray application. | Rust, Tauri | MIT |
 | `optio/` | The service that Custos calls. It implements the specification and relays to the domain services. | .NET 10 | AGPL-3.0-or-later |
 | `server/` | The domain service of the guild records, behind Optio. | .NET 10 | AGPL-3.0-or-later |
+| `site/` | The documentation sites custos.atlashq.gg and optio.atlashq.gg. | Astro, Starlight | MIT |
 | `deploy/` | The deployment of the full system with Docker Compose, and the setup of Keycloak. It is not a project. | Docker Compose | Various ([deploy/README.md](deploy/README.md#license)) |
 | `docs/` | Documents and decisions that cross project lines. | | MIT |
 

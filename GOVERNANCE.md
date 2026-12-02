@@ -40,6 +40,7 @@ Discussions happen in GitHub issues and pull requests. A decision that does not 
 - The tag `custos-X.Y.Z` builds the AppImage, the installer script, and the Windows installer. It attests the three files and attaches them to a GitHub release.
 - The tag `server-X.Y.Z` publishes the container image `ghcr.io/atlashq-gg/custos-server`. Each push to `main` that changes the server publishes the tag `unstable`.
 - The tag `optio-X.Y.Z` publishes the container image `ghcr.io/atlashq-gg/custos-optio`. Each push to `main` that changes Optio publishes the tag `unstable`.
+- The tag `site-X.Y.Z` builds the two documentation sites in `site/`. It attests one archive of each site and attaches them to a GitHub release, which is never the latest release.
 - Before the Maintainer creates a tag `server-X.Y.Z` or `optio-X.Y.Z`, the last system tests on `main` must pass.
 
 ## Licenses

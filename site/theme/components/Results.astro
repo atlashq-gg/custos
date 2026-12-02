@@ -1,0 +1,35 @@
+---
+// The results of a home or tour page: a grid of <Result> items.
+interface Props {
+	/** Shows a number circle before each title. */
+	numbered?: boolean;
+}
+const { numbered = false } = Astro.props;
+---
+
+<div class:list={['results', 'not-content', { numbered }]}><slot /></div>
+
+<style>
+	.results {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+		gap: var(--space-7) var(--space-12);
+		counter-reset: result;
+	}
+	.numbered :global(.result h3)::before {
+		counter-increment: result;
+		content: counter(result);
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		flex: none;
+		width: 36px;
+		height: 36px;
+		border-radius: var(--radius-pill);
+		background: var(--green);
+		color: var(--on-green);
+		font-size: 18px;
+		line-height: 1;
+		font-weight: 700;
+	}
+</style>

@@ -1,0 +1,12 @@
+# Changelog
+
+## Unreleased
+
+The first version of the two documentation sites: the shared theme, the site maps, and one sample page for each page type.
+
+- Two Astro and Starlight sites: `custos/` for custos.atlashq.gg and `optio/` for optio.atlashq.gg.
+- A shared Starlight plugin in `theme/` with the look of the design system "Custos and Optio sites": the header with the link to the other site, the side menu of the current section with the search field, the table of contents, the footer, the hero, and the components of the pages.
+- Each page of the site maps is in the sidebar. A page with no content shows as a WIP entry with no link.
+- English at the root paths. With more languages, a script selects the language of the reader.
+- The directory of services, with the entry of Optio.
+- A tag `site-X.Y.Z` attaches one archive of each site to a GitHub release.
