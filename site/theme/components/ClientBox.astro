@@ -1,0 +1,32 @@
+---
+// The client box of an Optio page for players: two sentences on the Custos app (the slot) and one
+// link to the paired guide on the Custos site.
+import ArrowLink from './ArrowLink.astro';
+
+interface Props {
+	href: string;
+	link: string;
+}
+const { href, link } = Astro.props;
+const t = Astro.locals.t as (key: string) => string;
+---
+
+<aside class="client-box not-content" aria-label={t('theme.clientBox.label')}>
+	<slot />
+	<ArrowLink href={href}>{link}</ArrowLink>
+</aside>
+
+<style>
+	.client-box {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: var(--space-2);
+		padding: 18px 22px;
+		border-radius: var(--radius-lg);
+		background: var(--sheet);
+	}
+	.client-box :global(p) {
+		margin: 0;
+	}
+</style>

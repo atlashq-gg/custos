@@ -1,0 +1,59 @@
+---
+title: Custos
+description: The stockpile report that writes itself.
+template: splash
+hero:
+  title: The stockpile report that writes itself.
+  tagline: Custos sends the map data of Foxhole to the service of your regiment while you play. It shows the answers above the game.
+  actions:
+    - text: Download Custos
+      link: /download/
+      variant: primary
+    - text: Start here
+      link: /start/default-service/
+      variant: minimal
+heroNotes:
+  - For Linux, and for Windows (experimental).
+  - Reads save files only. No code in the game. Open source. For the two factions. <a href="/guides/safety/">Is Custos safe?</a>
+heroFigure:
+  overlay:
+    - Uploaded 120kB
+    - Fort Barley Seaport, Main
+    - { text: Rifle crates +20 (40), more: true }
+    - { text: Basic Materials -400 (0), more: true }
+    - { text: '[Ctrl+Alt+K] for input. See /help.', tone: input }
+  caption: '[SCREENSHOT PLACEHOLDER: Foxhole, the top left corner of the screen.]'
+---
+
+import { Section, Results, Result, ArrowLink, Links, LinkRows, LinkRow } from 'site-theme/components';
+
+<Section title="While you play" id="while-you-play">
+  <Results numbered>
+    <Result title="It reports for you">Custos sends the map data file after it changes.</Result>
+    <Result title="You see your stock">Stock changes from your service show as lines above the game.</Result>
+    <Result title="You can ask">Push <kbd>Ctrl+Alt+K</kbd>, type a question, and read the answer.</Result>
+  </Results>
+
+  Steps 2 and 3 need a service that offers events and questions.
+
+  <Links>
+    <ArrowLink href="/features/">All features</ArrowLink>
+  </Links>
+</Section>
+
+<Section title="Where next?" id="where-next">
+  <LinkRows>
+    <LinkRow href="https://optio.atlashq.gg/players/access/" title="My regiment uses Optio" action="Get access, on the Optio site" defaultService>
+      Optio serves supported regiments only. For news on more regiments: Discord [DISCORD LINK].
+    </LinkRow>
+    <LinkRow href="/services/directory/" title="My regiment has its own service" action="Directory of services">
+      You need one address from your regiment.
+    </LinkRow>
+    <LinkRow href="/regiments/choose/" title="I lead a regiment" action="Choose a service">
+      Compare three ways to give your regiment a service.
+    </LinkRow>
+    <LinkRow href="/developers/" title="I write software" action="Developers">
+      Build a service to the specification, or work on Custos.
+    </LinkRow>
+  </LinkRows>
+</Section>

@@ -1,0 +1,111 @@
+---
+title: 'Start here: with the default service (Optio)'
+description: This path takes you to the first result with Optio, the default service of Custos.
+defaultService: true
+---
+
+import { Steps } from '@astrojs/starlight/components';
+import {
+	ArrowLink,
+	Badge,
+	Grid,
+	Links,
+	LinkRow,
+	LinkRows,
+	Overlay,
+	Panel,
+	Placeholder,
+} from 'site-theme/components';
+
+<Steps>
+
+1. ## Make sure that you have access
+
+   Optio serves supported regiments only. For news on more regiments: Discord [DISCORD LINK].
+
+   Your regiment must be a supported regiment, and you need the roles in its Discord server.
+
+   <Links>
+   	<ArrowLink href="https://optio.atlashq.gg/players/access/">Get access, on the Optio site</ArrowLink>
+   </Links>
+
+2. ## Install Custos
+
+   <Grid>
+   	<Panel>
+   		### Linux
+
+   		1. Download `install.sh` from the [Download](/download/) page.
+   		2. Run `sh install.sh`. It needs no root rights.
+   		3. Start Custos from the launcher.
+   	</Panel>
+   	<Panel>
+   		### Windows <Badge kind="status" value="experimental" />
+
+   		1. Download the installer from the [Download](/download/) page.
+   		2. Start the installer. It is not signed, so Windows shows "Windows protected your PC". Select **More info**, then **Run anyway**.
+   		3. Start Custos from the Start menu.
+   	</Panel>
+   </Grid>
+
+   <Links>
+   	<ArrowLink href="/guides/install/">Install, update, remove</ArrowLink>
+   	<ArrowLink href="/guides/requirements/">Does it run on my PC?</ArrowLink>
+   </Links>
+
+3. ## Sign in
+
+   Use **Sign in** in the tray menu. It opens the login page of Optio in the browser. After the login, the browser goes back to Custos. The browser can ask before it opens Custos.
+
+   <Placeholder text='[SCREENSHOT PLACEHOLDER: The sign-in page in the browser, then the overlay line "Signed in".]' />
+
+   <Links>
+   	<ArrowLink href="/guides/sign-in/">Sign in and out</ArrowLink>
+   </Links>
+
+4. ## Start the game
+
+   When the game starts, the overlay shows a countdown. At the end of the time, Custos watches the map for changes. The first upload comes after a change of the map data file.
+
+   <Overlay
+   	lines={[
+   		'Not watching the map yet (60 s)',
+   		'Watching the map for changes',
+   		'Uploaded 120kB',
+   	]}
+   />
+
+   <Links>
+   	<ArrowLink href="/guides/uploads/">What Custos sends, and when</ArrowLink>
+   	<ArrowLink href="/guides/overlay/">The overlay</ArrowLink>
+   </Links>
+
+5. ## Ask the first question <Badge kind="needs" value="questions" />
+
+   Push <kbd>Ctrl+Alt+K</kbd>, type a question, and push <kbd>Enter</kbd>. For example:
+
+   ```text
+   How many rifles do we have?
+   ```
+
+   <Links>
+   	<ArrowLink href="/guides/ask/">Ask a question</ArrowLink>
+   </Links>
+
+</Steps>
+
+## Use it with your regiment
+
+<LinkRows>
+	<LinkRow href="https://optio.atlashq.gg/players/" title="Players, on the Optio site">
+		Messages, questions, reminders, and limits.
+	</LinkRow>
+</LinkRows>
+
+## Other start path
+
+<LinkRows>
+	<LinkRow href="/start/your-service/" title="Start here: with your regiment's service">
+		Your regiment uses a different service.
+	</LinkRow>
+</LinkRows>

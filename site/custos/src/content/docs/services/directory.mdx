@@ -1,0 +1,22 @@
+---
+title: Directory
+description: Custos sends the map data to a service, and shows the events and the answers of that service. This directory lists the services that you can use.
+---
+
+import Directory from '../../../components/Directory.astro';
+import { LinkRow, LinkRows } from 'site-theme/components';
+
+:::note
+Other parties run the listed services. The project does not operate them and does not examine them. [Is Custos safe?](/guides/safety/)
+:::
+
+<Directory />
+
+<LinkRows columns>
+	<LinkRow href="/start/your-service/" title="Use a listed service">
+		Start here: with your regiment's service.
+	</LinkRow>
+	<LinkRow href="/services/list/" title="List your service">
+		One pull request adds one file. The Maintainer reviews each entry.
+	</LinkRow>
+</LinkRows>

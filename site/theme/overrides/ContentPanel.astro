@@ -1,0 +1,12 @@
+<div class="content-panel"><slot /></div>
+
+<style>
+	.content-panel {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-5);
+	}
+	.content-panel + .content-panel {
+		margin-top: var(--space-5);
+	}
+</style>
