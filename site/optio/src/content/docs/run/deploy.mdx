@@ -116,7 +116,7 @@ Each setting of a service is in the settings reference. This guide names the key
 	1. Copy `compose.yaml`, `.env.example`, and `nats/nats.conf` with the same layout.
 	2. Copy `.env.example` to `.env`, and put the passwords and the secrets in it. Do not commit the file `.env`.
 	3. In `compose.yaml`, replace the example values: the image tags, the URLs in `server-settings` and `optio-settings`, and the network of PostgreSQL.
-	4. Make a key for the grants: `openssl rand -base64 32`. Put it in `Optio__GrantKeys__0`, and keep a copy.
+	4. Make a key for the grants: `openssl rand -base64 32`. Put it in `OPTIO_GRANT_KEY` of the file `.env`, which Compose mounts as the secret `Optio__GrantKeys__0`. Keep a copy.
 	5. Make sure that the file is valid: `docker compose config --quiet`.
 
 	The Compose file sets these keys. The settings reference has the full list.
@@ -158,6 +158,12 @@ Each setting of a service is in the settings reference. This guide names the key
 	- Keycloak gets `/.well-known/custos-client` through the proxy, so the certificate must be valid for Keycloak.
 	- The stream at `/api/v1/stream` is a long response with Server-Sent Events. Turn off the buffer of the response for this path. Let a response run for longer than the lifetime of an access token.
 	- Give no public route to the other paths of the Server, and no route to the broker.
+
+	The Optio site shares the host of Optio, so the proxy must also serve the site files on this host. The Caddy example shows the host of Optio, the site files, and the host of the records.
+
+	<Links>
+		<ArrowLink href="https://github.com/atlashq-gg/custos/blob/main/site/README.md#serving">Caddy example, on GitHub</ArrowLink>
+	</Links>
 
 7. ### Start and check the system
 
