@@ -3,11 +3,10 @@ name: release-custos
 # A tag custos-X.Y.Z builds the AppImage, the installer script, and the Windows installer. It attests
 # the three files and attaches them to a GitHub release. The description of the release is the
 # section of the version in custos/CHANGELOG.md. A tag with a pre-release part, for example
-# custos-0.3.0-alpha.1, makes a pre-release, which is not the latest release. The tag also builds the
-# MSIX package and submits it to the Microsoft Store: a release to the public listing, a pre-release
-# to the package flight (docs/adr/0010-custos-for-windows-through-the-microsoft-store.md). A pull
-# request that changes the packages builds and tests them, with no attestation, no release, and no
-# submission.
+# custos-0.3.0-alpha.1, makes a pre-release, which is not the latest release. Each tag builds the
+# MSIX package, and a tag with no pre-release part submits it to the Microsoft Store
+# (docs/adr/0010-custos-for-windows-through-the-microsoft-store.md). A pull request that changes the
+# packages builds and tests them, with no attestation, no release, and no submission.
 on:
   push:
     tags: ["custos-[0-9]+.[0-9]+.[0-9]+", "custos-[0-9]+.[0-9]+.[0-9]+-*"]
@@ -53,13 +52,10 @@ jobs:
             exit 1
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
-          # The Store reserves the fourth part of the version, and each submission needs a higher
-          # version. The run number grows with each run, and X.Y never goes down.
-          if [ "$GITHUB_RUN_NUMBER" -gt 65535 ]; then
-            echo "The run number $GITHUB_RUN_NUMBER is too high for an MSIX version."
-            exit 1
-          fi
-          echo "msix_version=$(echo "$version" | cut -d. -f1-2).$GITHUB_RUN_NUMBER.0" >> "$GITHUB_OUTPUT"
+          # The Store refuses 0 in the first part of the version, and reserves the fourth part, which
+          # must be 0. Thus X.Y.Z becomes (X+1).Y.Z.0. A pre-release gets the version of its release.
+          IFS=. read -r major minor patch <<< "${version%%-*}"
+          echo "msix_version=$((major + 1)).$minor.$patch.0" >> "$GITHUB_OUTPUT"
 
       # A missing section in custos/CHANGELOG.md stops the release before the build.
       - name: Make sure that the changelog has the version
@@ -224,24 +220,24 @@ jobs:
           prerelease: ${{ contains(env.VERSION, '-') }}
           make_latest: ${{ !contains(env.VERSION, '-') }}
 
-  # The Store accepts an update only after the first submission in Partner Center. The CLI needs a
-  # Microsoft Entra app with access to Partner Center. The environment holds its secrets.
+  # Only a release goes to the Store, not a pre-release. The Store accepts an update only after the
+  # first submission in Partner Center. The CLI needs a Microsoft Entra app with access to Partner
+  # Center. The environment holds its secrets.
   store:
-    if: github.ref_type == 'tag'
+    if: github.ref_type == 'tag' && !contains(needs.version.outputs.version, '-')
     needs: [version, release]
     runs-on: ubuntu-24.04
     environment: microsoft-store
     env:
       VERSION: ${{ needs.version.outputs.version }}
       PRODUCT_ID: ${{ vars.MSSTORE_PRODUCT_ID }}
-      FLIGHT_ID: ${{ vars.MSSTORE_FLIGHT_ID }}
     steps:
       - name: Make sure that the Store variables are set
         env:
           IDENTITY_NAME: ${{ vars.MSSTORE_IDENTITY_NAME }}
         run: |
-          if [ -z "$IDENTITY_NAME" ] || [ -z "$PRODUCT_ID" ] || [ -z "$FLIGHT_ID" ]; then
-            echo "Set MSSTORE_IDENTITY_NAME, MSSTORE_PRODUCT_ID, and MSSTORE_FLIGHT_ID."
+          if [ -z "$IDENTITY_NAME" ] || [ -z "$PRODUCT_ID" ]; then
+            echo "Set MSSTORE_IDENTITY_NAME and MSSTORE_PRODUCT_ID."
             exit 1
           fi
 
@@ -262,12 +258,6 @@ jobs:
           msstore reconfigure --tenantId "$TENANT_ID" --sellerId "$SELLER_ID"
           --clientId "$CLIENT_ID" --clientSecret "$CLIENT_SECRET"
 
-      # A pre-release goes to the package flight, a release to the public listing.
       - name: Submit the MSIX package
-        run: |
-          flight=()
-          if [[ "$VERSION" == *-* ]]; then
-            flight=(--flightId "$FLIGHT_ID")
-          fi
-          msstore publish msix --inputFile "msix/Custos_${VERSION}_x64.msix" --appId "$PRODUCT_ID" \
-            "${flight[@]}"
+        run: >-
+          msstore publish msix --inputFile "msix/Custos_${VERSION}_x64.msix" --appId "$PRODUCT_ID"

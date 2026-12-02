@@ -18,8 +18,8 @@ The Windows installer of Custos is not signed. SmartScreen shows "Windows protec
 
 Custos for Windows goes to users through the Microsoft Store, as an MSIX package that Microsoft signs.
 
-- The tag of a release builds the MSIX package, and CI submits it to the Store. A release goes to the public listing. A pre-release goes to a package flight.
-- The version of the package is `X.Y.R.0`, with `R` the run number of the workflow. The Store reserves the fourth part, and each submission needs a higher version.
+- The tag of a release builds the MSIX package, and CI submits it to the public listing of the Store. A pre-release does not go to the Store.
+- The version of the package is `(X+1).Y.Z.0` for the version `X.Y.Z` of Custos. The Store refuses 0 in the first part, and reserves the fourth part. The offset stays after Custos 1.0, because a Store version must never go down.
 - The GitHub release keeps the NSIS installer, without a signature, for users who do not use the Store.
 - Partner Center holds the identity of the package. CI gets it from repository variables, and the credentials of the Store from the secrets of a GitHub environment.
 

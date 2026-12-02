@@ -1,10 +1,10 @@
 # Makes the MSIX package of Custos for the Microsoft Store. The package is not signed: the Store
 # signs it at certification.
 #
-#   build.ps1 -Version 0.4.123.0 -Executable custos.exe -Output Custos.msix `
+#   build.ps1 -Version 1.4.0.0 -Executable custos.exe -Output Custos.msix `
 #     -IdentityName <name> -Publisher CN=<id> -PublisherDisplayName <name>
 #
-# The Store reserves the fourth part of the version, so it must be 0.
+# The Store refuses 0 in the first part of the version, and reserves the fourth part, which must be 0.
 param(
     [Parameter(Mandatory)] [string] $Version,
     [Parameter(Mandatory)] [string] $Executable,
@@ -16,8 +16,8 @@ param(
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'sdk.ps1')
 
-if ($Version -notmatch '^\d+\.\d+\.\d+\.0$') {
-    throw "The MSIX version $Version is not X.Y.Z.0."
+if ($Version -notmatch '^[1-9]\d*\.\d+\.\d+\.0$') {
+    throw "The MSIX version $Version is not X.Y.Z.0 with X above 0."
 }
 
 $icons = Join-Path $PSScriptRoot '..\..\crates\custos-app\icons'

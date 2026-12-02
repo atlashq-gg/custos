@@ -57,7 +57,7 @@ Install Custos from the Microsoft Store. Microsoft signs the package, and the St
 3. Start Custos from the Start menu. At the first start, Custos writes the configuration file `%APPDATA%\custos\config.toml` with the default values and the paths of the user.
 4. Use **Sign in** in the tray menu.
 
-The Store gives a pre-release only to the testers of the package flight. To become a tester, ask the Maintainer.
+The Store has only the releases. A pre-release is only on GitHub.
 
 To install without the Store:
 

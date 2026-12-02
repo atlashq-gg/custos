@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- CI builds an MSIX package for Windows and submits it to the Microsoft Store, which signs it. A release goes to the public listing, and a pre-release to a package flight for testers. The GitHub release keeps the Windows installer, which is not signed.
+- CI builds an MSIX package for Windows and submits it to the Microsoft Store, which signs it. Only a release goes to the Store, not a pre-release. The GitHub release keeps the Windows installer, which is not signed.
 
 ## 0.4.0-alpha.2
 
