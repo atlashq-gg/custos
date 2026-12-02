@@ -1,0 +1,76 @@
+---
+interface Props {
+	/** Also shows the line of the site. */
+	line?: boolean;
+	size?: 'large' | 'small';
+}
+
+const { line = false, size = 'large' } = Astro.props;
+const { siteTitle, siteTitleHref } = Astro.locals.starlightRoute;
+---
+
+<a href={siteTitleHref} class:list={['wordmark', size]}>
+	<span class="mark" aria-hidden="true">&gt;</span>
+	<span class="name" translate="no">{siteTitle}</span>
+	{line && <span class="line">{Astro.locals.t('site.line' as never)}</span>}
+</a>
+
+<style>
+	.wordmark {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--space-3);
+		min-height: var(--target);
+		color: var(--ink);
+		text-decoration: none;
+	}
+	.mark {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		flex: none;
+		width: 32px;
+		height: 32px;
+		border-radius: var(--radius-pill);
+		background: var(--cta);
+		color: var(--on-cta);
+		font-family: var(--font-display);
+		font-size: 20px;
+		line-height: 1;
+		font-weight: 700;
+	}
+	.name {
+		font-family: var(--font-display);
+		font-size: 25px;
+		line-height: 1;
+		font-weight: 700;
+	}
+	.line {
+		font-size: 14px;
+		color: var(--mute);
+	}
+	.small {
+		gap: 10px;
+	}
+	.small .mark {
+		width: 26px;
+		height: 26px;
+		font-size: 16px;
+	}
+	.small .name {
+		font-size: 20px;
+	}
+	@media (max-width: 49.99rem) {
+		.line {
+			display: none;
+		}
+		.mark {
+			width: 28px;
+			height: 28px;
+			font-size: 18px;
+		}
+		.name {
+			font-size: 23px;
+		}
+	}
+</style>

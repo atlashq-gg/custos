@@ -1,0 +1,44 @@
+---
+title: '[ONE LINE: WHAT OPTIO GIVES A REGIMENT]'
+description: Optio is a service for the Custos app. Optio serves supported regiments only.
+template: splash
+hero:
+  title: '[ONE LINE: WHAT OPTIO GIVES A REGIMENT]'
+  tagline: Optio is a service for the Custos app. Optio serves supported regiments only.
+  actions:
+    - text: Get Custos
+      link: https://custos.atlashq.gg/download/
+      variant: primary
+    - text: Discord [DISCORD LINK]
+      link: '#discord-link'
+      variant: minimal
+heroNotes:
+  - 'Do you use Optio already? <a href="/players/">Go to Players</a>'
+heroFigure:
+  caption: '[SCREENSHOT PLACEHOLDER: The overlay with a low-stock alert, next to a Discord channel with a message from Optio.]'
+---
+
+import { ArrowLink, LinkRow, LinkRows, Links, Result, Results, Section } from 'site-theme/components';
+
+<Section title="What your regiment gets">
+	<Results>
+		<Result title="Stockpile records">One stock picture from the uploads of all members.</Result>
+		<Result title="Events and alerts">Stock changes and low stock, in the game.</Result>
+		<Result title="Answers and changes">Ask in plain language. Each change needs an approval.</Result>
+		<Result title="Controls">Roles, limits, moderation, sharing with allies.</Result>
+	</Results>
+	<Links>
+		<ArrowLink href="/features/">All features</ArrowLink>
+	</Links>
+</Section>
+
+<Section title="Where next?">
+	<LinkRows>
+		<LinkRow href="/players/" title="I am a player" action="Players">Access, messages, questions, reminders.</LinkRow>
+		<LinkRow href="/regiments/" title="I lead a regiment" action="What your regiment gets">Results, controls, and how to get Optio.</LinkRow>
+		<LinkRow href="/manage/" title="I manage the tools of my regiment" action="First setup">Setup, access, limits, moderation.</LinkRow>
+		<LinkRow href="/run/" title="I want to run Optio" action="Run it yourself">Parts, limits, and the deploy guide.</LinkRow>
+	</LinkRows>
+</Section>
+
+Reads save files only. No code in the game. Open source. For the two factions. [Is Custos safe?, on the Custos site](https://custos.atlashq.gg/guides/safety/)

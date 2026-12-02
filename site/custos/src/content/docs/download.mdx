@@ -1,0 +1,50 @@
+---
+title: Download Custos
+description: Custos is a tray application for Linux and Windows.
+template: splash
+---
+
+import { Grid, Panel, Badge, Links, ArrowLink } from 'site-theme/components';
+import { LinkButton } from '@astrojs/starlight/components';
+
+<Grid>
+  <Panel as="section">
+    ## Linux
+
+    <LinkButton href="https://github.com/atlashq-gg/custos/releases/latest/download/install.sh" variant="primary">Download for Linux</LinkButton>
+
+    [FILE NAME, SIZE, AND VERSION FROM THE RELEASE DATA]
+
+    1. Download `install.sh`.
+    2. Run `sh install.sh`. It needs no root rights.
+    3. Start Custos from the launcher.
+  </Panel>
+  <Panel as="section">
+    ## Windows <Badge kind="status" value="experimental" />
+
+    <LinkButton href="https://github.com/atlashq-gg/custos/releases/latest" variant="secondary">Download for Windows</LinkButton>
+
+    [FILE NAME, SIZE, AND VERSION FROM THE RELEASE DATA]
+
+    1. Download the installer.
+    2. Start the installer. It is not signed, so Windows shows "Windows protected your PC".
+    3. Start Custos from the Start menu.
+  </Panel>
+</Grid>
+
+## Make sure that a file is genuine
+
+CI attests each file. To make sure that the CI of the repository built a file, run this command. The command needs a GitHub login.
+
+```sh
+gh attestation verify <file> --repo atlashq-gg/custos
+```
+
+## After the download
+
+<Links>
+  <ArrowLink href="/start/default-service/">Start here</ArrowLink>
+  <ArrowLink href="/guides/install/">Install, update, remove</ArrowLink>
+  <ArrowLink href="/guides/requirements/">Does it run on my PC?</ArrowLink>
+  <ArrowLink href="/releases/">Release notes</ArrowLink>
+</Links>

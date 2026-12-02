@@ -1,0 +1,141 @@
+name: site
+
+# Tests and builds the two documentation sites in site/.
+#
+#   pull request, push to main -> test the theme, check the types, build the two sites
+#   push of site-X.Y.Z         -> also pack each site, attest the archives, and attach them to a
+#                                 GitHub release. A pre-release part makes a pre-release.
+#
+# A site release is never the latest release of the repository: the download page of the Custos
+# site links to the latest release, which must stay a release of Custos.
+#
+# GitHub does not apply the paths filter to a tag push, so each site-* tag runs this workflow.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+    paths:
+      - "site/**"
+      - ".github/workflows/site.yml"
+  push:
+    branches: [main]
+    tags: ["site-[0-9]+.[0-9]+.[0-9]+", "site-[0-9]+.[0-9]+.[0-9]+-*"]
+    paths:
+      - "site/**"
+      - ".github/workflows/site.yml"
+
+# A new push to a pull request cancels the run in progress for it. Closing or merging the pull
+# request does the same: the run for the event "closed" cancels the run in progress, and skips its
+# jobs.
+concurrency:
+  group: site-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: site
+
+jobs:
+  build:
+    if: github.event.action != 'closed'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: site/.nvmrc
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+
+      - name: Check the version
+        id: version
+        run: |
+          version=$(node -p "require('./package.json').version")
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "${GITHUB_REF_NAME#site-}" != "$version" ]; then
+            echo "The tag $GITHUB_REF_NAME is not the version $version in site/package.json."
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      # A missing section in site/CHANGELOG.md stops the release before the build.
+      - name: Make sure that the changelog has the version
+        if: github.ref_type == 'tag'
+        working-directory: .
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: .github/scripts/release-notes.sh site/CHANGELOG.md "$VERSION" "$RUNNER_TEMP/notes.md"
+
+      - run: npm ci
+      - run: npm test
+      - run: npm run check
+      - run: npm run build
+
+      # The sites share their host with the services. They load no script and no font from a third
+      # party.
+      - name: Make sure that the sites load nothing from a third party
+        run: |
+          if grep -rlE '<script[^>]+src="https?://|fonts\.(googleapis|gstatic)\.com' custos/dist optio/dist; then
+            echo "A page loads a file from a third party."
+            exit 1
+          fi
+
+      - name: Pack the sites
+        if: github.ref_type == 'tag'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/release"
+          for name in custos optio; do
+            tar -czf "$RUNNER_TEMP/release/$name-site-$VERSION.tar.gz" -C "$name/dist" .
+          done
+          ls -l "$RUNNER_TEMP/release"
+
+      - uses: actions/upload-artifact@v6
+        if: github.ref_type == 'tag'
+        with:
+          name: sites
+          path: ${{ runner.temp }}/release/*
+          if-no-files-found: error
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    env:
+      VERSION: ${{ needs.build.outputs.version }}
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: sites
+          path: dist
+
+      - name: Extract the release notes
+        run: .github/scripts/release-notes.sh site/CHANGELOG.md "$VERSION" "$RUNNER_TEMP/notes.md"
+
+      # An operator examines an archive with: gh attestation verify <file> --repo atlashq-gg/custos
+      - uses: actions/attest@v4
+        with:
+          subject-path: dist/*
+
+      - uses: softprops/action-gh-release@v3
+        with:
+          name: Sites ${{ env.VERSION }}
+          body_path: ${{ runner.temp }}/notes.md
+          files: dist/*
+          prerelease: ${{ contains(env.VERSION, '-') }}
+          make_latest: false

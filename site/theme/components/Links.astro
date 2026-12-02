@@ -1,0 +1,17 @@
+---
+// A row of arrow links, for example the related pages at the end of a section.
+---
+
+<div class="links not-content"><slot /></div>
+
+<style>
+	.links {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0 var(--space-7);
+	}
+	.links :global(p) {
+		display: contents;
+	}
+</style>
