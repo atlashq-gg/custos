@@ -227,8 +227,7 @@ internal sealed partial class ScheduleReplies(
                 text.Append(", ").Append(outcome);
         }
         List<string> names = [];
-        var list = row.TargetList();
-        foreach (var target in list.Count == 0 ? [new(ScheduleTargetKind.Direct)] : list)
+        foreach (var target in ScheduleTarget.OfRun(row.Kind, row.TargetList()))
         {
             names.Add(
                 await targets.DescribeAsync(
@@ -239,7 +238,11 @@ internal sealed partial class ScheduleReplies(
                 )
             );
         }
-        text.Append(owner ? "\nTargets of the owner: " : "\nTargets: ").AppendJoin("; ", names);
+        // A scheduled query has no targets (#212).
+        if (names.Count > 0)
+        {
+            text.Append(owner ? "\nTargets of the owner: " : "\nTargets: ").AppendJoin("; ", names);
+        }
         if (row.ApprovedTools.Length > 0)
             text.Append("\nApproved tools: ").AppendJoin(", ", row.ApprovedTools);
         return MessageTargets.DiscordText(text.ToString());

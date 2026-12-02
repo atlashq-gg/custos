@@ -203,9 +203,13 @@ internal static class DiscordTools
 
     internal sealed class DirectMe(IDiscordMessenger discord) : IInternalTool
     {
+        public const string Name = "discord_dm_me";
+
+        public const string ModelName = $"{InternalToolSource.Service}_{Name}";
+
         public CatalogTool Tool { get; } =
             new(
-                "discord_dm_me",
+                Name,
                 "Send me a direct message",
                 "Sends a direct message from the bot of Optio to the user who asks. It cannot "
                     + "send a direct message to another user.",

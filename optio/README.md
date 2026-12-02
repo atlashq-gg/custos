@@ -196,20 +196,14 @@ The run of a scheduled query asks its question for the owner, with the [grant](#
 
 1. Optio examines the membership, the query roles, and the token limits of the owner, as for a query. A refusal stops the run, and the owner gets a direct message with the cause.
 2. Optio refreshes the grant of the owner. With no grant, the run stops with no message.
-3. The model gets the question, the read tools, and only the write tools that the owner approved. The system prompt tells the model that the owner is not present. The run has the budget of one part of a query.
+3. The model gets the question, the read tools, `optio_discord_dm_me`, and only the write tools that the owner approved. The system prompt tells the model that the owner is not present, and that only a message tool sends a message. The run has the budget of one part of a query.
 4. An approved write tool runs with no question. The ID rule applies to it. A write tool that the schedule does not hold gets a tool error. Thus a scheduled run can never make a schedule.
-5. Optio sends the answer to each target of the schedule, as for a reminder. The token use counts in the limits of the owner.
+5. Optio sends the answer of the model to nobody ([#212](https://github.com/atlashq-gg/custos/issues/212)). The token use counts in the limits of the owner.
 
-| Target | Text |
-|---|---|
-| A direct message to the owner | `Scheduled query: <question>` and the answer on the next line |
-| A text channel or a public thread | `Scheduled query from @owner: <roles> <question>` and the answer on the next line |
-| The stream of the owner | `Scheduled action: <answer>` |
-| The stream of another member, or of each member | `Scheduled action from <name>: <answer>` |
-
-- A Discord message has at most 2000 characters, and a stream message at most 500. Optio cuts a longer text.
-- A run with no answer sends the owner a direct message with the cause: a failure of the model, the time, or the authorization server.
-- The outcome is that of the delivery, or `refused` (the access or the limits), `no_grant`, `failed`, or `result_unknown` (a write call failed, so the result of the change is not known).
+- A scheduled query sends a message only with a message tool: `optio_discord_dm_me`, `optio_discord_send_message`, or `optio_stream_notify`. The model sends a message only when the question asks for one, and each condition of the question is true. Thus a question such as "Send me a direct message if a stockpile holds fewer than 10 rifles" sends nothing while each stockpile holds 10 rifles or more.
+- `optio_discord_dm_me` is always available to a run, also when the owner did not approve it. Thus the model can tell the owner of a problem, for example a failed tool.
+- A run that fails sends the owner a direct message with the cause: a failure of the model, the time, or the authorization server.
+- The outcome is `ok` (also with no message), `refused` (the access or the limits), `no_grant`, `failed`, `timeout`, or `result_unknown` (a write call failed, so the result of the change is not known).
 - A scheduled run stores no conversation. It does not count as the open query of the owner.
 
 ### Schedule tools
@@ -218,15 +212,15 @@ A user makes, lists, and cancels the own schedules in a query, with the internal
 
 | Tool | Kind | Content |
 |---|---|---|
-| `optio_schedule_create` | write | A schedule: its kind, its text or question, its first run, its repeat, its targets, and the approved tools of a scheduled query. |
+| `optio_schedule_create` | write | A schedule: its kind, its text or question, its first run, its repeat, the targets of a reminder, and the approved tools of a scheduled query. |
 | `optio_schedule_list` | read | The active schedules of the user in the guild, by the next run, with their IDs. |
 | `optio_schedule_cancel` | write | Cancels an active schedule of the user. |
 
 - The kind is `reminder` (the default) or `query`.
 - The first run is a local date and time with no offset. Its zone is the argument `time_zone`, else the `time_zone` of the query request, else UTC.
-- A schedule has at most 5 targets. With no target, Optio sends a direct message to the user.
+- A reminder has at most 5 targets. With no target, Optio sends a direct message to the user.
 - The arguments of each target are fixed: the channel or the public thread, the roles, silent or not, the member, or the guild. At a run, the model does not choose them.
-- The question before a create shows the text, the first run in the time zone of the user who asks, the repeat, and the name of each target. The question before a cancel shows the text of the schedule.
+- The question before a create shows the text, the first run in the time zone of the user who asks, the repeat, and the name of each target of a reminder. The question before a cancel shows the text of the schedule.
 - Each channel, role, member, and schedule ID must come from a tool result of the query, also in a target.
 - The create examines the permissions of each target after the user accepts. The run examines them again.
 - A user cancels only the own schedules.
@@ -234,6 +228,7 @@ A user makes, lists, and cancels the own schedules in a query, with the internal
 A scheduled query has these rules:
 
 - The user approves its write tools by name, at most 10. A run calls an approved tool with no question. A write tool of a service is approvable, and so are `optio_discord_dm_me`, `optio_discord_send_message`, `optio_stream_notify`, and `optio_schedule_cancel`. Thus a scheduled run can cancel a schedule, but it cannot make one.
+- A scheduled query has no targets. A create with targets fails. To send the result to a channel or a stream, approve `optio_discord_send_message` or `optio_stream_notify`, and tell in the question what to send, where, and when.
 - Each approved tool must be a write tool in the tool list of the user when the user makes the schedule. A tool in `HiddenTools` is not in that list.
 - The question before a create starts with `Scheduled query`, and ends with the status text of each approved tool.
 - A scheduled query needs the [grant](#grant) of the user. With no grant, the create fails after the user accepts, and Optio sends the link of the grant to the user in a direct message.
@@ -453,7 +448,7 @@ dotnet test Optio.Tests --filter TestCategory=Evaluation
 
 The repository holds the set of the server: [evaluation/custos.json](evaluation/custos.json). A test of the server makes sure that its card and its tools are equal to those of the server. [evaluation/optio.json](evaluation/optio.json) holds the cases of the internal tools that need no domain service. A case that needs the tools of a service, for example a scheduled query about the stockpiles, is in the set of that service, because each set gives the model only its own services. A set with other services stays with the operator.
 
-The model gets the system prompt, the tools, and the call of the current time after the question, as in a query. A case can name an internal tool as `optio_{tool}`. The system prompt is the example [docs/system-prompt.example.txt](docs/system-prompt.example.txt), or `Optio__SystemPrompt`. The other options also come from the environment, for example `Optio__ModelId` and `Optio__ModelEffort`.
+The model gets the system prompt, the tools, and the call of the current time after the question, as in a query. A case can name an internal tool as `optio_{tool}`. A further test runs whole scheduled queries with fake tools of Custos, and makes sure that a run sends a direct message only when its question asks for one. The system prompt is the example [docs/system-prompt.example.txt](docs/system-prompt.example.txt), or `Optio__SystemPrompt`. The other options also come from the environment, for example `Optio__ModelId` and `Optio__ModelEffort`.
 
 | Member | Content |
 |---|---|
@@ -461,7 +456,7 @@ The model gets the system prompt, the tools, and the call of the current time af
 | `hidden_tools` | As `HiddenTools` in the configuration. |
 | `operator_text` | As `OperatorText` in the configuration. Optional. |
 | `cases` | Each case: `question`, and `tools`, the tools that the model can call first, as `{service}_{tool}`. A case passes when the first turn of the model calls one tool or more, and only tools of the list. With an empty list, the model must answer with no tool call. |
-| `cases[].approved` | Optional. With it, the case is a run of a [scheduled query](#schedules): the system prompt of a scheduled run, the read tools, and only these write tools. An empty list approves no write tool. |
+| `cases[].approved` | Optional. With it, the case is a run of a [scheduled query](#schedules): the system prompt of a scheduled run, the read tools, `optio_discord_dm_me`, and only these write tools. An empty list approves no other write tool. |
 
 ## Container
 

@@ -54,7 +54,21 @@ public sealed record ScheduleTarget(
     ulong[]? RoleIds = null,
     bool Silent = false,
     ulong? UserId = null
-);
+)
+{
+    private static readonly ScheduleTarget[] Owner = [new(ScheduleTargetKind.Direct)];
+
+    /// <summary>The targets of a run of a schedule of <paramref name="kind"/>. A reminder with no
+    /// target goes to its owner in a direct message. A scheduled query sends no answer, so it has
+    /// no target (#212): a row of an older version can still hold some.</summary>
+    internal static IReadOnlyList<ScheduleTarget> OfRun(
+        ScheduleKind kind,
+        IReadOnlyList<ScheduleTarget> targets
+    ) =>
+        kind == ScheduleKind.Query ? []
+        : targets.Count == 0 ? Owner
+        : targets;
+}
 
 /// <summary>A schedule of a member in a guild (#141).</summary>
 public sealed class ScheduleRow

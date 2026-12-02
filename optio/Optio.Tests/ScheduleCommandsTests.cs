@@ -95,6 +95,25 @@ public sealed class ScheduleCommandsTests : IDisposable
         }
     }
 
+    [Test]
+    public async Task View_of_a_scheduled_query_shows_no_target_also_from_an_older_version()
+    {
+        var id = await CreateAsync(
+            Reader,
+            "Rifles?",
+            [new(ScheduleTargetKind.Channel, ChannelId: FakeMessenger.General)],
+            ScheduleKind.Query
+        );
+
+        var view = await _replies.OwnerViewAsync(Guild, Reader, id, default);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(view, Does.StartWith($"Schedule `{id}`: query, active."));
+            Assert.That(view, Does.Not.Contain("Targets"));
+        }
+    }
+
     [TestCase("SHIRTS", "Bring shirts")]
     [TestCase("gener", "To the channel")]
     [TestCase("readers", "To the role")]
@@ -247,11 +266,13 @@ public sealed class ScheduleCommandsTests : IDisposable
         }
     }
 
-    /// <summary>Makes a reminder of <paramref name="user"/> tomorrow, and gives its ID.</summary>
+    /// <summary>Makes a schedule of <paramref name="user"/> tomorrow, a reminder by default, and
+    /// gives its ID.</summary>
     private async Task<string> CreateAsync(
         ulong user,
         string text,
-        IReadOnlyList<ScheduleTarget>? targets = null
+        IReadOnlyList<ScheduleTarget>? targets = null,
+        ScheduleKind kind = ScheduleKind.Reminder
     )
     {
         await using var scope = _factory.Services.CreateAsyncScope();
@@ -261,7 +282,7 @@ public sealed class ScheduleCommandsTests : IDisposable
                 new NewSchedule(
                     Guild,
                     user,
-                    ScheduleKind.Reminder,
+                    kind,
                     text,
                     _factory.Time.GetUtcNow().AddDays(1),
                     ScheduleRepeat.None,

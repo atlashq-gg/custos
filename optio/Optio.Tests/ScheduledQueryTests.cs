@@ -13,7 +13,7 @@ using Optio.Tests.Infrastructure;
 namespace Optio.Tests;
 
 /// <summary>The run of a scheduled query: the checks, the refresh of the grant, the harness with
-/// the approved tools, and the delivery of the answer. Needs Docker for PostgreSQL.</summary>
+/// the approved tools, and no delivery of the answer (#212). Needs Docker for PostgreSQL.</summary>
 [FixtureLifeCycle(LifeCycle.InstancePerTestCase)]
 public sealed class ScheduledQueryTests : IDisposable
 {
@@ -60,7 +60,7 @@ public sealed class ScheduledQueryTests : IDisposable
     public void Dispose() => _factory.Dispose();
 
     [Test]
-    public async Task Answer_goes_to_each_target_with_the_question_in_Discord_only()
+    public async Task Answer_goes_to_no_target_also_when_an_older_schedule_holds_some()
     {
         await GrantAsync();
         _factory.Model.Turns.Enqueue(FakeModel.Answer("We have 40 rifles."));
@@ -71,39 +71,15 @@ public sealed class ScheduledQueryTests : IDisposable
                 new(ScheduleTargetKind.Direct),
                 new(ScheduleTargetKind.Channel, ChannelId: FakeMessenger.General),
                 new(ScheduleTargetKind.StreamUser, UserId: Reader),
-                new(ScheduleTargetKind.StreamUser, UserId: Owner),
             ]
         );
 
         using (Assert.EnterMultipleScope())
         {
             Assert.That(outcome, Is.EqualTo("ok"));
-            Assert.That(
-                _discord.Direct.Single().Content,
-                Is.EqualTo($"Scheduled query: {Question}\nWe have 40 rifles.")
-            );
-            Assert.That(
-                _discord.Sent.Single().Content,
-                Is.EqualTo($"Scheduled query from <@{Reader}>: {Question}\nWe have 40 rifles.")
-            );
-            Assert.That(
-                _stream.Published.Select(p => (p.User, p.Text, p.Reference)),
-                Is.EqualTo(
-                    new[]
-                    {
-                        (
-                            (ulong?)Reader,
-                            "Scheduled action: We have 40 rifles.",
-                            (string?)"schedule:q1"
-                        ),
-                        (
-                            (ulong?)Owner,
-                            "Scheduled action from Rea: We have 40 rifles.",
-                            "schedule:q1"
-                        ),
-                    }
-                )
-            );
+            Assert.That(_discord.Direct, Is.Empty);
+            Assert.That(_discord.Sent, Is.Empty);
+            Assert.That(_stream.Published, Is.Empty);
         }
     }
 
@@ -150,7 +126,7 @@ public sealed class ScheduledQueryTests : IDisposable
             Assert.That(outcome, Is.EqualTo("ok"));
             Assert.That(write.Call.Name, Is.EqualTo("set_structure_label"));
             Assert.That(user.AccessToken, Is.EqualTo("refreshed"));
-            Assert.That(_discord.Direct.Single().Content, Does.EndWith("\nDone."));
+            Assert.That(_discord.Direct, Is.Empty);
         }
     }
 
