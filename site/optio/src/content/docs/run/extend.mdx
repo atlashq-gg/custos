@@ -1,0 +1,71 @@
+---
+title: Extend
+description: Add an MCP service to the questions of Optio, or add a producer that sends events to the stream.
+---
+
+import { ArrowLink, Links } from 'site-theme/components';
+
+## Add an MCP service
+
+Optio answers a question with the tools of its MCP services. The Server is the first service. Each other service needs no code change in Optio.
+
+1. In the realm, make a read scope and a write scope for the service. Each scope needs an **Audience** mapper for the public URL of the service. Each scope that the service needs must also put `discord_id` in the access token.
+2. On the tab **Client scopes** of the client `optio`, add the two scopes as **Optional**. If a scope is **Default** there, change it to **Optional**.
+3. Add an item to `McpServices`.
+4. Restart Optio.
+5. Ask each user to give the grant again. A new service needs a new grant for the scheduled questions.
+6. Run the evaluation set with the new tools.
+
+Each item of `McpServices` has these members:
+
+| Member | Content |
+|---|---|
+| `Name` | Lowercase letters and digits, 16 at most, and not `optio`. |
+| `Url` | The MCP endpoint of the service. |
+| `ReadScope` | The scope for the read tools. |
+| `WriteScope` | Optional. Without it, the question uses no write tool of the service. |
+| `Title` | Optional. A display name. |
+| `Card` | Optional. A text that replaces the card that the service gives. |
+
+Optio gets a token of the user for each service by token exchange. The service decides the access to its own data. Optio treats a tool that the service does not mark read-only as a write tool, and asks the user to approve each call of it.
+
+Use `OperatorText` to explain how the records of the services relate. Use `HiddenTools` to remove a tool.
+
+<Links>
+	<ArrowLink href="/run/configure/">Configure</ArrowLink>
+	<ArrowLink href="/run/operator/">Operator controls</ArrowLink>
+</Links>
+
+## Add an event producer
+
+A producer is a domain service that sends events to Optio. The events go to the stream of Custos. A producer can use any language. It needs no MCP endpoint and no token for Optio.
+
+1. Select a source name. Use lowercase letters, digits, and `-`.
+2. In the NATS configuration, add a user for the producer. The user can publish below `events.<source>.>`, and can subscribe to `_INBOX.<user>.>`. It cannot read the stream.
+3. In the producer, use a NATS client with JetStream. Set the inbox prefix `_INBOX.<user>`.
+4. After each committed change, publish one event for each Discord server that can read the change. The event is a CloudEvents event in JSON. It holds the text for the user, and a policy with the Discord server and the roles that can read it.
+5. Check that the subject is `events.<source>.<guild>.<type>`, and that it agrees with the event.
+
+Optio needs no change, and no restart. It makes the stream when it starts.
+
+Four rules apply to each producer:
+
+- Publish only after the commit. Do not wait for the broker in the request, because a change must succeed when the broker is not available.
+- Delivery is at most once. Do not publish an event again.
+- Count each event that no stream accepts.
+- A producer can address any Discord server or user. Give a broker user only to a service that you trust.
+
+The contract for a producer is unstable, and it can change. The contract holds the event attributes, the policy rules, the subject, the settings of the stream, and the compatibility rules.
+
+<Links>
+	<ArrowLink href="https://github.com/atlashq-gg/custos/blob/main/optio/docs/producers.md">The contract for a producer, on GitHub</ArrowLink>
+	<ArrowLink href="https://github.com/atlashq-gg/custos/blob/main/deploy/nats/nats.conf">The NATS configuration, on GitHub</ArrowLink>
+</Links>
+
+## Related pages
+
+<Links>
+	<ArrowLink href="/run/deploy/">Deploy the system</ArrowLink>
+	<ArrowLink href="/run/configure/">Configure</ArrowLink>
+	<ArrowLink href="/run/operator/">Operator controls</ArrowLink>
+</Links>

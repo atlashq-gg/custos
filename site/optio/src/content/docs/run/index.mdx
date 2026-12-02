@@ -1,0 +1,87 @@
+---
+title: Run it yourself
+description: Optio and the Server are open source. You can run the full system for your own regiment or community. Read the limits first.
+template: splash
+hero:
+  title: Run it yourself
+  tagline: Optio and the Server are open source. You can run the full system for your own regiment or community. Read the limits first.
+  actions:
+    - text: Deploy the system
+      link: /run/deploy/
+      variant: primary
+---
+
+import { ArrowLink, Links, Placeholder, Result, Results, Section } from 'site-theme/components';
+
+<Section title="Known limits" id="known-limits">
+	Read these limits before you start. Each one can stop a plan.
+
+	- **One regiment for each Keycloak realm.** Keycloak has no authenticator that lets a user choose a Discord server. The realm gives each token the same Discord server. For a second regiment, you need a second realm and a second system.
+	- **Keycloak with two experimental features.** The authorization server must be Keycloak with the features `cimd` and `resource-indicators`. The guides cover Keycloak only.
+	- **PostgreSQL only.** The Server uses list partitions and advisory locks. Run the PostgreSQL version that the deploy files name.
+	- **One instance of each service.** The rate limits, the war cache, the Discord connections, and the count of open streams are in the memory of the process.
+	- **Questions need a key of the Claude API.** Without the key, a system prompt, and one MCP service, Optio answers no question. The upload and the stream still work.
+	- **Two Discord applications.** The Server and Optio each need their own application and bot. Optio also needs the Server Members Intent.
+	- **A reverse proxy that you supply.** The services serve HTTP only. The proxy must end TLS, and it must not buffer the stream.
+	- **A lost grant key ends all grants.** Keep a copy of `GrantKeys`. Each user must then give the grant for scheduled questions again.
+	- **An event can be lost.** When the broker is not available, an upload still succeeds, and its event can be lost.
+	- **Old wars stay until you remove them.** The archive and the purge of a war are manual.
+	- **Tested in one setup.** The Discord connection of the Server is tested in a Discord server where the bot has the Administrator permission.
+</Section>
+
+<Section title="What runs" id="architecture">
+	Custos calls only Optio. Optio calls the Server, which holds the stockpile records. Each part has one job.
+
+	<Placeholder text="[DIAGRAM PLACEHOLDER: The full system. Custos calls Optio. Optio calls the Server with a token of the user, and reads the events of the Server from the NATS broker. Keycloak signs in the users. Optio calls the Claude API and Discord. The Server uses its own Discord application and PostgreSQL database. Optio uses its own Discord application and PostgreSQL database.]" />
+
+	| Part | Job |
+	|---|---|
+	| Optio | The one service that Custos calls. It serves the discovery document, relays the upload, sends the stream, and answers questions. It holds no stockpile records. |
+	| The Server | The stockpile records, the structure labels, the stock targets, and the leaderboard. It is a domain service behind Optio, and it publishes events. |
+	| NATS with JetStream | The broker. It carries the events of the Server to Optio, and holds the state of the open questions. |
+	| Keycloak | The authorization server. It signs in the users, and Optio exchanges each token of a user for a token of the Server. |
+	| PostgreSQL | One database for the Server, and one for Optio. |
+	| The Claude API | The model that answers the questions. |
+	| Discord | Two bots, one for the Server and one for Optio. |
+
+	Optio calls the Server only with a token of the user. Optio has no service account at the Server, and no model has administrative access.
+</Section>
+
+<Section title="What you supply" id="parts">
+	<Results>
+		<Result title="Hosts">A host that runs the containers of Optio, the Server, and the broker. Each service is one container image.</Result>
+		<Result title="Identity">A Keycloak with the setup of the realm.</Result>
+		<Result title="Data">A PostgreSQL server for the two databases.</Result>
+		<Result title="Network">A reverse proxy with TLS, and three public host names: Optio, the Server, and Keycloak.</Result>
+		<Result title="Accounts">Two Discord applications with a bot each, and a key of the Claude API.</Result>
+		<Result title="Skills">Docker Compose, Keycloak administration, and PostgreSQL.</Result>
+	</Results>
+</Section>
+
+<Section title="What costs money" id="costs">
+	- The model. Each question costs tokens of the Claude API. The cost depends on the model that you select with `ModelId`, the number of questions, and the size of each conversation. Optio caps the tokens for each hour for each regiment and each user, so you can limit the spend. See [Operator controls](/run/operator/).
+	- The hosts. The containers, the broker, PostgreSQL, and Keycloak need compute and storage. The load grows with the number of uploads and open streams.
+	- Your time. You do the upgrades, the backups, and the checks of the system.
+
+	The upload and the stream work with no model key. Only the questions cost model tokens.
+</Section>
+
+<Section title="Your duties" id="duties">
+	<Results>
+		<Result title="AGPL-3.0-or-later" href="https://custos.atlashq.gg/project/legal/" link="Licences and legal, on the Custos site">Optio and the Server are under the AGPL. The licence sets conditions for a service that users reach over a network. Read it before you change the code.</Result>
+		<Result title="Privacy">You hold the data of your users. The Server holds the uploaded stockpile records of each regiment. Optio holds the settings of each regiment, the token use of each query, and the encrypted grants of the users. The broker holds events for a short time. Tell your users what you keep, who can read it, and how long.</Result>
+		<Result title="The model provider">Optio sends each question, the tool results, and the texts of the regiment to the Claude API. Your agreement with the provider applies. Tell your users that a provider processes their questions.</Result>
+		<Result title="Game and community rules">The tool is public for the two factions. If it is found to be inappropriate, development stops and the service ends.</Result>
+	</Results>
+</Section>
+
+<Section title="Next" id="next">
+	<Links>
+		<ArrowLink href="/run/deploy/">Deploy the system</ArrowLink>
+		<ArrowLink href="/run/configure/">Configure</ArrowLink>
+		<ArrowLink href="/run/onboard/">Onboard regiments and users</ArrowLink>
+		<ArrowLink href="/run/operator/">Operator controls</ArrowLink>
+		<ArrowLink href="/run/extend/">Extend</ArrowLink>
+		<ArrowLink href="/players/privacy/">Who can see what</ArrowLink>
+	</Links>
+</Section>
