@@ -1,0 +1,52 @@
+---
+title: Leaderboard
+description: The leaderboard ranks the members of your regiment by points. You get points when you keep the stockpile records current.
+---
+
+import { ArrowLink, Links } from 'site-theme/components';
+
+## How you get points
+
+You get one point for each stockpile that your upload makes newer. This is a new stockpile, a stockpile with a change, or a stockpile with the same content and a newer time.
+
+- A stockpile with older or equal data gives no point. A repeat upload gets nothing.
+- The points go to you, in the regiment of the upload. This is also true when an allied regiment reads the records.
+- Older uploads have no points.
+- An upload with no Discord user gives no points.
+
+Optio counts the points also when the leaderboard is off.
+
+## Read the leaderboard
+
+The leaderboard shows the top 10 members. If you are not in the top 10, it also shows your row. A row shows the rank, the member, the points of the period, and the all-time points.
+
+- Members with equal points have the same rank, for example 1, 1, 3.
+- In a shared rank, the member with the earlier last points comes first.
+
+Pick a period:
+
+| Period | What it counts |
+|---|---|
+| War | The current war. This is the default. |
+| Week | The last 7 days of the current war. |
+| All | All wars. |
+
+To read the leaderboard in Discord: `/custos leaderboard`
+
+You need the role to read the records. You can also ask Optio for the leaderboard.
+
+## Public or private reply
+
+The reply is private by default. Only you see it, and it includes your row. With the option `public` set to true, the reply goes to the channel. A public reply does not show your row. Each member in it is a mention that does not send a notice.
+
+## Switch it off
+
+An admin of your regiment can switch the leaderboard off. Then the command and the question give a refusal. See [Leaderboard](/manage/leaderboard/) for admins.
+
+## Related pages
+
+<Links>
+	<ArrowLink href="/players/ask/">Ask Optio</ArrowLink>
+	<ArrowLink href="/commands/">Discord commands</ArrowLink>
+	<ArrowLink href="/manage/leaderboard/">Leaderboard, for admins</ArrowLink>
+</Links>

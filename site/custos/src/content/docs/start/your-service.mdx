@@ -1,0 +1,112 @@
+---
+title: "Start here: with your regiment's service"
+description: This path takes you to the first result with a service other than Optio. You set its address in the settings file of Custos.
+---
+
+import { Steps } from '@astrojs/starlight/components';
+import {
+	ArrowLink,
+	Grid,
+	Links,
+	LinkRow,
+	LinkRows,
+	Panel,
+	Placeholder,
+} from 'site-theme/components';
+
+<Steps>
+
+1. ## Get the address of the service
+
+   Ask your regiment for the address of its service. It starts with `https://`. The documentation of the service says who can use it and how to get an account.
+
+   <Links>
+   	<ArrowLink href="/services/directory/">Directory of services</ArrowLink>
+   </Links>
+
+2. ## Install Custos
+
+   <Grid>
+   	<Panel>
+   		### Linux
+
+   		1. Download `install.sh` from the [Download](/download/) page.
+   		2. Run `sh install.sh`. It needs no root rights.
+   		3. Start Custos from the launcher.
+   	</Panel>
+   	<Panel>
+   		### Windows
+
+   		1. Download the installer from the [Download](/download/) page.
+   		2. Start the installer. It is not signed, so Windows shows "Windows protected your PC". Select **More info**, then **Run anyway**.
+   		3. Start Custos from the Start menu.
+   	</Panel>
+   </Grid>
+
+   <Links>
+   	<ArrowLink href="/guides/install/">Install, update, remove</ArrowLink>
+   	<ArrowLink href="/guides/requirements/">Does it run on my PC?</ArrowLink>
+   </Links>
+
+3. ## Open the settings file
+
+   Use **Open configuration** in the tray menu. At the first start, Custos writes the file with the default values.
+
+4. ## Set the address
+
+   Set `service_url` to the address of your service. Save the file. Custos applies the change at once.
+
+   ```toml
+   service_url = "https://example.com"
+   ```
+
+   The address must use HTTPS. Custos accepts HTTP only for `localhost`.
+
+   <Placeholder text="[SCREENSHOT PLACEHOLDER: The settings file in an editor, with the line of the service address marked.]" />
+
+   <Links>
+   	<ArrowLink href="/guides/settings/">Settings file</ArrowLink>
+   </Links>
+
+5. ## Sign in
+
+   Use **Sign in** in the tray menu. It opens the login page of your service in the browser. This page can look different from the page of Optio. After the login, the browser goes back to Custos. The overlay then shows `Signed in`.
+
+   <Links>
+   	<ArrowLink href="/guides/sign-in/">Sign in and out</ArrowLink>
+   </Links>
+
+6. ## Check the service
+
+   Start the game. A message of your service shows the name of the service as its title in a desktop notification. If you see `Sign in to send stockpile data` or `The service at … is not available`, see the problems page.
+
+   <Links>
+   	<ArrowLink href="/guides/uploads/">What Custos sends, and when</ArrowLink>
+   	<ArrowLink href="/guides/problems/">Fix a problem</ArrowLink>
+   </Links>
+
+</Steps>
+
+:::note
+A service can offer events, questions, or neither. A page of this site that needs a feature shows a badge. If your service does not offer the feature, the page does not apply.
+:::
+
+## Go back to the default service
+
+Set `service_url` to `https://optio.atlashq.gg`, or remove the line. The tokens belong to the service, so use **Sign in** again.
+
+## Use it with your regiment
+
+<LinkRows>
+	<LinkRow href="/services/directory/" title="Documentation of your service">
+		Find the pages for your service in the directory.
+	</LinkRow>
+</LinkRows>
+
+## Other start path
+
+<LinkRows>
+	<LinkRow href="/start/default-service/" title="Start here: with the default service (Optio)" defaultService>
+		Your regiment uses Optio.
+	</LinkRow>
+</LinkRows>

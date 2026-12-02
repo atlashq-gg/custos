@@ -1,0 +1,59 @@
+---
+title: Share with allies
+description: Let an allied regiment read your stockpile records, and stop it again.
+---
+
+import { Steps } from '@astrojs/starlight/components';
+import { ArrowLink, Links } from 'site-theme/components';
+
+Sharing is one way. When you share with an ally, the ally can read your records. You do not read the records of the ally, unless the ally shares with you.
+
+## What the ally sees
+
+- The ally sees your stockpiles and their items, with the names of your depots.
+- The ally gets the stock alerts for your stockpiles.
+- Only members of the ally with the read access in their own regiment see this. The ally's admin sets that access.
+- The ally keeps its own stock targets. It does not see yours and cannot change them.
+- The ally cannot change your records.
+
+## Share
+
+<Steps>
+
+1. Ask the admin of the ally for the ID of the ally's Discord server.
+
+2. Send `/custosadmin settings view`. The reply attaches your settings document.
+
+3. Add the ID to `ReadGuildIds`, inside `Sharing`. Keep each ID in quotes.
+
+4. Send `/custosadmin settings update` with the file.
+
+</Steps>
+
+```json
+{
+  "SchemaVersion": 1,
+  "Access": {
+    "ReportRoleIds": [],
+    "ReadRoleIds": ["111111111111111111"],
+    "LabelRoleIds": ["222222222222222222"],
+    "TargetRoleIds": ["222222222222222222"]
+  },
+  "Sharing": { "ReadGuildIds": ["333333333333333333"] },
+  "Leaderboard": { "Enabled": true }
+}
+```
+
+The list holds 25 allies at most. You cannot put your own Discord server in it.
+
+## Stop sharing
+
+Remove the ID from `ReadGuildIds`, and send the update again. The ally loses access at the next request.
+
+## Related pages
+
+<Links>
+	<ArrowLink href="/manage/records-access/">Access to the records</ArrowLink>
+	<ArrowLink href="/players/privacy/">Who can see what</ArrowLink>
+	<ArrowLink href="/commands/">Discord commands</ArrowLink>
+</Links>
