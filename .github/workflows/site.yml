@@ -2,12 +2,16 @@ name: site
 
 # Tests and builds the two documentation sites in site/.
 #
-#   pull request, push to main -> test the theme, check the types, build the two sites
+#   pull request, push to main -> test the theme and the loaders, check the types, build the two
+#                                 sites
 #   push of site-X.Y.Z         -> also pack each site, attest the archives, and attach them to a
 #                                 GitHub release. A pre-release part makes a pre-release.
 #
 # A site release is never the latest release of the repository: the download page of the Custos
 # site links to the latest release, which must stay a release of Custos.
+#
+# Some pages come from files outside site/ (src/sources.ts of each site), so a change of such a
+# file also builds the sites. Keep the two lists of paths equal to the files that the pages read.
 #
 # GitHub does not apply the paths filter to a tag push, so each site-* tag runs this workflow.
 on:
@@ -16,12 +20,30 @@ on:
     paths:
       - "site/**"
       - ".github/workflows/site.yml"
+      - "custos/CHANGELOG.md"
+      - "custos/README.md"
+      - "spec/**"
+      - "optio/CHANGELOG.md"
+      - "optio/README.md"
+      - "optio/Optio/Discord/**"
+      - "server/CHANGELOG.md"
+      - "server/README.md"
+      - "server/Custos.Server/Discord/**"
   push:
     branches: [main]
     tags: ["site-[0-9]+.[0-9]+.[0-9]+", "site-[0-9]+.[0-9]+.[0-9]+-*"]
     paths:
       - "site/**"
       - ".github/workflows/site.yml"
+      - "custos/CHANGELOG.md"
+      - "custos/README.md"
+      - "spec/**"
+      - "optio/CHANGELOG.md"
+      - "optio/README.md"
+      - "optio/Optio/Discord/**"
+      - "server/CHANGELOG.md"
+      - "server/README.md"
+      - "server/Custos.Server/Discord/**"
 
 # A new push to a pull request cancels the run in progress for it. Closing or merging the pull
 # request does the same: the run for the event "closed" cancels the run in progress, and skips its

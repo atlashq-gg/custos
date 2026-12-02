@@ -31,5 +31,13 @@
 	"directory.feature.query": "Answers questions",
 	"directory.documentation": "Documentation",
 	"directory.privacy": "Privacy",
-	"directory.source": "Source code"
+	"directory.source": "Source code",
+	"sources.releases.custos": "Custos",
+	"sources.releases.specification": "Specification",
+	"sources.settings.keys": "Each key",
+	"sources.settings.key": "Key",
+	"sources.settings.default": "Default",
+	"sources.settings.effect": "Effect",
+	"sources.settings.none": "None",
+	"sources.schemas.file": "File:"
 }
