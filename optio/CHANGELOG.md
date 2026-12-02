@@ -12,6 +12,7 @@
 - Each run of a scheduled query can call `optio_discord_dm_me` with no approval, so that the model can tell the owner of a problem.
 - `optio_schedule_create` refuses targets for a scheduled query. The run and the views ignore the targets of a scheduled query that an older version made.
 - A new test of the category `Evaluation` runs whole scheduled queries with the real model, and makes sure that a run sends a direct message only when its question asks for one.
+- The evaluation case "Which crew does the next fuel run?" failed in some runs: the model read the schedules of the user, because "next run" can name a schedule. The case is now "Who leads the fuel crew?", with the same intent: Custos holds no crews.
 
 ## 0.2.0-alpha.2
 
