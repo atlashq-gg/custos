@@ -1,0 +1,65 @@
+---
+title: Features
+description: What Custos does on your PC, from the first upload to the questions that you ask above the game.
+template: splash
+---
+
+import { ArrowLink, Links, LinkRow, LinkRows, Placeholder, Section } from 'site-theme/components';
+
+<Section title="Send the map data" id="upload">
+	Custos watches the map data file of Foxhole. When the file changes, it sends the file to your service. You do not do anything.
+
+	<Links>
+		<ArrowLink href="/guides/uploads/">What Custos sends, and when</ArrowLink>
+	</Links>
+</Section>
+
+<Section title="See the results above the game" id="overlay">
+	Custos shows the messages of your service as green lines in a corner of the screen. The lines take no mouse input, so the game keeps it.
+
+	<Links>
+		<ArrowLink href="/guides/overlay/">The overlay</ArrowLink>
+	</Links>
+</Section>
+
+<Section title="Read the events" id="events">
+	The service can send events, for example a change of a stockpile. Custos shows each event as a line in the overlay. When the overlay is not open, Custos shows a desktop notification.
+
+	<Links>
+		<ArrowLink href="/guides/messages/">Messages on your screen</ArrowLink>
+	</Links>
+</Section>
+
+<Section title="Ask a question" id="questions">
+	Push a key, type a question in plain language, and read the answer in the overlay. Before the service changes data, you accept or refuse the change with <kbd>Y</kbd> or <kbd>N</kbd>.
+
+	<Links>
+		<ArrowLink href="/guides/ask/">Ask a question</ArrowLink>
+	</Links>
+</Section>
+
+<Section title="Control it from the tray" id="tray">
+	The tray menu shows the state of Custos. It has items to sign in and out, to pause and resume, to ask a question, and to open the settings file.
+
+	<Placeholder text='[SCREENSHOT PLACEHOLDER: The tray menu, open, with the status line "Watching the save file".]' />
+
+	<Links>
+		<ArrowLink href="/guides/sign-in/">Sign in and out</ArrowLink>
+		<ArrowLink href="/guides/settings/">Settings file</ArrowLink>
+	</Links>
+</Section>
+
+:::note[Events and questions]
+Events and questions need a service that offers them. A service can offer neither. The sections "Read the events" and "Ask a question" apply only if your service offers them. Optio, the default service, offers both. The documentation of your service lists its features.
+:::
+
+## Related pages
+
+<LinkRows>
+	<LinkRow href="/start/default-service/" title="Start here">
+		Install Custos and get the first result with Optio.
+	</LinkRow>
+	<LinkRow href="/guides/requirements/" title="Does it run on my PC?">
+		What works on each desktop.
+	</LinkRow>
+</LinkRows>

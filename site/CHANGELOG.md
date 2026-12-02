@@ -9,4 +9,5 @@ The first version of the two documentation sites: the shared theme, the site map
 - Each page of the site maps is in the sidebar. A page with no content shows as a WIP entry with no link.
 - English at the root paths. With more languages, a script selects the language of the reader.
 - The directory of services, with the entry of Optio.
+- The pages of the two site maps for players, regiment leaders, regiment admins, operators, service developers, and contributors.
 - A tag `site-X.Y.Z` attaches one archive of each site to a GitHub release.

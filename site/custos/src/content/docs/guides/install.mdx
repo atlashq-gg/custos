@@ -1,0 +1,103 @@
+---
+title: Install, update, remove
+description: Install Custos on Linux or Windows, update it, and remove it. Custos has no automatic update.
+---
+
+import { Steps } from '@astrojs/starlight/components';
+import { ArrowLink, Badge, Grid, Links, Panel } from 'site-theme/components';
+
+Make sure that your PC can run Custos before you install it.
+
+<Links>
+	<ArrowLink href="/guides/requirements/">Does it run on my PC?</ArrowLink>
+</Links>
+
+## Install
+
+<Grid>
+	<Panel as="section">
+		### Linux
+
+		1. Download `install.sh` from the [Download](/download/) page.
+		2. Run `sh install.sh`. The script downloads the AppImage of the same release, and makes sure that its SHA-256 digest is correct. It installs the file as `~/.local/bin/custos`, and adds Custos to the launcher. It needs no root rights.
+		3. Start Custos from the launcher. At the first start, Custos writes the settings file `~/.config/custos/config.toml`.
+		4. Use **Sign in** in the tray menu.
+
+		The script needs `curl` or `wget`, and a PC with an x86_64 processor.
+	</Panel>
+	<Panel as="section">
+		### Windows <Badge kind="status" value="experimental" />
+
+		1. Download `Custos_<version>_x64-setup.exe` from the [Download](/download/) page.
+		2. Start the installer. It is not signed, so Windows shows "Windows protected your PC". Select **More info**, then **Run anyway**. If Smart App Control is on, Windows blocks the installer.
+		3. The installer installs Custos for the current user. It needs no administrator rights. If the PC has no WebView2 runtime, the installer downloads it.
+		4. Start Custos from the Start menu. At the first start, Custos writes the settings file `%APPDATA%\custos\config.toml`.
+		5. Use **Sign in** in the tray menu.
+	</Panel>
+</Grid>
+
+<details>
+<summary>Why does Windows warn me?</summary>
+
+The installer has no certificate, so Windows does not know its maker. The warning does not say that the file is unsafe. To make sure that the file is genuine, check it as described below.
+
+<ArrowLink href="/guides/safety/">Is Custos safe?</ArrowLink>
+
+</details>
+
+<details>
+<summary>Install an AppImage that you already have</summary>
+
+Run `sh install.sh <AppImage>`. The script installs that file and downloads nothing.
+
+You can also run the AppImage with no script. Make it executable with `chmod +x`, and start it. Custos then has no launcher entry. The key to ask a question needs the launcher entry, so use the script if you want the key.
+
+</details>
+
+## Update
+
+Custos has no automatic update. Update it by hand.
+
+**Linux:**
+
+1. Download the `install.sh` of the new release from the [Download](/download/) page.
+2. Run `sh install.sh`. It replaces the installed file.
+3. If Custos runs, quit it and start it again. A Custos that runs continues with the old file.
+
+Your settings file and tokens stay.
+
+**Windows:** [UPDATE STEPS FOR WINDOWS]
+
+The release notes list what changes in each release.
+
+<Links>
+	<ArrowLink href="/releases/">Release notes</ArrowLink>
+</Links>
+
+## Remove
+
+**Linux:**
+
+1. Use **Sign out** in the tray menu, to delete the tokens.
+2. Quit Custos.
+3. Run `sh install.sh --uninstall`.
+
+The script removes the file and the launcher entry. It keeps the settings file in `~/.config/custos`. Delete that folder by hand if you do not need it.
+
+**Windows:** [REMOVE STEPS FOR WINDOWS]
+
+## Make sure that a file is genuine
+
+CI attests each file of a release. To make sure that the CI of the repository built a file, run this command. The command needs a GitHub login.
+
+```sh
+gh attestation verify <file> --repo atlashq-gg/custos
+```
+
+## Related pages
+
+<Links>
+	<ArrowLink href="/start/default-service/">Start here</ArrowLink>
+	<ArrowLink href="/guides/sign-in/">Sign in and out</ArrowLink>
+	<ArrowLink href="/guides/settings/">Settings file</ArrowLink>
+</Links>

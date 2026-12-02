@@ -1,0 +1,59 @@
+---
+title: Test with Custos
+description: Run Custos against a service on your own computer. You need no game. You use a test folder in place of the save folder.
+---
+
+import { ArrowLink, Links } from 'site-theme/components';
+
+## Set the service address
+
+Custos reads the address of your service from `service_url` in its settings file. Custos accepts a plain `http://` address for `localhost` only. Any other address must use `https://`.
+
+```toml
+service_url = "http://localhost:5090"
+```
+
+Custos applies the change at once. A new `service_url` starts the engine again, because the tokens belong to the service.
+
+<ArrowLink href="/guides/settings/">Settings file</ArrowLink>
+
+## Test without the game
+
+Custos sends data and opens the stream only while Foxhole runs. Without the game, set `save_dir` in the settings file to a test folder. Put the test map data file in this folder.
+
+Custos ignores changes of the file for a short time after the game starts. Then it waits until the file stops changing. Then it sends the full file. The settings file gives each of these times.
+
+1. Set `save_dir` to your test folder.
+2. Start Custos, and use **Sign in** in the tray menu.
+3. Change the file in the test folder.
+4. Look in the overlay and in the logs for the upload.
+
+Custos does not send a file that your service already accepted, or a file that your service refused. Change the content of the file to send it again.
+
+## Read the logs
+
+Custos has two logs.
+
+- The log of Custos. Set `RUST_LOG=debug` before you start Custos. The log then shows each change of the file, and each step of the upload.
+- The message log. Custos writes each message of the stream to `messages.jsonl`. Each line is one JSON object. The log stays on your computer.
+
+| System | Message log |
+|---|---|
+| Linux | `~/.local/share/custos/messages.jsonl` |
+| Windows | `%LOCALAPPDATA%\custos\messages.jsonl` |
+
+## Build Custos from the source
+
+If you need a build with your own changes, use the instructions in the README of the Custos project.
+
+<Links>
+	<ArrowLink href="https://github.com/atlashq-gg/custos/blob/main/custos/README.md">README of Custos, on GitHub</ArrowLink>
+</Links>
+
+## Related pages
+
+<Links>
+	<ArrowLink href="/developers/">Developers: Overview</ArrowLink>
+	<ArrowLink href="/developers/document-your-service/">Document your service</ArrowLink>
+	<ArrowLink href="/guides/problems/">Fix a problem</ArrowLink>
+</Links>

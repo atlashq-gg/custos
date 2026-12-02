@@ -1,0 +1,66 @@
+---
+title: What Custos sends, and when
+description: Custos sends the map data file of Foxhole to your service after the file changes. It sends nothing else from your PC.
+---
+
+import { ArrowLink, Links, Overlay, ServiceBox } from 'site-theme/components';
+
+<ServiceBox href="https://optio.atlashq.gg/players/privacy/" link="Who can see what, on the Optio site">Optio: what the service stores, and who can read it, is on the Optio site.</ServiceBox>
+
+## What Custos sends
+
+Custos sends the map data file of Foxhole. It reads the save files only. It sends no file name and no other data. The file name holds your Steam ID, so Custos does not send it.
+
+With a question, Custos also sends the time zone and the language of your PC. The service uses them for times in the answer.
+
+<ArrowLink href="/guides/privacy/">Privacy</ArrowLink>
+
+## When Custos sends
+
+Custos does nothing while Foxhole does not run. When the game runs, Custos follows these steps:
+
+1. **Start delay.** The map data file is old when the game starts, so Custos ignores its changes for a short time. The overlay shows a countdown.
+2. **Watching.** After the start delay, the overlay shows that Custos watches the map for changes.
+3. **Settle time.** When the file changes, Custos waits until the file does not change for a short time. A set of map refreshes then goes in one upload.
+4. **Interval.** Custos sends the file at the next interval. The interval is the larger of your setting and the minimum of the service. If the service answers that you send too often, Custos waits longer.
+5. **Result.** The overlay shows `Uploaded` and the size of the file.
+
+<Overlay
+	lines={[
+		'Not watching the map yet (60 s)',
+		'Watching the map for changes',
+		'Uploaded 120kB',
+	]}
+/>
+
+Custos does not send a file that the service already accepted, or a file that the service refused.
+
+The three times are the keys `upload_start_delay_seconds`, `upload_delay_seconds`, and `upload_interval_seconds`.
+
+<Links>
+	<ArrowLink href="/guides/settings/">Settings file</ArrowLink>
+</Links>
+
+## Pause and resume
+
+Use **Pause** in the tray menu to stop Custos. A paused Custos sends no upload, and keeps no stream open. Use **Resume** to start it again.
+
+## The states in the tray
+
+The first line of the tray menu shows the state of Custos.
+
+| State | Meaning |
+|---|---|
+| Idle: Foxhole is not running | Custos waits for the game. It sends nothing. |
+| Watching the save file | The game runs, and Custos watches the map data file. |
+| Paused | You paused Custos. |
+| Signed out | Custos has no token. Use **Sign in**. |
+| Service not available | Custos cannot get the discovery document of the service. |
+
+## Related pages
+
+<Links>
+	<ArrowLink href="/guides/overlay/">The overlay</ArrowLink>
+	<ArrowLink href="/guides/sign-in/">Sign in and out</ArrowLink>
+	<ArrowLink href="/guides/problems/">Fix a problem</ArrowLink>
+</Links>

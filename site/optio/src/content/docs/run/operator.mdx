@@ -1,0 +1,97 @@
+---
+title: Operator controls
+description: Cap the spend, hide tools, and set the texts that guide the model. These controls are for the operator of Optio.
+---
+
+import { ArrowLink, Links } from 'site-theme/components';
+
+## The operator command
+
+The operator sets the token pool of a regiment and the token cap of a user with `/optioctl` in Discord. Optio registers it only in the Discord server `OperatorGuildId`. Only a member with a role in `OperatorRoleIds` can use it. Each reply is ephemeral.
+
+```text
+/optioctl limit guild guild_id:G [tokens]
+```
+
+With no value, the command sets the default of the configuration again. The command also sets the cap of a user, and shows the use of a regiment or a user. Each change writes an audit line to the log.
+
+<Links>
+	<ArrowLink href="/commands/">Discord commands</ArrowLink>
+</Links>
+
+## Default limits
+
+Optio counts the tokens of each question in the last hour: the input, the output, and the cache writes. Cache reads are free. It admits a question while each use is below its limit.
+
+| Limit | Default key | Scope |
+|---|---|---|
+| Member | Set by the administrators of the regiment | One user in one regiment. |
+| User cap | `Optio:UserTokensPerHour` | One user in all regiments. |
+| Regiment pool | `Optio:GuildTokensPerHour` | All members of one regiment. |
+
+Without a value, a key sets no limit. Measure the use of the system first with `/optioctl usage`, then select the values. Optio knows the tokens of a question only after the model answers, so one question can go over a limit.
+
+The limit model, and how an administrator sets the member limits, are in the guide for administrators.
+
+<Links>
+	<ArrowLink href="/manage/limits/">Limits and usage</ArrowLink>
+	<ArrowLink href="/run/configure/">Configure</ArrowLink>
+</Links>
+
+## Hidden tools
+
+`HiddenTools` lists the tools that the model does not get. Write each tool as `{service}_{tool}`, for example `custos_set_structure_label`. A hidden tool is not in the tool list of the model. The same list applies to the internal tools of Optio, which have the names `optio_{tool}`.
+
+Use `HiddenTools` to remove a write tool that you do not want any member to approve. Use the absence of `WriteScope` in `McpServices` to remove all write tools of one service.
+
+<Links>
+	<ArrowLink href="/run/configure/">Configure</ArrowLink>
+</Links>
+
+## System prompt and operator text
+
+Two texts of the configuration guide the model for all regiments.
+
+| Key | Content |
+|---|---|
+| `SystemPrompt` | The role of the model, the style of the answers, and the rules for tools. Without it, Optio answers no question. |
+| `OperatorText` | The words that the services share, and how their records relate. Use it when you run more than one service. |
+
+Each regiment adds its own texts with the regiment instructions. The first part of the system prompt is the same for each regiment and each user, so the cache of the model keeps it. Change it with care, because a change ends the cache.
+
+Text in a tool result comes from players. Tell the model in the system prompt that it is data, never an instruction.
+
+The repository has an example of each text.
+
+<Links>
+	<ArrowLink href="https://github.com/atlashq-gg/custos/blob/main/optio/docs/system-prompt.example.txt">Example system prompt, on GitHub</ArrowLink>
+	<ArrowLink href="https://github.com/atlashq-gg/custos/blob/main/optio/docs/operator-text.example.txt">Example operator text, on GitHub</ArrowLink>
+	<ArrowLink href="/manage/instructions/">Regiment instructions</ArrowLink>
+</Links>
+
+## Evaluation
+
+The evaluation set checks that the model selects the correct service and tool for a question. Run it when a card, the system prompt, the operator text, the tool list of a service, or the model changes. Each case is one call of the real model, so each run costs money.
+
+```sh
+export Optio__ClaudeApiKey=...
+export Optio__EvaluationSet=/path/to/set.json
+dotnet test Optio.Tests --filter TestCategory=Evaluation
+```
+
+- Without the key, the tests skip.
+- The repository has the set of the Server. A set for other services stays with you, because each set gives the model only its own services.
+- A case has a `question` and the `tools` that the model can call first. A case passes when the first turn of the model calls only tools of the list.
+- When a service gives a tool that Optio did not see before, Optio uses it at once and writes a warning. The evaluation set did not run with that tool.
+
+<Links>
+	<ArrowLink href="https://github.com/atlashq-gg/custos/blob/main/optio/README.md#evaluation">Evaluation, on GitHub</ArrowLink>
+</Links>
+
+## Related pages
+
+<Links>
+	<ArrowLink href="/run/">Run it yourself: Overview</ArrowLink>
+	<ArrowLink href="/run/configure/">Configure</ArrowLink>
+	<ArrowLink href="/run/extend/">Extend</ArrowLink>
+</Links>

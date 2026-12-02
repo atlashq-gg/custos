@@ -1,0 +1,81 @@
+---
+title: Name depots and set stock targets
+description: Give a depot a name that your regiment knows. Set a minimum for an item, and Optio tells your regiment when the stock is low.
+---
+
+import { ArrowLink, ClientBox, Links, Placeholder } from 'site-theme/components';
+
+:::note
+You need a role that your regiment's admin gave you for this task. If a command refuses you, ask your admin. The admin sets the roles on the page [Access to the records](/manage/records-access/).
+:::
+
+:::note
+The commands `/custos` and `/custosadmin` are the record commands of your regiment's Discord server. They do not control the Custos app.
+:::
+
+## Name a depot
+
+The map data has no names for structures. The stockpile records make a name for each structure, for example `Fort Barley Seaport`. You can give a structure a name that your regiment knows better.
+
+- A name has 1 to 64 characters. Use letters, digits, spaces, and these signs: `-` `'` `.` `,` `(` `)` `/` `&` `+`.
+- Each name is unique in your regiment and in one war. Upper case and lower case are the same.
+- To remove your name, send the command with no name. The made name shows again.
+- A new war makes new structures, so the names start again.
+
+To name a depot in Discord: `/custos label`
+
+You can also ask Optio to change the name. Optio asks you to accept the change first.
+
+## Set a target
+
+A target is for one item in one stockpile. A target holds a minimum, a rank, or both.
+
+- The minimum is the smallest quantity that you want. Optio tells your regiment when the quantity goes below it.
+- The rank says which item is the most important. Rank 1 comes first. Optio puts the items with a low quantity first in its messages, and then the items by rank.
+- A target counts loose items or crates. Set them as two targets.
+- A minimum and a rank must be 1 or more.
+
+When an item goes below its minimum, you see an alert. When the stock goes back to the minimum, you see a message that the stockpile is restocked. The restocked message replaces the alert. [Messages you see](/players/messages/) shows the texts.
+
+To set and read the targets in Discord:
+
+- `/custos targets view` shows the targets of a stockpile.
+- `/custos targets set` changes the targets of a stockpile.
+
+The targets of one stockpile belong to one war. They end with the war.
+
+<Placeholder text="[SCREENSHOT PLACEHOLDER: The reply of the targets command in Discord.]" />
+
+## Use a template
+
+A template is a named list of targets. Use a template to set the same targets in many stockpiles, or in a new war.
+
+- Make a template from a list, from the targets of a stockpile, or from another template.
+- Apply a template to a stockpile. You can replace all targets, or merge the template into the targets that exist.
+- Your regiment keeps its templates across wars.
+- If you change or delete a template later, the stockpiles that used it do not change.
+
+To manage templates in Discord: `/custos template list`
+
+<ArrowLink href="/commands/">All commands</ArrowLink>
+
+## Read the history
+
+Each change of the targets of a stockpile or of a template goes into a history. The history shows the time, the member, and the new list. The history of a deleted template stays.
+
+- `/custos targets history` shows the last changes of a stockpile.
+- `/custos template history` shows the last changes of a template.
+
+## Do it with a question
+
+You can ask Optio to do these tasks. For example: ask Optio to set a minimum of an item in a stockpile. Optio asks you to accept the change. A change that replaces all targets, or deletes a template, also needs your acceptance.
+
+<ClientBox href="https://custos.atlashq.gg/guides/messages/" link="Messages on your screen, on the Custos site">The Custos app shows the alerts of low stock in the overlay of the game. The page on the Custos site tells how long a line stays and how to read it.</ClientBox>
+
+## Related pages
+
+<Links>
+	<ArrowLink href="/players/ask/">Ask Optio</ArrowLink>
+	<ArrowLink href="/players/messages/">Messages you see</ArrowLink>
+	<ArrowLink href="/manage/records-access/">Access to the records</ArrowLink>
+</Links>

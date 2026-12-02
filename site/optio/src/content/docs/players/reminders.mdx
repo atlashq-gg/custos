@@ -1,0 +1,79 @@
+---
+title: Reminders and scheduled questions
+description: Ask Optio to send a reminder at a time, or to ask a question for you at a time. A scheduled question is silent unless the question asks for a message.
+needs: [questions]
+---
+
+import { ArrowLink, ClientBox, Links, Placeholder } from 'site-theme/components';
+
+<ClientBox href="https://custos.atlashq.gg/guides/ask/" link="Ask a question, on the Custos site">Custos is the app that you use to ask Optio for a reminder. It shows a reminder in the overlay.</ClientBox>
+
+You make a reminder or a scheduled question with a normal question to Optio. For example: "Remind me tomorrow at 18:00 to check the fuel depot." Optio shows you the plan, and you accept it. See [Ask Optio](/players/ask/) for the approval.
+
+Optio uses the time zone of your PC. You can give a time zone in your question.
+
+## Reminder
+
+A reminder is a text that Optio sends at a time. It can run one time, or repeat each day, each week, or after some hours. A repeat has a shortest interval.
+
+A reminder goes to one or more targets:
+
+- You, as a line in the overlay. This is the default.
+- You, as a direct message in Discord.
+- A text channel or a public thread of your regiment's Discord server. You can name roles to notify, or send it silent.
+- Another member, or each member of your regiment, as a line in their overlay.
+
+<Placeholder text="[SCREENSHOT PLACEHOLDER: A reminder in the overlay, and the same reminder as a direct message in Discord.]" />
+
+A reminder checks your permissions again when it runs. If you can no longer send to a target, that target gets nothing, and you get a direct message that tells the cause. A reminder does not run while you are in a timeout.
+
+[Messages you see](/players/messages/) shows the texts of a reminder.
+
+## Scheduled question
+
+A scheduled question is a question that Optio asks for you at a time, for example "Send me a direct message if a stockpile holds fewer than 10 rifles."
+
+A scheduled question is silent by default:
+
+- Optio does not send the answer to you or to anyone.
+- Optio sends a message only when the question asks for a message, and when each condition of the question is true.
+- If no condition is true, Optio sends nothing.
+- If Optio has a problem, it sends you a direct message that tells the problem.
+
+To send a message to a channel or to other members, tell this in the question: what to send, where, and when. When you accept the plan, you also approve that Optio can send messages.
+
+A scheduled question can change a record only when you approved that change when you made it. A scheduled question cannot make a new schedule.
+
+## Permission to run while you are away
+
+A scheduled question runs when you are not at your PC. Optio needs a lasting permission from you for that. A reminder does not need it.
+
+1. Send this command in your regiment's Discord server:
+
+   ```
+   /optio grant
+   ```
+
+2. Open the link in the reply. The link works for a short time.
+3. Sign in, and allow the permissions on the consent page.
+
+To end the permission, use the revoke command. Your schedules stay, but scheduled questions do not run until you give the permission again. If you do not use the permission for a long time, it ends by itself.
+
+If you ask for a scheduled question without this permission, Optio sends you the link in a direct message.
+
+<ArrowLink href="/commands/">Discord commands</ArrowLink>
+
+## List and cancel
+
+Ask Optio to list your schedules, or to cancel one. Each schedule has an ID of 8 characters. You can also list, view, and cancel your own schedules with the schedule commands in Discord. These commands also work while you are in a timeout.
+
+A moderator of your regiment can cancel a schedule that abuses Optio. You then get a direct message with the reason.
+
+## Related pages
+
+<Links>
+	<ArrowLink href="/players/ask/">Ask Optio</ArrowLink>
+	<ArrowLink href="/players/messages/">Messages you see</ArrowLink>
+	<ArrowLink href="/players/limits/">How much you can ask</ArrowLink>
+	<ArrowLink href="/commands/">Discord commands</ArrowLink>
+</Links>

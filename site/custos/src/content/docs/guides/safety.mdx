@@ -1,0 +1,81 @@
+---
+title: Is Custos safe?
+description: Custos reads save files only. It puts no code in the game. This page gives the safety claims, the fair play statement, the reason for the installer warning, and the limits of a service.
+---
+
+import { ArrowLink, Links } from 'site-theme/components';
+
+## What Custos does
+
+- **Custos reads save files only.** It reads the save folder of Foxhole. It does not write to the save files.
+- **Custos puts no code in the game.** It does not inject code, and it does not change the game files.
+- **Custos reads no process memory.** To see if Foxhole runs, it looks only at the names of the running programs. On Linux, it looks in the command lines of the programs for the name of the game. On Windows, it looks at the image name of each program. It reads no other data of a program.
+- **Custos is open source.** You can read all of its code in the repository.
+- **Custos is for the two factions.** It helps the Wardens and the Colonials in the same way.
+
+The overlay shows lines above the game. It takes no mouse input. It takes the keyboard only while you type a question.
+
+<ArrowLink href="/guides/privacy/">What Custos reads, sends, and stores: Privacy</ArrowLink>
+
+## Fair play
+
+The tool is public for the two factions. This project does not claim an approval from Siege Camp, and it has no affiliation with Siege Camp. If the tool is found to be inappropriate, development stops and the service ends.
+
+<ArrowLink href="/project/legal/">Licences and legal</ArrowLink>
+
+## Why the installer shows a warning
+
+The Windows installer has no signature. For this reason, Windows shows "Windows protected your PC". Windows shows this warning for each installer that it does not know. It does not mean that Windows found a fault in the file.
+
+If you trust the file, select **More info**, then **Run anyway**. If Smart App Control is on, Windows blocks the installer, and you cannot use this option.
+
+On Linux, `install.sh` needs no root rights. It installs Custos in your home folder.
+
+Before you install, you can check that CI of this repository built the file:
+
+```sh
+gh attestation verify <file> --repo atlashq-gg/custos
+```
+
+The command needs a GitHub login.
+
+<ArrowLink href="/guides/install/">Install, update, remove</ArrowLink>
+
+## What a service can and cannot do
+
+Custos sends the map data file to a service, and shows what the service sends back. The service is a separate program, and another party can run it. The default service is Optio.
+
+A service can:
+
+- Get the map data file that Custos sends.
+- Know your account at the service, because you sign in there.
+- Send messages that Custos shows as plain text in the overlay.
+- Ask you a question with Y or N before it changes data. The change happens in the service.
+
+A service cannot:
+
+- Run code on your computer.
+- Read other files on your computer.
+- Change the game.
+- Get the name of your save file. The name holds your Steam ID, and Custos does not send it.
+- Show formatted text, links, or pictures in the overlay.
+- Change data after your question without your decision, if the service uses the question flow of the specification.
+
+Custos does not examine the services in the directory, and it does not vouch for them. Before you use a service, read its documentation and its privacy page.
+
+<ArrowLink href="/services/directory/">Directory of services</ArrowLink>
+
+## Report a problem
+
+To report a security problem, use the private report on GitHub. Do not open a public issue.
+
+<ArrowLink href="/project/security/">Security</ArrowLink>
+
+## Related pages
+
+<Links>
+	<ArrowLink href="/guides/privacy/">Privacy</ArrowLink>
+	<ArrowLink href="/guides/install/">Install, update, remove</ArrowLink>
+	<ArrowLink href="/faq/">FAQ</ArrowLink>
+	<ArrowLink href="/project/legal/">Licences and legal</ArrowLink>
+</Links>

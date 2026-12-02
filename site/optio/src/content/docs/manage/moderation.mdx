@@ -1,0 +1,43 @@
+---
+title: Moderation
+description: Stop a member who abuses Optio, and cancel the schedules of a member.
+---
+
+import { ArrowLink, Links, Placeholder } from 'site-theme/components';
+
+A moderator uses the command `/optiomod`. An admin is always a moderator. Each reply shows only to the moderator, and each change is written to the audit log.
+
+## Time out a member
+
+A timeout stops a member from asking Optio and from making a schedule. It lasts until it ends, or until a moderator removes it.
+
+Send `/optiomod timeout set user:@U [seconds] [reason]`. You can also remove a timeout and list the timeouts. The commands page shows how.
+
+- With no `seconds`, the timeout has no end.
+- A new timeout replaces the earlier one. The longest timeout with an end is 10 years.
+- The member gets a direct message when you set or remove a timeout. The message shows the end and the reason. It does not name you.
+- A timeout of the member in Discord also stops Optio.
+
+<Placeholder text="[SCREENSHOT PLACEHOLDER: The reply of the timeout list command.]" />
+
+## Schedules of members
+
+A member can make reminders and scheduled questions. The schedules of a member stay during a timeout, but they do not run.
+
+A moderator can list the schedules of your regiment or of one member, search them by text or by the name of a target, and view one schedule with its owner. A moderator can also cancel a schedule. Send `/optiomod schedules cancel id:S reason:R`.
+
+The owner of a cancelled schedule gets a direct message with the schedule and the reason. The message does not name the moderator.
+
+## What a moderator cannot do
+
+- A moderator cannot time out a bot, an admin, the owner, or another moderator.
+- A moderator cannot change the settings, the roles, or the limits. Only an admin can.
+
+## Related pages
+
+<Links>
+	<ArrowLink href="/manage/rights/">Who can do what</ArrowLink>
+	<ArrowLink href="/manage/optio-access/">Access to Optio</ArrowLink>
+	<ArrowLink href="/players/reminders/">Reminders and scheduled questions</ArrowLink>
+	<ArrowLink href="/commands/">Discord commands</ArrowLink>
+</Links>

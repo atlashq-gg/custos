@@ -1,0 +1,48 @@
+---
+title: Access to Optio
+description: Choose which roles can ask Optio, and which roles are moderators.
+---
+
+import { Steps } from '@astrojs/starlight/components';
+import { ArrowLink, Links } from 'site-theme/components';
+
+## Who can ask Optio
+
+A member can ask Optio only when all of these are true:
+
+- The member is in your regiment's Discord server.
+- The member has a role in the list of query roles, or is an admin.
+- The member has no timeout, in Optio or in Discord.
+- The member is below each limit. See Limits and usage.
+
+An empty list of query roles means that only admins can ask. A limit does not give access.
+
+## Set the query roles
+
+<Steps>
+
+1. Select the role in the command.
+
+2. Send `/optioadmin access add role:@R`. Optio adds the role to the list.
+
+3. To remove a role, use the command `access remove`. The commands page shows it.
+
+</Steps>
+
+The list holds 25 roles at most. The Optio settings document is not the same as the records settings document. See First setup for both.
+
+## Set the moderator roles
+
+A moderator can time out a member and manage the schedules of members. An admin is always a moderator. A member with a moderator role is not an admin, so the member cannot change settings.
+
+Send `/optioadmin moderators add role:@R` to add a role. To remove a role, use the command `moderators remove`. The list holds 25 roles at most. An empty list means that only admins are moderators.
+
+## Related pages
+
+<Links>
+	<ArrowLink href="/manage/">First setup</ArrowLink>
+	<ArrowLink href="/manage/rights/">Who can do what</ArrowLink>
+	<ArrowLink href="/manage/limits/">Limits and usage</ArrowLink>
+	<ArrowLink href="/manage/moderation/">Moderation</ArrowLink>
+	<ArrowLink href="/commands/">Discord commands</ArrowLink>
+</Links>
