@@ -31,7 +31,7 @@ On Windows:
 - Foxhole in Steam.
 - For the overlay: Foxhole in the mode "Windowed Fullscreen" or in a windowed mode.
 
-The Windows version is experimental. CI builds and tests it, but nobody tested it with the game. The Windows installer is not signed (see [Install](#install)). The Tauri documentation says that desktop notifications on Windows work only for an installed application. Thus a build from the source can show no notifications.
+The Windows version is experimental. CI builds and tests it, but nobody tested it with the game. The package in the Microsoft Store is signed. The Windows installer on GitHub is not signed (see [Install](#install)). The Tauri documentation says that desktop notifications on Windows work only for an installed application. Thus a build from the source can show no notifications.
 
 ## Install
 
@@ -49,6 +49,17 @@ To update Custos, run the `install.sh` of the new release. If Custos runs, quit 
 The AppImage also runs without the script: make it executable with `chmod +x`, and start it. Custos then has no launcher entry.
 
 ### Windows
+
+Install Custos from the Microsoft Store. Microsoft signs the package, and the Store installs each update.
+
+1. Open the Microsoft Store, and search for Custos.
+2. Select **Get**. The Store installs Custos for the current user. The package does not install WebView2.
+3. Start Custos from the Start menu. At the first start, Custos writes the configuration file `%APPDATA%\custos\config.toml` with the default values and the paths of the user.
+4. Use **Sign in** in the tray menu.
+
+The Store gives a pre-release only to the testers of the package flight. To become a tester, ask the Maintainer.
+
+To install without the Store:
 
 1. Download `Custos_<version>_x64-setup.exe` from the release.
 2. Start the installer. It is not signed, so Windows shows "Windows protected your PC". Select **More info**, then **Run anyway**. If Smart App Control is on, Windows blocks the installer.
@@ -277,6 +288,8 @@ cargo test -p custos-core                  # The engine. Needs no GUI libraries.
 cargo run -p custos-app                    # The tray application.
 cargo tauri build --bundles appimage       # Linux. Run in crates/custos-app.
 cargo tauri build --bundles nsis           # Windows. Run in crates/custos-app.
+# The MSIX package, after the build. Run in PowerShell in custos/. See the parameters in the script.
+packaging/msix/build.ps1 -Executable target/release/custos.exe ...
 ```
 
 Set `RUST_LOG=debug` for more log output.
@@ -314,4 +327,4 @@ Notes:
 |---|---|
 | [crates/custos-core](crates/custos-core) | The engine: configuration, discovery, login, save-file location, process detection, upload, the interval rule, the stream of the service, the query, the key of the query, and the lines of the overlay. |
 | [crates/custos-app](crates/custos-app) | The Tauri tray application: menu, overlay window, the input of a question, notifications, and the deep link. |
-| [packaging](packaging) | The installer script for Linux, and its test. |
+| [packaging](packaging) | The installer script for Linux, the MSIX package for the Microsoft Store, and their tests. |

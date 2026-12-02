@@ -15,6 +15,7 @@ A decision inside one project needs no ADR. Record it in the issue or the pull r
 | [0007](0007-a-broker-carries-domain-events.md) | A broker carries domain events with their access policy | accepted | architecture | A NATS JetStream broker carries each domain event with its data and an access policy in Discord terms, and Optio applies the policy to the stream of each user and replays from the broker. |
 | [0008](0008-one-composition-of-the-full-system.md) | One composition of the full system | accepted | architecture, repository | One composition of the full system in `deploy/` is the one way to start it for development, debugging, and tests across the services. |
 | [0009](0009-optio-keeps-an-offline-grant-of-the-user.md) | Optio keeps an offline grant of the user | accepted | architecture | Optio keeps an encrypted offline token of each user who grants it, only for the scheduled queries of that user, and gets each token of a domain service by refresh and exchange. |
+| [0010](0010-custos-for-windows-through-the-microsoft-store.md) | Custos for Windows through the Microsoft Store | accepted | architecture | Custos for Windows goes to users through the Microsoft Store as an MSIX package that Microsoft signs, and the GitHub release keeps the NSIS installer without a signature. |
 
 ## Tags
 
