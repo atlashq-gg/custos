@@ -1,0 +1,86 @@
+---
+title: Your own service, in plain words
+description: A regiment can build its own service for Custos. This page tells a regiment leader what the work is, what the app gives, and what to give to a developer.
+---
+
+import { ArrowLink, Badge, Links } from 'site-theme/components';
+
+## Why a regiment builds its own service
+
+Custos needs a service. The service gets the map data of your members, and it decides what happens with it. With your own service, your regiment keeps all the data. Your regiment also chooses the tools, the rules, and the people who have access.
+
+Other paths exist. A regiment can use Optio, or run Optio on its own servers.
+
+<ArrowLink href="/regiments/choose/">Choose a service</ArrowLink>
+
+## What the app gives you
+
+You do not build the app. Your members install Custos, set the address of your service, and sign in. The app does these tasks for your service:
+
+- It finds the map data file of the game.
+- It sends the file to your service when the file changes.
+- It shows the messages of your service above the game.
+- It lets a member ask your service a question, and accept or refuse a change.
+
+Your service only follows the specification.
+
+## Three levels of features
+
+Every service sends data. A service can add events. A service that answers questions must also send events.
+
+| Level | What your members get | Is it needed? |
+|---|---|---|
+| Send data | Custos sends the map data file to your service. | Yes |
+| Show events | Your service sends messages. Custos shows them as lines above the game. | No |
+| Answer questions | A member asks a question in plain language. Your service answers, and asks before it changes data. | No |
+
+A service with the first level only has the smallest work. It gives your regiment its own copy of the data.
+
+## What the work is
+
+<Badge kind="status" value="unstable" /> Your developer builds a web service that follows the specification. It needs a login system for your members. The specification says what the service must do. It does not say which tools to use.
+
+- **Work:** [EFFORT TO BUILD A SERVICE]
+- **Skills:** a developer who can build and run a web service.
+- **Cost to run:** [COST TO RUN AN OWN SERVICE]
+
+A running service needs a server that stays online, and a person who maintains it.
+
+## Status of the specification
+
+The version of the specification is `v0`. In `v0`, the rules can change without notice. If Custos changes, your service can need a change too. Plan time for this work.
+
+<ArrowLink href="/developers/">Developers</ArrowLink>
+
+## What to give your developer
+
+Give your developer these pages:
+
+<Links>
+	<ArrowLink href="/developers/">Developers</ArrowLink>
+	<ArrowLink href="/developers/specification/">Specification</ArrowLink>
+	<ArrowLink href="/developers/reference-implementation/">Reference implementation</ArrowLink>
+	<ArrowLink href="/developers/document-your-service/">Document your service</ArrowLink>
+</Links>
+
+The reference implementation is Optio. Your developer can read how a working service does its tasks.
+
+## After the service runs
+
+1. Your developer tests the service with Custos. See [Test with Custos](/developers/test/).
+2. Your members install Custos, and set the address of your service. See [Start here: with your regiment's service](/start/your-service/).
+3. You can ask to add your service to the directory. See [List your service](/services/list/).
+
+## Are we permitted?
+
+The project licences and legal statements are on one page.
+
+<ArrowLink href="/project/legal/">Licences and legal</ArrowLink>
+
+## Related pages
+
+<Links>
+	<ArrowLink href="/regiments/choose/">Choose a service</ArrowLink>
+	<ArrowLink href="/services/list/">List your service</ArrowLink>
+	<ArrowLink href="/guides/safety/">Is Custos safe?</ArrowLink>
+</Links>

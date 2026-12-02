@@ -1,0 +1,95 @@
+---
+title: Messages on your screen
+description: Custos shows messages of itself and of your service. This page tells you the types of lines, how long a line stays, and where it shows.
+needs: [events]
+---
+
+import { ArrowLink, Links, Overlay, ServiceBox, Badge } from 'site-theme/components';
+
+<ServiceBox href="https://optio.atlashq.gg/players/messages/" link="Messages you see, on the Optio site">Optio: the texts of the events and their meaning are on the Optio site.</ServiceBox>
+
+## Messages of Custos
+
+Custos makes these messages. They show with or without a service.
+
+| Message | Meaning |
+|---|---|
+| `Uploaded 120kB` | The service accepted the file. The text shows its size in kilobytes. |
+| `Signed in` | The login is complete. |
+| `Sign in to send stockpile data` | Custos has no valid token. Use **Sign in** in the tray menu. |
+| `Not watching the map yet (60 s)` | The game started. Custos ignores the changes of the map data file for the start delay. |
+| `Watching the map for changes` | The start delay is over. |
+| `The service at … is not available` | Custos cannot reach the service. The text gives the cause. Custos tries again each minute. The message goes when the service is available. |
+| `The service refused the file` | The service did not accept the map data file. The text gives the reason of the service. |
+| `The service failed` | The service gave an error. Custos tries again later. |
+| `The events of … are not available` | Custos cannot open the stream of events. Custos tries again with longer waits, to 60 seconds at most. The message goes when the stream opens. |
+| `… sends no events to this user` | The service refused the events for your account. Custos tries again after your next sign in. |
+
+<ArrowLink href="/guides/problems/">What to do for each error: Fix a problem</ArrowLink>
+
+## Messages of your service <Badge kind="needs" value="events" />
+
+A service with a stream sends events to Custos. Custos shows each event as a line. An event has a kind:
+
+| Kind | Meaning |
+|---|---|
+| `event` | Something changed in the service, for example a stockpile. |
+| `notice` | A note of the service to you, for example about a limit. |
+| `reminder` | A message that you or another user set before. |
+| `alert` | Something that needs your attention, for example a stock below its minimum. |
+| `error` | A part of the service failed. Custos shows it in red. |
+
+Custos shows a message of an unknown kind as an event. Custos shows the text as plain text.
+
+<Overlay
+	lines={[
+		'Fort Barley Seaport, Main',
+		{ text: 'Rifle crates +20 (40)', more: true },
+		{ text: 'Basic Materials -400 (0)', more: true },
+	]}
+	label="An event of a service with two changes of a stockpile"
+/>
+
+The text of each event comes from your service. Custos does not change it. For the default service, see the Optio page in the box above.
+
+## How long a line stays
+
+| Message | Lifetime |
+|---|---|
+| A message, an event, and a notice | 20 seconds |
+| An error, a reminder, and an alert | 60 seconds |
+| An answer to a question | 180 seconds, or the time that you set with `answer_seconds` |
+
+A message can replace an older message. The new text types again, and its lifetime starts again. A message can also remove an older message. A completed login removes the line that asks for the login. An accepted upload removes the error lines of the upload and of the service.
+
+Custos shows the same error at most one time in 15 minutes.
+
+The overlay shows only the newest lines that fit its limits. A hidden line comes back when a newer message goes, if the lifetime of the line is not over. The history keeps each message after its lifetime.
+
+When the game starts, the overlay shows the problems that are still current, for example a necessary sign in.
+
+## Overlay or desktop notification
+
+While the overlay is open, Custos shows each message as lines in the overlay. When the overlay is closed or off, Custos shows each message as a desktop notification. The overlay is closed while Foxhole does not run, and the notification replaces it.
+
+On Windows, desktop notifications work only for an installed Custos. A build from the source can show no notifications.
+
+## Message log
+
+Custos writes each message of the stream to a file. This includes the questions and their answers. The file stays on your computer. Custos sends it to no service.
+
+| System | File |
+|---|---|
+| Linux | `~/.local/share/custos/messages.jsonl` |
+| Windows | `%LOCALAPPDATA%\custos\messages.jsonl` |
+
+Each line of the file is one message in JSON. At 5 MiB, Custos renames the file to `messages.1.jsonl` and starts a new file. The log uses at most 10 MiB.
+
+## Related pages
+
+<Links>
+	<ArrowLink href="/guides/overlay/">The overlay</ArrowLink>
+	<ArrowLink href="/guides/ask/">Ask a question</ArrowLink>
+	<ArrowLink href="/guides/problems/">Fix a problem</ArrowLink>
+	<ArrowLink href="/developers/specification/">Specification, for service developers</ArrowLink>
+</Links>
