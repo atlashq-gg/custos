@@ -25,6 +25,14 @@ export interface ThemeOptions {
 
 const CONFIG_ID = 'virtual:site-theme/config';
 
+// The font packages hold CSS only. Vite must bundle them: Node cannot import a CSS file in the dev
+// server.
+const FONTS = [
+	'@fontsource-variable/figtree',
+	'@fontsource-variable/gabarito',
+	'@fontsource-variable/jetbrains-mono',
+];
+
 /** The Starlight plugin of the look that the Custos and Optio sites share. */
 export default function siteTheme(options: ThemeOptions): StarlightPlugin {
 	return {
@@ -41,9 +49,7 @@ export default function siteTheme(options: ThemeOptions): StarlightPlugin {
 
 				updateConfig({
 					customCss: [
-						'@fontsource-variable/figtree',
-						'@fontsource-variable/gabarito',
-						'@fontsource-variable/jetbrains-mono',
+						...FONTS,
 						'site-theme/styles/tokens.css',
 						'site-theme/styles/theme.css',
 						...(config.customCss ?? []),
@@ -109,7 +115,7 @@ export default function siteTheme(options: ThemeOptions): StarlightPlugin {
 								load: (id: string) =>
 									id === `\0${CONFIG_ID}` ? `export default ${JSON.stringify(options)};` : undefined,
 							};
-							updateAstroConfig({ vite: { plugins: [plugin] } });
+							updateAstroConfig({ vite: { plugins: [plugin], ssr: { noExternal: FONTS } } });
 							const processor = astroConfig.markdown.processor;
 							if (isSatteriProcessor(processor)) processor.options.hastPlugins.push(tableBoxPlugin());
 						},
