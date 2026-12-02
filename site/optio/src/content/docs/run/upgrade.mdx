@@ -13,7 +13,7 @@ Each release has upgrade notes. Read the notes of each release since the version
 	<ArrowLink href="/releases/">Release notes of Optio and the Server</ArrowLink>
 </Links>
 
-A change of the Keycloak setup comes with a release. The notes of the release have a line that starts with `Keycloak:`, and it names the changed step of the Keycloak setup.
+A change of the Keycloak setup comes with a release. The notes of the release, in the changelog of Optio or of the Server, have a line that starts with `Keycloak:`, and it names the changed step of the Keycloak setup.
 
 ## Order
 
@@ -24,7 +24,7 @@ Do these steps in this order:
 3. Update the image tag of Optio, and start it.
 4. Update the image tag of the Server, and start it.
 5. Check the system: `/health/ready` of each service, the line `The stream OPTIO of the events is ready` in the log of Optio, and one question in Custos.
-6. Do the Keycloak checks again, if a step of the Keycloak setup changed.
+6. If a step of the Keycloak setup changed, do that step again, and then do the checks of the Keycloak setup.
 
 Optio goes before the Server, because the Server can send an event kind that an older Optio does not know. An older Optio counts such an event and does not send it. If the notes name another order, use the order of the notes.
 

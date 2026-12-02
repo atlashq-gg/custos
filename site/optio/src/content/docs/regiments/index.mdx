@@ -1,10 +1,10 @@
 ---
 title: What your regiment gets
-description: '[ONE LINE: THE RESULT FOR YOUR REGIMENT, IN PLAIN WORDS]'
+description: One stock picture, alerts before stock runs out, and answers in the game. Your admins decide who can see it and who can ask.
 template: splash
 hero:
   title: What your regiment gets
-  tagline: '[ONE LINE: THE RESULT FOR YOUR REGIMENT, IN PLAIN WORDS]'
+  tagline: One stock picture, alerts before stock runs out, and answers in the game. Your admins decide who can see it and who can ask.
   actions:
     - text: Get Optio for your regiment
       link: /regiments/get-optio/
@@ -24,6 +24,7 @@ import { ArrowLink, LinkRow, LinkRows, Links, Result, Results, Section } from 's
 
 <Section title="Controls">
 	<LinkRows columns>
+		<LinkRow href="/manage/rights/" title="Who can do what">The rights of a member, a role holder, a moderator, and an admin.</LinkRow>
 		<LinkRow href="/manage/records-access/" title="Who can upload, read, label, and set targets">Discord roles give each kind of access.</LinkRow>
 		<LinkRow href="/manage/optio-access/" title="Who can ask Optio">Roles give the access to questions.</LinkRow>
 		<LinkRow href="/manage/limits/" title="How much your members can ask">Limits for roles and for members, and a usage report.</LinkRow>
@@ -31,11 +32,14 @@ import { ArrowLink, LinkRow, LinkRows, Links, Result, Results, Section } from 's
 		<LinkRow href="/manage/allies/" title="Share with allies">Let an allied regiment read your records, and stop it again.</LinkRow>
 		<LinkRow href="/manage/instructions/" title="Rules of your regiment for Optio">A text for the regiment and a text for each role.</LinkRow>
 	</LinkRows>
+	<Links>
+		<ArrowLink href="/manage/">First setup</ArrowLink>
+	</Links>
 </Section>
 
 <Results>
-	<Result title="Who can see our stockpiles?" href="/players/privacy/" link="Who can see what">[TWO SENTENCES. THE ANSWER NAMES THE ALLIES AND THE OPERATOR.]</Result>
-	<Result title="Is it fair play?" href="https://custos.atlashq.gg/guides/safety/" link="Is Custos safe?, on the Custos site">[TWO SENTENCES FROM THE FAIR PLAY STATEMENT]</Result>
+	<Result title="Who can see our stockpiles?" href="/players/privacy/" link="Who can see what">Members with the role to read see the records. An admin can share the records with an allied regiment, and the operator who runs Optio can read what Optio stores.</Result>
+	<Result title="Is it fair play?" href="https://custos.atlashq.gg/guides/safety/" link="Is Custos safe?, on the Custos site">The tool is public for the two factions. If it is found to be inappropriate, development stops and the service ends.</Result>
 </Results>
 
 <Section title="Get Optio for your regiment">

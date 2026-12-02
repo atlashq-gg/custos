@@ -21,23 +21,14 @@ A regiment has two other paths: run Optio yourself, or build your own service. [
 
 Give this brief to a member who can run services. It is for a regiment that wants to run Optio itself.
 
-Optio is open source. You run the parts, and you are the operator.
+### What to know
 
-### What you need
-
-- PostgreSQL, with one database for Optio and one for the stockpile records.
-- An identity provider: Keycloak, with the features that the setup guide names.
-- A message broker: NATS with JetStream.
-- A reverse proxy that serves TLS. It sends some paths to Optio and all other paths to the files of this site.
-- Two Discord applications with a bot each: the Optio bot and the records bot.
-- An API key for the model provider, and a budget for its use.
-- A person who can keep the services updated and make backups.
-
-### What to know first
-
-- Each realm of the identity provider serves one regiment. The setup guide lists the known limits first.
-- You are responsible for the data, for the privacy of your members, and for the use of the model.
-- The software has the AGPL licence. The stockpile records also hold game data under a licence that forbids commercial use.
+- Optio is open source. You run the parts, and you are the operator. [Run it yourself: Overview](/run/) lists the parts, the costs, and your duties.
+- Some limits can stop a plan. [Read the known limits](/run/#known-limits) first.
+- The setup needs PostgreSQL, Keycloak, a message broker, a reverse proxy, two Discord applications, and a key of the model provider. [Deploy](/run/deploy/) gives the steps.
+- Each identity realm serves one regiment. [Onboard regiments and users](/run/onboard/) tells how to add members.
+- The software has the AGPL licence. [Licences and legal, on the Custos site](https://custos.atlashq.gg/project/legal/) tells the conditions.
+- You are responsible for the data and for the privacy of your members. [Tell your players](/run/tell-your-players/) tells what to say to them.
 
 ### What to read
 

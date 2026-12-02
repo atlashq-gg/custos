@@ -10,7 +10,7 @@ import { ArrowLink, ClientBox, Links, Placeholder } from 'site-theme/components'
 
 You make a reminder or a scheduled question with a normal question to Optio. For example: "Remind me tomorrow at 18:00 to check the fuel depot." Optio shows you the plan, and you accept it. See [Ask Optio](/players/ask/) for the approval.
 
-Optio uses the time zone of your PC. You can give a time zone in your question.
+Optio uses the time zone of your PC. If Custos cannot find it, Optio uses UTC. You can give a time zone in your question.
 
 ## Reminder
 
@@ -21,7 +21,7 @@ A reminder goes to one or more targets:
 - You, as a line in the overlay. This is the default.
 - You, as a direct message in Discord.
 - A text channel or a public thread of your regiment's Discord server. You can name roles to notify, or send it silent.
-- Another member, or each member of your regiment, as a line in their overlay.
+- Another member, or each member of your regiment, as a line in their overlay. To send to each member, you need the Discord permission to mention everyone.
 
 <Placeholder text="[SCREENSHOT PLACEHOLDER: A reminder in the overlay, and the same reminder as a direct message in Discord.]" />
 
@@ -67,7 +67,7 @@ If you ask for a scheduled question without this permission, Optio sends you the
 
 Ask Optio to list your schedules, or to cancel one. Each schedule has an ID of 8 characters. You can also list, view, and cancel your own schedules with the schedule commands in Discord. These commands also work while you are in a timeout.
 
-A moderator of your regiment can cancel a schedule that abuses Optio. You then get a direct message with the reason.
+A moderator of your regiment can also cancel your schedule. You then get a direct message with the schedule and the reason.
 
 ## Related pages
 

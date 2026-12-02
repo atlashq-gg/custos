@@ -3,29 +3,62 @@ title: First setup
 description: 'An administrator of your regiment''s Discord server does this setup. Time for the setup: [TIME].'
 ---
 
+import { Steps } from '@astrojs/starlight/components';
 import { ArrowLink, Links, Placeholder } from 'site-theme/components';
+
+You need the Administrator permission in your regiment's Discord server. The operator of Optio must already have added your regiment. If your regiment is not added, read [Get Optio for your regiment](/regiments/get-optio/).
 
 ## Checklist
 
-- [ ] Invite the two bots: the Optio bot and the records bot.
+- [ ] Check that the two bots are in your regiment's Discord server.
 - [ ] Copy the IDs of the roles that you will use.
-- [ ] Set who can upload, read, label, and set targets: `/custosadmin settings update`
-- [ ] Set who can ask Optio: `/optioadmin access add role:@R`
-- [ ] Set the moderator roles: `/optioadmin moderators add role:@R`
-- [ ] Set the limits for roles: `/optioadmin limit role role:@R [tokens]`
-- [ ] Check: one upload and one question.
-- [ ] Bring your members: send them the start page of Custos.
+- [ ] Set the roles for the stockpile records.
+- [ ] Set the roles that can ask Optio, and the moderator roles.
+- [ ] Set the limits for roles.
+- [ ] Make the first check: one upload and one question.
+- [ ] Bring your members.
 
-<Links>
-	<ArrowLink href="/manage/records-access/">Access to the records</ArrowLink>
-	<ArrowLink href="/manage/optio-access/">Access to Optio</ArrowLink>
-	<ArrowLink href="/commands/">Discord commands</ArrowLink>
-	<ArrowLink href="https://custos.atlashq.gg/start/default-service/">Start here, on the Custos site</ArrowLink>
-</Links>
+## The two bots
 
-## Filled settings example
+Optio uses two bots. Each bot has its own commands.
 
-Copy this document, and change the IDs.
+| Bot | What it does | Commands |
+|---|---|---|
+| The Optio bot | Answers questions, sends reminders, and moderates | `/optio`, `/optioadmin`, `/optiomod` |
+| The records bot | Keeps the stockpile records, and sets who can see them | `/custos`, `/custosadmin` |
+
+The operator of Optio adds both bots to your regiment's Discord server. Open the member list of your server, and look for both. If a bot is not there, ask in the Discord [DISCORD LINK].
+
+- The records bot needs no permission in your channels. It sends no message to a channel. It only replies to a command.
+- The Optio bot sends a message to a channel only when a member asks it to, for example for a reminder. For this, the bot needs the permissions View Channel and Send Messages in that channel. A thread needs Send Messages in Threads.
+- To let Optio mention a role, make the role mentionable, or give the bot the permission Mention Everyone.
+- The commands `/optioadmin` and `/custosadmin` show only to admins. See [Who can do what](/manage/rights/).
+
+The names `/custos` and `/custosadmin` are the commands of the records. They do not control the Custos app.
+
+<Placeholder text="[SCREENSHOT PLACEHOLDER: The two bots in the member list, and the step that copies a role ID.]" />
+
+## Copy a role ID
+
+A settings document holds roles as IDs. Do these steps one time for each role.
+
+<Steps>
+
+1. In Discord, open your user settings. Open **Advanced**, and switch on **Developer Mode**.
+
+2. Open the settings of your regiment's Discord server, and open **Roles**.
+
+3. Right-click the role. Select **Copy Role ID**.
+
+4. Paste the ID in the settings document. Keep it in quotes.
+
+</Steps>
+
+## Filled settings examples
+
+Optio keeps two settings documents for your regiment. The records bot keeps one. The Optio bot keeps the other. Each ID in them is an example: replace it with your own ID.
+
+The records document sets who can send map data, read the records, name depots, and set targets. It also sets sharing and the leaderboard. You send it with the command `settings update` of the records bot. [Access to the records](/manage/records-access/) explains each list.
 
 ```json
 {
@@ -41,26 +74,50 @@ Copy this document, and change the IDs.
 }
 ```
 
-<Placeholder text="[SCREENSHOT PLACEHOLDER: The two bots in the member list, and the step that copies a role ID.]" />
+The Optio document sets who can ask Optio, who is a moderator, the instructions, and the limits. [Access to Optio](/manage/optio-access/), [Regiment instructions](/manage/instructions/), and [Limits and usage](/manage/limits/) explain it. The Optio bot also has a command for each of these settings, so you need no file. Its command `settings update` replaces the full document.
 
-## Who can do what
+```json
+{
+  "SchemaVersion": 1,
+  "Access": {
+    "QueryRoleIds": ["111111111111111111"],
+    "ModeratorRoleIds": ["444444444444444444"]
+  },
+  "Prompts": {
+    "Guild": "Answer in French.",
+    "Roles": { "222222222222222222": "The member leads a logistics crew." }
+  },
+  "Limits": {
+    "Roles": { "111111111111111111": 50000 },
+    "Users": {}
+  }
+}
+```
 
-| Action | Member | Role holder | Moderator | Admin | Operator |
-|---|---|---|---|---|---|
-| Send map data | Yes, if no role is set | Yes | As a member | Yes | Not a role |
-| Read the stockpile records | No | Yes | As a member | Yes | Not a role |
-| Name a depot | No | Yes | As a member | Yes | Not a role |
-| Set stock targets and templates | No | Yes | As a member | Yes | Not a role |
-| Ask Optio | No | Yes | As a member | Yes | Not a role |
-| Time out a member | No | No | Yes | Yes | Not a role |
-| Change the regiment settings | No | No | No | Yes | Not a role |
-| Set the limits of roles and members | No | No | No | Yes | Not a role |
-| Set the token pool of the regiment | No | No | No | No | Yes |
+## First check
 
-"Role holder" means a member with a role that an admin set for that action. "Not a role" means that the operator runs the service and is not a role in the regiment.
+<Steps>
+
+1. Send `/custosadmin settings view`. The reply shows the records document. The Optio bot has the same command under `/optioadmin`. Check that the role IDs are yours.
+
+2. Ask a member with the upload access to send map data from Custos. The member needs a Custos app that is signed in. [Start here, on the Custos site](https://custos.atlashq.gg/start/default-service/) shows how.
+
+3. Ask a member with a role that can ask Optio to ask a question about a stockpile. [Ask Optio](/players/ask/) shows how.
+
+</Steps>
+
+Test with a member who is not an admin. An admin has all access, so an admin shows no error in your roles. If a check fails, read [Fix a problem, on the Custos site](https://custos.atlashq.gg/guides/problems/).
+
+## Bring your members
+
+Send your members to the start page of Custos. [Members and wars](/manage/members-and-wars/) tells what to say.
+
+## Related pages
 
 <Links>
-	<ArrowLink href="/players/privacy/">Who can see what</ArrowLink>
-	<ArrowLink href="/manage/moderation/">Moderation</ArrowLink>
-	<ArrowLink href="/manage/limits/">Limits and usage</ArrowLink>
+	<ArrowLink href="/manage/rights/">Who can do what</ArrowLink>
+	<ArrowLink href="/manage/records-access/">Access to the records</ArrowLink>
+	<ArrowLink href="/manage/optio-access/">Access to Optio</ArrowLink>
+	<ArrowLink href="/commands/">Discord commands</ArrowLink>
+	<ArrowLink href="https://custos.atlashq.gg/start/default-service/">Start here, on the Custos site</ArrowLink>
 </Links>

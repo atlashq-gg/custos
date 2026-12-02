@@ -5,6 +5,14 @@ description: Run Custos against a service on your own computer. You need no game
 
 import { ArrowLink, Links } from 'site-theme/components';
 
+## Run a local service
+
+You need a service on your computer. The repository holds a full system for tests: Optio, Server, the login, and the event broker. The README of Custos gives the steps and the addresses of the local resources. The login of this system has a test user.
+
+<ArrowLink href="https://github.com/atlashq-gg/custos/blob/main/custos/README.md#development">Development, in the README of Custos, on GitHub</ArrowLink>
+
+If you test your own service, run it on a `localhost` address.
+
 ## Set the service address
 
 Custos reads the address of your service from `service_url` in its settings file. Custos accepts a plain `http://` address for `localhost` only. Any other address must use `https://`.
@@ -19,16 +27,25 @@ Custos applies the change at once. A new `service_url` starts the engine again, 
 
 ## Test without the game
 
-Custos sends data and opens the stream only while Foxhole runs. Without the game, set `save_dir` in the settings file to a test folder. Put the test map data file in this folder.
+Custos sends data and opens the stream only while Foxhole runs. Custos finds the game by the name of its program: `War-Win64-Shipping.exe`. Without the game, Custos stays idle. The tray menu shows `Idle: Foxhole is not running`.
 
-Custos ignores changes of the file for a short time after the game starts. Then it waits until the file stops changing. Then it sends the full file. The settings file gives each of these times.
+To test without the game, start a process that has this name. On Linux, any process with an argument that has this name is enough. For example, this command starts a process that sleeps for one hour:
+
+```sh
+bash -c 'exec -a War-Win64-Shipping.exe sleep 3600'
+```
+
+Use a test folder in place of the save folder, and put the test map data file in it.
+
+Custos ignores changes of the file for a short time after it finds the game. Then it waits until the file stops changing. Then it sends the full file. The settings file gives each of these times.
 
 1. Set `save_dir` to your test folder.
-2. Start Custos, and use **Sign in** in the tray menu.
-3. Change the file in the test folder.
-4. Look in the overlay and in the logs for the upload.
+2. Start the process with the name of the game.
+3. Start Custos, and use **Sign in** in the tray menu.
+4. Change the file in the test folder.
+5. Look in the overlay and in the logs for the upload.
 
-Custos does not send a file that your service already accepted, or a file that your service refused. Change the content of the file to send it again.
+Custos does not send a file that your service already accepted, or a file that your service refused. Change the content of the file to send it again. The upload interval is the larger of `upload_interval_seconds` and the minimum of your service.
 
 ## Read the logs
 
@@ -41,6 +58,8 @@ Custos has two logs.
 |---|---|
 | Linux | `~/.local/share/custos/messages.jsonl` |
 | Windows | `%LOCALAPPDATA%\custos\messages.jsonl` |
+
+When the file is larger than 5 MiB, it becomes `messages.1.jsonl`, and a new file starts. If a message does not show, look for it in this file.
 
 ## Build Custos from the source
 

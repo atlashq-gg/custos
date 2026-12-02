@@ -7,7 +7,7 @@ import { ArrowLink, Links, Overlay, Placeholder, Badge } from 'site-theme/compon
 
 ## What it shows
 
-While Foxhole runs, Custos shows its messages as lines in a corner of the monitor that shows the game. The newest line is at the bottom. A line wraps when it is wider than 15 % of the monitor width.
+While Foxhole runs, Custos shows its messages as lines in a corner of the monitor that shows the game. The newest line is at the bottom. A line wraps when it is wider than 15 % of the monitor width. On Linux, Custos shows the overlay on the monitor of the game. If it cannot find the game window, the desktop selects the monitor. On Windows, the overlay shows on the main monitor.
 
 <Overlay
 	lines={[
@@ -57,7 +57,7 @@ Set `enabled = false` in the section `[overlay]`. Custos then shows each message
 
 ## Scroll the history
 
-The overlay keeps the last messages and questions, each with its full answer. An entry stays in the history after its lifetime ends. While you type a question, the overlay shows the history in place of the current lines. Push <kbd>PageUp</kbd> to see older lines. Push <kbd>PageDown</kbd> to see newer lines. The history is in memory, so it goes when the overlay closes.
+The overlay keeps the last messages and questions, each with its full answer. The setting `messages` sets how many entries it keeps. An entry stays in the history after its lifetime ends. While you type a question, the overlay shows the history in place of the current lines. Push <kbd>PageUp</kbd> to see older lines. Push <kbd>PageDown</kbd> to see newer lines. You can set other keys with `scroll_up` and `scroll_down` in the section `[query]`. The history is in memory, so it goes when the overlay closes.
 
 <ArrowLink href="/guides/ask/">Ask a question</ArrowLink>
 

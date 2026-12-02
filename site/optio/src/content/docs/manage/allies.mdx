@@ -6,49 +6,42 @@ description: Let an allied regiment read your stockpile records, and stop it aga
 import { Steps } from '@astrojs/starlight/components';
 import { ArrowLink, Links } from 'site-theme/components';
 
-Sharing is one way. When you share with an ally, the ally can read your records. You do not read the records of the ally, unless the ally shares with you.
+Sharing is one way. When you share with an ally, the ally can read your records. You do not read the records of the ally, unless the ally shares with you. Only an admin can set sharing.
 
 ## What the ally sees
 
 - The ally sees your stockpiles and their items, with the names of your depots.
 - The ally gets the stock alerts for your stockpiles.
 - Only members of the ally with the read access in their own regiment see this. The ally's admin sets that access.
-- The ally keeps its own stock targets. It does not see yours and cannot change them.
+- The ally can also ask Optio about your stockpiles.
+- The ally keeps its own stock targets, also for your stockpiles. Your targets stay yours.
 - The ally cannot change your records.
 
 ## Share
 
 <Steps>
 
-1. Ask the admin of the ally for the ID of the ally's Discord server.
+1. Ask the admin of the ally for the ID of the ally's Discord server. The admin copies it in the same way as a role ID: with Developer Mode, right-click the server, and select **Copy Server ID**.
 
 2. Send `/custosadmin settings view`. The reply attaches your settings document.
 
-3. Add the ID to `ReadGuildIds`, inside `Sharing`. Keep each ID in quotes.
+3. Add the ID to `ReadGuildIds`, inside `Sharing`. Keep each ID in quotes. Keep the other parts of the document.
 
 4. Send `/custosadmin settings update` with the file.
 
 </Steps>
 
 ```json
-{
-  "SchemaVersion": 1,
-  "Access": {
-    "ReportRoleIds": [],
-    "ReadRoleIds": ["111111111111111111"],
-    "LabelRoleIds": ["222222222222222222"],
-    "TargetRoleIds": ["222222222222222222"]
-  },
-  "Sharing": { "ReadGuildIds": ["333333333333333333"] },
-  "Leaderboard": { "Enabled": true }
-}
+"Sharing": { "ReadGuildIds": ["333333333333333333"] }
 ```
+
+This is a part of the records document. [First setup](/manage/#filled-settings-examples) shows the full document.
 
 The list holds 25 allies at most. You cannot put your own Discord server in it.
 
 ## Stop sharing
 
-Remove the ID from `ReadGuildIds`, and send the update again. The ally loses access at the next request.
+Remove the ID from `ReadGuildIds`, and send the update again. The ally loses access at the next request. The ally gets no new stock alerts for your stockpiles.
 
 ## Related pages
 

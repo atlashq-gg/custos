@@ -6,6 +6,7 @@ description: This path takes you to the first result with a service other than O
 import { Steps } from '@astrojs/starlight/components';
 import {
 	ArrowLink,
+	Badge,
 	Grid,
 	Links,
 	LinkRow,
@@ -35,10 +36,10 @@ import {
    		3. Start Custos from the launcher.
    	</Panel>
    	<Panel>
-   		### Windows
+   		### Windows <Badge kind="status" value="experimental" />
 
    		1. Download the installer from the [Download](/download/) page.
-   		2. Start the installer. It is not signed, so Windows shows "Windows protected your PC". Select **More info**, then **Run anyway**.
+   		2. Start the installer. It is not signed, so Windows shows "Windows protected your PC". Select **More info**, then **Run anyway**. If Smart App Control is on, Windows blocks the installer.
    		3. Start Custos from the Start menu.
    	</Panel>
    </Grid>
@@ -50,11 +51,11 @@ import {
 
 3. ## Open the settings file
 
-   Use **Open configuration** in the tray menu. At the first start, Custos writes the file with the default values.
+   Use **Open configuration** in the tray menu. At the first start, Custos writes the file with the default values. The file is `~/.config/custos/config.toml` on Linux, and `%APPDATA%\custos\config.toml` on Windows.
 
 4. ## Set the address
 
-   Set `service_url` to the address of your service. Save the file. Custos applies the change at once.
+   Set `service_url` to the address of your service. Save the file. Custos applies the change at once. The tokens belong to the service, so Custos asks for a new sign-in.
 
    ```toml
    service_url = "https://example.com"
@@ -78,7 +79,7 @@ import {
 
 6. ## Check the service
 
-   Start the game. A message of your service shows the name of the service as its title in a desktop notification. If you see `Sign in to send stockpile data` or `The service at … is not available`, see the problems page.
+   Start the game. After the first upload, the overlay shows `Uploaded` and the size of the file. If your service sends events, each event shows the name of the service as its title in a desktop notification. If you see `Sign in to send stockpile data` or `The service at … is not available`, see the problems page.
 
    <Links>
    	<ArrowLink href="/guides/uploads/">What Custos sends, and when</ArrowLink>

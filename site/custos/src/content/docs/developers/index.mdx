@@ -5,6 +5,8 @@ description: A service that obeys the specification works with the Custos app. T
 
 import { ArrowLink, Badge, Grid, Links, Panel, Placeholder } from 'site-theme/components';
 
+The specification is the contract between the Custos app and a service. The app gets the discovery document from one address, signs in the user, and uploads the map data file. A service can also send messages to the app and answer questions. Read the chapters in the order of [Reading order](#reading-order).
+
 <Placeholder text="[DIAGRAM PLACEHOLDER: The contract between the app and a service: discovery, sign-in, upload, stream, query.]" />
 
 ## Levels
@@ -13,19 +15,19 @@ import { ArrowLink, Badge, Grid, Links, Panel, Placeholder } from 'site-theme/co
 	<Panel>
 		### 1. Upload
 
-		Required. Discovery, sign-in, and upload of the map data file.
+		Required. Discovery, sign-in, and upload of the map data file. Chapters: <ArrowLink href="/developers/specification/discovery/">Discovery</ArrowLink>, <ArrowLink href="/developers/specification/authentication/">Authentication</ArrowLink>, <ArrowLink href="/developers/specification/upload/">Upload</ArrowLink>.
 	</Panel>
 	<Panel>
 		### 2. Stream
 
-		Optional. Messages from the service to the app.
+		Optional. Messages from the service to the app. Chapter: <ArrowLink href="/developers/specification/stream/">Stream</ArrowLink>.
 
 		<Badge kind="status" value="unstable" />
 	</Panel>
 	<Panel>
 		### 3. Query
 
-		Optional. Needs the stream. Questions and approvals.
+		Optional. Needs the stream. Questions and approvals. Chapter: <ArrowLink href="/developers/specification/query/">Query</ArrowLink>.
 
 		<Badge kind="status" value="unstable" />
 	</Panel>
@@ -35,10 +37,11 @@ import { ArrowLink, Badge, Grid, Links, Panel, Placeholder } from 'site-theme/co
 
 <Badge kind="status" value="unstable" />
 
-At this stage the contract can change without notice. The app and a service must use the same revision.
+The version is `v0`. The specification has no minor or patch versions. While the version is `v0`, any part of the contract can change without notice. The app and a service must use the same revision of the specification. In `v0`, the stream, the query, and the upload result document are unstable. Read <ArrowLink href="/developers/specification/versioning/">Versioning</ArrowLink> for the rules, and the release notes for each change.
 
 <Links>
 	<ArrowLink href="/developers/specification/">Specification</ArrowLink>
+	<ArrowLink href="/developers/schemas/">Schemas</ArrowLink>
 	<ArrowLink href="/releases/">Release notes</ArrowLink>
 </Links>
 
@@ -64,7 +67,7 @@ At this stage the contract can change without notice. The app and a service must
 
 <Badge kind="default" />
 
-The source of Optio and Server is in the repository. [NOTE ON THE AGPL LICENCE]
+Optio and Server implement the specification, and their source is in the repository. Code that you copy from them brings the AGPL licence to your service. Read the note on the page of the reference implementation.
 
 <Links>
 	<ArrowLink href="/developers/reference-implementation/">Reference implementation</ArrowLink>
