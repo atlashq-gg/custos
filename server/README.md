@@ -362,7 +362,7 @@ The tunnel workflow publishes `tunnel.config.changed` when a filter category or 
 
 ### Fields
 
-The field workflow publishes `field.spawned` when the resource nodes of a field go up, and `field.depleted` when they go from more than 0 to 0. An oil field has no nodes, so it gives neither event. It publishes `field.full` when the total in the harvesters of a field reaches the capacity of the field: full harvesters stop. The capacity is 150 for an oil field and 7500 for another field. The first sighting of a field gives no event. The policy and the guilds are as for `stockpile.changed`.
+The field workflow publishes `field.spawned` when the resource nodes of a field go up, and `field.depleted` when they go from more than 0 to 0. An oil field has no nodes, so it gives neither event. It publishes `field.full` in each upload that is not stale while the total in the harvesters of a field is at the capacity of the field, also the first sighting and an unchanged state: full harvesters stop until a player empties them. The capacity is 150 for an oil field and 7500 for another field. The first sighting of a field gives no `field.spawned` or `field.depleted` event. The policy and the guilds are as for `stockpile.changed`.
 
 The pin changes only when a player views the field. Thus the event comes with the first upload after the change, and the change happened between `previous_seen_at` and `observed_at`.
 
@@ -374,7 +374,7 @@ The pin changes only when a player views the field. Thus the event comes with th
 | `guild_id`, `origin_guild`, `structure_id`, `structure_label`, `war`, `observed_at` | As for `stockpile.changed`. |
 | `nodes`, `previous_nodes` | The nodes after and before the change. |
 | `stored`, `previous_stored` | The total in the harvesters after and before the change. |
-| `previous_seen_at` | The last sighting of the field before the change. |
+| `previous_seen_at` | The last sighting of the field before the change. The `previous_` members are not there for the first sighting of a full field. |
 
 ### Refineries
 
