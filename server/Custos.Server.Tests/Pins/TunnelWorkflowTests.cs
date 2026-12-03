@@ -48,7 +48,7 @@ public sealed class TunnelWorkflowTests
     {
         var content = new TunnelWorkflow(null!, null!).Read(Parse(Tunnel(T1, (-171, 1023))));
 
-        Assert.That(content, Is.EqualTo(new TunnelContent(-171, 1023)));
+        Assert.That(content, Is.EqualTo(new TunnelContent(-171, 1023, 0)));
     }
 
     [Test]
@@ -149,6 +149,38 @@ public sealed class TunnelWorkflowTests
         );
     }
 
-    private static Pinned Tunnel(DateTimeOffset seen, (short, short) values) =>
-        new("OriginHex", 0.25f, 0.75f, "MaintenanceTunnel", seen, [], DetailValues: values);
+    [Test]
+    public async Task Supplies_change_gives_a_history_row_but_no_event()
+    {
+        using var factory = Factory(_broker.ConnectionString);
+        await UploadAsync(factory, Tunnel(T1, Default, supplies: 300));
+        await using var reader = await _broker.ReadAsync();
+        await UploadAsync(factory, Tunnel(T2, Default, supplies: 250));
+
+        await using var db = factory.CreateDb();
+        var changes = await db.TunnelChanges.OrderBy(c => c.ObservedAt).ToListAsync();
+        var (tunnel, _) = await FindSectionAsync(factory, "tunnel");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(changes.Select(c => c.Supplies), Is.EqualTo(new int?[] { 300, 250 }));
+            Assert.That(tunnel.GetProperty("supplies").GetInt32(), Is.EqualTo(250));
+            // The stockpile workflow publishes the change, but the tunnel workflow does not.
+            Assert.That(
+                (await reader.NextAsync()).Subject,
+                Is.Not.EqualTo(EventPublisher.Subject($"{Guild}", TunnelWorkflow.Type))
+            );
+            Assert.That(await reader.AnyWithinAsync(TimeSpan.FromSeconds(2)), Is.False);
+        }
+    }
+
+    private static Pinned Tunnel(DateTimeOffset seen, (short, short) values, short supplies = 0) =>
+        new(
+            "OriginHex",
+            0.25f,
+            0.75f,
+            "MaintenanceTunnel",
+            seen,
+            supplies == 0 ? [] : [("Items", TunnelWorkflow.Supplies, supplies)],
+            DetailValues: values
+        );
 }
