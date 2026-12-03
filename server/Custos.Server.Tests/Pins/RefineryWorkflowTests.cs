@@ -59,13 +59,13 @@ public sealed class RefineryWorkflowTests
         Assert.That(Workflow().Read(item), Is.Null);
     }
 
-    [TestCase(0, false, 12500, 25000)]
-    [TestCase(0, true, 25000, 25000)]
-    [TestCase(1, true, 12000, 60000)]
-    [TestCase(9, false, 1000, 1000)]
-    public void Squad_output_holds_double_but_the_input_of_a_player_does_not(
+    /// <summary>A squad output holds as much as a personal output (the Maintainer).</summary>
+    [TestCase(0, 12500, 25000)]
+    [TestCase(1, 6000, 60000)]
+    [TestCase(2, 12000, 60000)]
+    [TestCase(9, 1000, 1000)]
+    public void Recipe_gives_the_output_limit_and_the_input_limit_of_a_player(
         int recipe,
-        bool squad,
         int limit,
         int sourceLimit
     )
@@ -74,9 +74,72 @@ public sealed class RefineryWorkflowTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(RefineryWorkflow.Limit(version, recipe, squad), Is.EqualTo(limit));
+            Assert.That(RefineryWorkflow.Limit(version, recipe), Is.EqualTo(limit));
             Assert.That(version!.Recipe(recipe)!.SourceLimit, Is.EqualTo(sourceLimit));
-            Assert.That(RefineryWorkflow.Limit(version, 10, squad), Is.Null);
+            Assert.That(RefineryWorkflow.Limit(version, 10), Is.Null);
+        }
+    }
+
+    [Test]
+    public void Estimate_runs_the_inputs_in_parallel()
+    {
+        var estimate = RefineryEstimates.Estimate(
+            [new(1000, 1000, T1), new(500, 250, T1)],
+            0,
+            T1,
+            2,
+            12500,
+            T1.AddSeconds(500)
+        );
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(estimate.Left, Is.EqualTo(new[] { 500, 0 }));
+            Assert.That(estimate.Pending, Is.EqualTo(500));
+            Assert.That(estimate.Refined, Is.EqualTo(500));
+        }
+    }
+
+    [Test]
+    public void Estimate_stops_the_inputs_at_a_full_output()
+    {
+        // 1500 source could run, but the output has room for 1000 source (500 refined).
+        var estimate = RefineryEstimates.Estimate(
+            [new(1000, 1000, T1), new(500, 250, T1)],
+            12000,
+            T1,
+            2,
+            12500,
+            T1.AddSeconds(1000)
+        );
+        var full = RefineryEstimates.Estimate([new(1000, 1000, T1)], 12500, T1, 2, 12500, T2);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(estimate.Left, Is.EqualTo(new[] { 334, 167 }));
+            Assert.That(estimate.Refined, Is.EqualTo(12500));
+            Assert.That(full.Left, Is.EqualTo(new[] { 1000 }));
+            Assert.That(full.Refined, Is.EqualTo(12500));
+        }
+    }
+
+    [Test]
+    public void Estimate_runs_an_older_input_until_the_last_upload_of_the_queue()
+    {
+        var estimate = RefineryEstimates.Estimate(
+            [new(1000, 1000, T1.AddSeconds(-500))],
+            100,
+            T1,
+            2,
+            12500,
+            T1
+        );
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(estimate.Left, Is.EqualTo(new[] { 500 }));
+            // The output of the last upload already holds the source that ran before it.
+            Assert.That(estimate.Refined, Is.EqualTo(100));
         }
     }
 
@@ -117,8 +180,6 @@ public sealed class RefineryWorkflowTests
 
         await using var db = factory.CreateDb();
         var submissions = await db.RefinerySubmissions.OrderBy(s => s.ObservedAt).ToListAsync();
-        var (refinery, _) = await FindSectionAsync(factory, "refinery");
-        var submitted = refinery.GetProperty("queues")[0].GetProperty("submitted")[0];
         using (Assert.EnterMultipleScope())
         {
             Assert.That(submissions.Select(s => s.Submitted), Is.EqualTo(new[] { 1000, 0, 5000 }));
@@ -132,9 +193,6 @@ public sealed class RefineryWorkflowTests
             Assert.That(submissions[2].ObservedAt, Is.EqualTo(T3));
             Assert.That(submissions[2].SourceCodeName, Is.EqualTo("Metal"));
             Assert.That(submissions[2].SquadId, Is.EqualTo(Squad));
-            Assert.That(submitted.GetProperty("source_code_name").GetString(), Is.EqualTo("Metal"));
-            Assert.That(submitted.GetProperty("amount").GetInt32(), Is.EqualTo(6000));
-            Assert.That(submitted.GetProperty("estimated").GetInt32(), Is.EqualTo(6700));
         }
     }
 
@@ -142,9 +200,9 @@ public sealed class RefineryWorkflowTests
     public async Task Stopped_queue_uses_no_source()
     {
         using var factory = Factory();
-        // The squad output of Diesel is full (12000), so the queue stopped.
-        await UploadAsync(factory, Refinery(T1, new(Squad, [(1, 1000, 12000, 1200)], [])));
-        await UploadAsync(factory, Refinery(T2, new(Squad, [(1, 1500, 12000, 1800)], [])));
+        // The squad output of Diesel is full (6000), so the queue stopped.
+        await UploadAsync(factory, Refinery(T1, new(Squad, [(1, 1000, 6000, 1200)], [])));
+        await UploadAsync(factory, Refinery(T2, new(Squad, [(1, 1500, 6000, 1800)], [])));
         // The same source and seconds left: a player collected the output, but put nothing in.
         await UploadAsync(factory, Refinery(T3, new(Squad, [(1, 1500, 0, 1800)], [])));
 
@@ -159,38 +217,48 @@ public sealed class RefineryWorkflowTests
     }
 
     [Test]
-    public async Task Find_structures_shows_the_slots_with_names_limits_and_finish()
+    public async Task Find_structures_shows_my_active_orders_and_the_outputs()
     {
         using var factory = Factory();
-        await UploadAsync(factory, Refinery(T1, Sample));
+        // The estimates use the time of the request, so the upload is one minute old.
+        var seen = DateTimeOffset.UtcNow.AddMinutes(-1);
+        await UploadAsync(factory, Refinery(seen, Sample));
 
         var (refinery, legend) = await FindSectionAsync(factory, "refinery");
 
-        var queue = refinery.GetProperty("queues")[0];
-        var slots = queue.GetProperty("slots");
-        var order = slots[1];
+        var mine = refinery.GetProperty("mine");
+        var order = mine.GetProperty("orders").EnumerateArray().Single();
+        var outputs = refinery.GetProperty("outputs");
+        var squad = outputs[0];
+        var salvage = squad.GetProperty("slots")[0];
+        var powder = squad.GetProperty("slots")[2];
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(queue.GetProperty("access").GetString(), Is.EqualTo("squad"));
-            Assert.That(queue.GetProperty("squad_id").GetInt32(), Is.EqualTo(Squad));
-            Assert.That(queue.GetProperty("user_id").GetString(), Is.EqualTo($"{User}"));
-            Assert.That(queue.GetProperty("version").GetString(), Is.EqualTo("refinery.1"));
-            Assert.That(order.GetProperty("access").GetString(), Is.EqualTo("squad"));
-            Assert.That(order.GetProperty("source_code_name").GetString(), Is.EqualTo("Metal"));
-            Assert.That(order.GetProperty("refined_code_name").GetString(), Is.EqualTo("Cloth"));
-            Assert.That(order.GetProperty("source_left").GetInt32(), Is.EqualTo(210));
-            Assert.That(order.GetProperty("source_limit").GetInt32(), Is.EqualTo(25000));
-            Assert.That(order.GetProperty("refined").GetInt32(), Is.EqualTo(147));
-            Assert.That(order.GetProperty("limit").GetInt32(), Is.EqualTo(25000));
-            Assert.That(order.GetProperty("full").GetBoolean(), Is.False);
-            Assert.That(order.GetProperty("seconds_left").GetInt32(), Is.EqualTo(49));
-            Assert.That(
-                order.GetProperty("estimated_finish_at").GetDateTimeOffset(),
-                Is.EqualTo(T1.AddSeconds(49))
-            );
-            Assert.That(slots[4].GetProperty("access").GetString(), Is.EqualTo("personal"));
-            Assert.That(slots[4].GetProperty("limit").GetInt32(), Is.EqualTo(12500));
-            Assert.That(legend, Does.StartWith("queues gives the queue of each player"));
+            Assert.That(mine.GetProperty("access").GetString(), Is.EqualTo("squad"));
+            Assert.That(mine.GetProperty("squad_id").GetInt32(), Is.EqualTo(Squad));
+            // The 49 seconds of Basic Materials passed: only Explosive Powder is active.
+            Assert.That(order.GetProperty("recipe").GetInt32(), Is.EqualTo(2));
+            Assert.That(order.GetProperty("source_left").GetInt32(), Is.EqualTo(795));
+            Assert.That(order.GetProperty("source_left_now").GetInt32(), Is.InRange(1, 794));
+            Assert.That(order.GetProperty("source_limit").GetInt32(), Is.EqualTo(60000));
+            Assert.That(order.GetProperty("seconds_left").GetInt32(), Is.EqualTo(1485));
+            Assert.That(outputs.GetArrayLength(), Is.EqualTo(2));
+            Assert.That(squad.GetProperty("access").GetString(), Is.EqualTo("squad"));
+            Assert.That(squad.GetProperty("slots").GetArrayLength(), Is.EqualTo(4));
+            Assert.That(salvage.GetProperty("refined_code_name").GetString(), Is.EqualTo("Cloth"));
+            Assert.That(salvage.GetProperty("pending").GetInt32(), Is.EqualTo(210));
+            Assert.That(salvage.GetProperty("pending_now").GetInt32(), Is.Zero);
+            Assert.That(salvage.GetProperty("refined").GetInt32(), Is.EqualTo(147));
+            // 210 Salvage at 2 for 1 gives 105 Basic Materials.
+            Assert.That(salvage.GetProperty("refined_now").GetInt32(), Is.EqualTo(252));
+            Assert.That(salvage.GetProperty("limit").GetInt32(), Is.EqualTo(12500));
+            Assert.That(salvage.GetProperty("full_now").GetBoolean(), Is.False);
+            Assert.That(powder.GetProperty("pending").GetInt32(), Is.EqualTo(795));
+            Assert.That(powder.GetProperty("refined_now").GetInt32(), Is.GreaterThan(41));
+            // The personal output of the caller: its two empty slots.
+            Assert.That(outputs[1].GetProperty("access").GetString(), Is.EqualTo("personal"));
+            Assert.That(outputs[1].GetProperty("slots").GetArrayLength(), Is.EqualTo(2));
+            Assert.That(legend, Does.StartWith("mine gives the active orders of the caller"));
         }
     }
 
@@ -200,12 +268,12 @@ public sealed class RefineryWorkflowTests
         using var factory = Factory(_broker.ConnectionString);
         await using var reader = await _broker.ReadAsync();
         // The first sighting of a full output gives an event too.
-        await UploadAsync(factory, Refinery(T1, Diesel(12000)));
+        await UploadAsync(factory, Refinery(T1, Diesel(6000)));
         await reader.NextAsync();
-        await UploadAsync(factory, Refinery(T2, Diesel(11000)));
+        await UploadAsync(factory, Refinery(T2, Diesel(5000)));
         Assert.That(await reader.AnyWithinAsync(TimeSpan.FromSeconds(2)), Is.False);
 
-        await UploadAsync(factory, Refinery(T3, Diesel(12000)));
+        await UploadAsync(factory, Refinery(T3, Diesel(6000)));
 
         var received = await reader.NextAsync();
         var data = received.Body.GetProperty("data");
@@ -219,7 +287,7 @@ public sealed class RefineryWorkflowTests
             );
             Assert.That(
                 message.GetProperty("text").GetString(),
-                Does.EndWith($": squad {Squad} output full: Diesel (12000)")
+                Does.EndWith($": squad {Squad} output full: Diesel (6000)")
             );
             Assert.That(
                 message.GetProperty("reference").GetString(),
@@ -232,19 +300,19 @@ public sealed class RefineryWorkflowTests
             Assert.That(data.GetProperty("access").GetString(), Is.EqualTo("squad"));
             Assert.That(data.GetProperty("squad_id").GetInt32(), Is.EqualTo(Squad));
             Assert.That(data.GetProperty("user_id").GetString(), Is.EqualTo($"{User}"));
-            Assert.That(data.GetProperty("refined").GetInt32(), Is.EqualTo(12000));
-            Assert.That(data.GetProperty("limit").GetInt32(), Is.EqualTo(12000));
+            Assert.That(data.GetProperty("refined").GetInt32(), Is.EqualTo(6000));
+            Assert.That(data.GetProperty("limit").GetInt32(), Is.EqualTo(6000));
         }
 
         // An unchanged full output gives an event again.
-        await UploadAsync(factory, Refinery(T3.AddHours(1), Diesel(12000)));
+        await UploadAsync(factory, Refinery(T3.AddHours(1), Diesel(6000)));
         Assert.That(
             (await reader.NextAsync()).Subject,
             Is.EqualTo(EventPublisher.Subject($"{Guild}", RefineryWorkflow.FullType))
         );
     }
 
-    private static RefineryWorkflow Workflow() => new(null!, null!, null!);
+    private static RefineryWorkflow Workflow() => new(null!, null!, null!, null!);
 
     private static PinnedRefinery Diesel(int refined) => new(Squad, [(1, 100, refined, 120)], []);
 
