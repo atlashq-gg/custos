@@ -191,7 +191,7 @@ public sealed class McpEndpointTests
                         + " find_structures gives more data of some structures in details: "
                         + "tech, tunnel (maintenance tunnels), production (assembly stations "
                         + "and dry docks), field (resource fields), factory (factories and mass "
-                        + "production factories), refinery (refinery queues and outputs)."
+                        + "production factories (mpf)), refinery (refinery queues and outputs)."
                 )
             );
             Assert.That(client.ServerInfo?.Title, Is.EqualTo("Custos"));
