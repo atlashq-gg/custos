@@ -1,4 +1,3 @@
-using System.Text.Json.Nodes;
 using Custos.Server.Events;
 using Custos.Server.MapData;
 using Custos.Server.Storage;
@@ -72,15 +71,7 @@ internal sealed class TechWorkflow(
     public override IReadOnlyList<Type> HistoryEntities => [typeof(StructureTechChange)];
 
     public override TechContent? Read(PinnedItem item) =>
-        item.Details["Values"] is JsonArray { Count: > 0 } values
-            ? new TechContent([
-                .. values.Select(v =>
-                    v is JsonValue value && value.TryGetValue<int>(out var progress)
-                        ? (short)progress
-                        : throw new GvasFormatException("The file has no valid Values.")
-                ),
-            ])
-            : null;
+        PinJson.Values(item.Details) is { } progress ? new TechContent(progress) : null;
 
     public override async Task BeginAsync(
         Upload upload,

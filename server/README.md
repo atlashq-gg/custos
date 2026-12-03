@@ -459,6 +459,21 @@ The field workflow ([Pins/Fields/](Custos.Server/Pins/Fields/)) reads the resour
 - The history keeps each change of the nodes or of the stored total. The pin changes only when a player views the field. Thus a spawn is a window: between the last sighting before the nodes went up, and the first sighting after. A field refills only after it is depleted, so each rise of the nodes is a spawn.
 - In `find_structures`, `details.field` holds `nodes` (not for an oil field), `stored`, `depleted_since` (the first sighting at 0 nodes), `observed_at`, and `spawns`: the last 5 spawns, the newest first, each with `after`, `before`, and `nodes`.
 
+### Factories
+
+The factory workflow ([Pins/Factories/](Custos.Server/Pins/Factories/)) reads the production queues of a Factory (`Factory`) and a Mass Production Factory (`MassProduction`) (#218). The workflow publishes no event.
+
+| Version | Code name | Categories | Queue size |
+|---|---|---|---|
+| `factory.1` | `Factory` | Small Arms, Heavy Arms, Heavy Ammunition, Utility, Supplies, Medical, Uniforms | 6 |
+| `mass_production.1` | `MassProduction` | Small Arms, Heavy Arms, Heavy Ammunition, Supplies, Uniforms, Vehicles, Structures | 25 |
+
+- `Values` holds the count of orders in the queue of each category.
+- The categories come from `ProductionCategories` of `SpecializedFactoryComponent` in the game files (`War/Content/Blueprints/Structures/BPFactory` and `BPMassProduction`), and the queue size from `MaxQueueSize` there. The Mass Production Factory adds Vehicles and Structures after its categories. The samples of #218 confirm the order.
+- A factory version gives the categories and the queue size. [FactoryVersions.cs](Custos.Server/Pins/Factories/FactoryVersions.cs) holds the versions. The rules are as for the [tech versions](#tech). Without a version, the categories show as `category 1`, `category 2`, and so on, with no free places.
+- The history keeps each change of the queues. Thus it gives the use of a factory over time.
+- In `find_structures`, `details.factory` holds `version`, `orders` (the orders in all queues), `categories` (each with `name`, `orders`, and `free`), and `observed_at`.
+
 ## Storage
 
 The server keeps the parsed data in PostgreSQL. It applies its migrations when it starts. Issue #1 holds the design ("Extension: guild storage in `server/`").
