@@ -362,7 +362,7 @@ The tunnel workflow publishes `tunnel.config.changed` when a filter category or 
 
 ### Fields
 
-The field workflow publishes `field.spawned` when the resource nodes of a field go up, and `field.depleted` when they go from more than 0 to 0. An oil field has no nodes, so it gives neither event. It publishes `field.full` in each upload that is not stale while the total in the harvesters of a field is at the capacity of the field (`FieldWorkflow.Capacity`), also the first sighting and an unchanged state. The first sighting of a field gives no `field.spawned` or `field.depleted` event. The policy and the guilds are as for `stockpile.changed`.
+The field workflow publishes `field.spawned` when the resource nodes of a field go up, and `field.depleted` when they go from more than 0 to 0. An oil field gives neither event. It publishes `field.full` in each upload that is not stale while the total in the harvesters of a field is at the capacity of the field (`FieldWorkflow.Capacity`), also the first sighting and an unchanged state. The first sighting of a field gives no `field.spawned` or `field.depleted` event. The policy and the guilds are as for `stockpile.changed`.
 
 The pin changes only when a player views the field. Thus the event comes with the first upload after the change, and the change happened between `previous_seen_at` and `observed_at`.
 
@@ -378,7 +378,7 @@ The pin changes only when a player views the field. Thus the event comes with th
 
 ### Refineries
 
-The refinery workflow publishes `refinery.output.full` for each full output slot in each upload that is not stale. This includes the first sighting and an unchanged state: a full output stops the queue until a player collects it. The policy and the guilds are as for `stockpile.changed`.
+The refinery workflow publishes `refinery.output.full` for each full output slot in each upload that is not stale. This includes the first sighting and an unchanged state. The policy and the guilds are as for `stockpile.changed`.
 
 | Member | Content |
 |---|---|
@@ -423,48 +423,31 @@ To add a workflow:
 
 ### Tech
 
-The tech workflow ([Pins/Tech/](Custos.Server/Pins/Tech/)) reads `Values` of each structure with a tech tree. `Values` holds the progress of each tech item in percent, in the order of the tech tree. An item at 100 % is unlocked.
+The tech workflow ([Pins/Tech/](Custos.Server/Pins/Tech/)) reads `Values` of each structure with a tech tree: the progress of each tech item.
 
-| Version | Code names | Structures | Items |
-|---|---|---|---|
-| `fort_base.1` | `FortBaseT1` to `FortBaseT3` | Bunker bases | 11 |
-| `forward_base.1` | `ForwardBase1` | Encampment | 3 |
-| `relic_base.1` | `RelicBase1` to `RelicBase3` | Relic bases | 4 |
-| `town_base.1` | `TownBase1` to `TownBase3` | Town bases | 6 |
-| `garrison_station.1` | `GarrisonStation` | Safe Houses | 5 |
-
-- A tech version gives the names of the items in the order of `Values`. The order comes from `Items` of the tech tree of the game (`War/Content/Blueprints/TechTree/BP*TechTree`). [TechVersions.cs](Custos.Server/Pins/Tech/TechVersions.cs) holds the versions.
+- A tech version gives the names of the items in the order of `Values`. [TechVersions.cs](Custos.Server/Pins/Tech/TechVersions.cs) holds the versions, with their sources in the game files.
 - The server stores the progress by index, with the ID of the version. It reads a row with the version of the row, never with the newest version. Thus old rows stay readable after a game update changes the tech.
 - A version never changes after a release. For a game update, add a new version with the first war number that has the new tech. For a pin, the server uses the newest version of its code name with the same count of items. The first war of that version must not be after the war of the upload.
 - When no version matches, the server stores the progress with no version, and the metric `custos.pins.unknown_versions` counts the pin. The items then show as `tech 1`, `tech 2`, and so on.
+- `structure_tech` keeps the current progress, and `structure_tech_changes` each change.
 - In `find_structures`, `details.tech` holds `version` and `items`, each with `name` and `progress`. A locked item (0 %) is not in `items`.
 
 ### Tunnels
 
-The tunnel workflow ([Pins/Tunnels/](Custos.Server/Pins/Tunnels/)) reads the settings of a maintenance tunnel (`MaintenanceTunnel`). The stockpile of a tunnel is in the stockpile workflow, as for all pins.
+The tunnel workflow ([Pins/Tunnels/](Custos.Server/Pins/Tunnels/)) reads the settings of a maintenance tunnel (`MaintenanceTunnel`): the filter mask in `DetailValue` and the range in `AltDetailValue`. The stockpile of a tunnel is in the stockpile workflow, as for all pins.
 
-- `DetailValue` is the filter mask. A set bit is a category that the tunnel maintains. Bit 0 is the first category in the order of the game, and bit 8 is the ninth. The categories are Defenses, Bunkers, General, Facilities, Mines, Power, Liquid, Foundations, and Shippables. Bits 9 to 15 are always set and carry no setting. A new tunnel has all categories on (`-1`).
-- `AltDetailValue` is the range in centimetres, 0 to 10000. The range has no steps of whole metres.
-- A tunnel version gives the category of each bit, for example `tunnel.1`. [TunnelVersions.cs](Custos.Server/Pins/Tunnels/TunnelVersions.cs) holds the versions. The rules are as for the [tech versions](#tech). The server stores the raw values with the ID of the version, and reads a row with its own version.
-- The workflow also keeps the Maintenance Supplies (`MaintenanceSupplies`) of the public stockpile as `supplies`, so the history gives the use of supplies over time (#228). A change of the supplies gives a history row but no event. A row from before the column has no supplies.
+- A tunnel version gives the category of each bit of the mask. [TunnelVersions.cs](Custos.Server/Pins/Tunnels/TunnelVersions.cs) holds the versions. The rules are as for the [tech versions](#tech). The server stores the raw values with the ID of the version, and reads a row with its own version.
+- The workflow also keeps the Maintenance Supplies of the public stockpile as `supplies`, so the history gives the use of supplies over time (#228). A change of the supplies gives a history row but no event. A row from before the column has no supplies.
+- `structure_tunnels` keeps the current settings, and `structure_tunnel_changes` each change.
 - In `find_structures`, `details.tunnel` holds `version`, `range_m`, `filters_on`, `filters_off`, and `supplies`.
 
 ### Production
 
-The production workflow ([Pins/Facilities/](Custos.Server/Pins/Facilities/)) reads the item that an assembly station or a dry dock builds, and its progress (#199). The stockpile of the facility is in the stockpile workflow, as for all pins. The workflow publishes no event.
+The production workflow ([Pins/Facilities/](Custos.Server/Pins/Facilities/)) reads the item that an assembly station or a dry dock builds, its progress, and the installed modification (#199). The stockpile of the facility is in the stockpile workflow, as for all pins. The workflow publishes no event. [FacilityWorkflow.cs](Custos.Server/Pins/Facilities/FacilityWorkflow.cs) describes the values of the pin.
 
-| Version | Code name | Facility | Items |
-|---|---|---|---|
-| `small_assembly.1` | `FacilityVehicleFactory1` | Small Assembly Station | 13, and the items of 7 modifications |
-| `large_assembly.1` | `FacilityVehicleFactory2` | Large Assembly Station | 5, and the items of 3 modifications |
-| `dry_dock.1` | `FacilityVehicleFactory3` | Dry Dock | 12 |
-
-- `AltDetailValue` holds the item ID in the high byte and the progress in percent in the low byte. The value is an `Int16Property`, so the server reads the ID without the sign. 0 is an idle facility.
-- `DetailValue` is the installed modification, or 0. The values follow the order of `Modifications` in the game files: 53 Motor Pool, 54 Battery Line, 55 Field Station, 56 Tank Factory, 57 Weapons Platform, 58 Advanced Structure Manufactory, and 59 Naval Works on the small station; 60 Train Assembly, 61 Heavy Tank Assembly, and 62 Aircraft Assembly on the large station. A sample confirms each value.
-- The item ID is the position of the item in `AssemblyItems` of the facility in the game files (`War/Content/Blueprints/Structures/Facilities/BPFacilityVehicleFactory*`). An ID after these items is an item of the modification: the ID minus the count of the items of the facility is its position in `AssemblyItems` of the modification. Without a known modification, the item is not known.
-- A facility version gives the items with their build times. [FacilityVersions.cs](Custos.Server/Pins/Facilities/FacilityVersions.cs) holds the versions. The rules are as for the [tech versions](#tech). The server stores the raw values with the ID of the version, and reads a row with its own version.
-- The history keeps each change of the production. Thus it gives the start and the rate of each build.
-- In `find_structures`, `details.production` holds `version`, `modification`, `idle`, `item_id`, `code_name`, `name`, `progress`, `observed_at`, and `estimated_finish_at`. The estimate is `observed_at` plus the rest of the build time. A build stops without materials or power, so it can finish later.
+- A facility version gives the items with their build times, and the items of each modification. [FacilityVersions.cs](Custos.Server/Pins/Facilities/FacilityVersions.cs) holds the versions, with their sources in the game files. The rules are as for the [tech versions](#tech). The server stores the raw values with the ID of the version, and reads a row with its own version.
+- `structure_facilities` keeps the current production, and `structure_facility_changes` each change. Thus the history gives the start and the rate of each build.
+- In `find_structures`, `details.production` holds `version`, `modification`, `idle`, `item_id`, `code_name`, `name`, `progress`, `observed_at`, and `estimated_finish_at`. The estimate is `observed_at` plus the rest of the build time.
 
 ### Fields
 
