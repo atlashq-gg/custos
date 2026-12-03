@@ -88,7 +88,11 @@ public sealed partial class GameCatalog
                 .Select(e => e.CodeName)
                 .Union(
                     Aliases
-                        .Where(s => s.Value.Contains(filter, StringComparer.OrdinalIgnoreCase))
+                        .Where(s =>
+                            s.Value.Any(a =>
+                                a.Name.Equals(filter, StringComparison.OrdinalIgnoreCase)
+                            )
+                        )
                         .Select(s => s.Key),
                     StringComparer.OrdinalIgnoreCase
                 ),
