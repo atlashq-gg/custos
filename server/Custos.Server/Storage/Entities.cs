@@ -419,8 +419,8 @@ public sealed class RefineryQueueChange
 }
 
 /// <summary>History. Source material that a player put in a refinery queue (<see
-/// cref="Pins.Refineries.RefineryWorkflow"/>): a rise of the source of an order between two
-/// sightings of the queue. One partition for each war.</summary>
+/// cref="Pins.Refineries.RefineryWorkflow"/>) between two sightings of the queue. One partition
+/// for each war.</summary>
 public sealed class RefinerySubmission
 {
     public required long GuildId { get; init; }
@@ -451,6 +451,11 @@ public sealed class RefinerySubmission
     /// <summary>The rise of the source. The player put in at least this amount: the refinery
     /// uses source material between the sightings.</summary>
     public required int Submitted { get; init; }
+
+    /// <summary>The amount when the queue ran without a stop between the sightings: the source
+    /// minus the source of the last sighting that is left after the time. At least <see
+    /// cref="Submitted"/>.</summary>
+    public required int Estimated { get; init; }
 
     public required Guid UploadId { get; init; }
 }

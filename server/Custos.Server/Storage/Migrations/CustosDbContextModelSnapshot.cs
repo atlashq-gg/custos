@@ -560,6 +560,10 @@ namespace Custos.Server.Storage.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("discord_user_id");
 
+                    b.Property<int>("Estimated")
+                        .HasColumnType("integer")
+                        .HasColumnName("estimated");
+
                     b.Property<DateTimeOffset?>("PreviousSeenAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("previous_seen_at");

@@ -106,12 +106,14 @@ public sealed class RefineryWorkflowTests
     }
 
     [Test]
-    public async Task Each_rise_of_the_source_is_a_submission_of_at_least_the_rise()
+    public async Task Submission_is_at_least_the_rise_and_the_estimate_counts_the_used_source()
     {
         using var factory = Factory();
-        await UploadAsync(factory, Refinery(T1, Salvage(1000)));
-        await UploadAsync(factory, Refinery(T2, Salvage(600)));
-        await UploadAsync(factory, Refinery(T3, Salvage(5600)));
+        await UploadAsync(factory, Refinery(T1, Salvage(1000, 7200)));
+        // Half of the 7200 seconds passed, so 500 of the 1000 are left: 100 are new.
+        await UploadAsync(factory, Refinery(T2, Salvage(600, 3600)));
+        // All 3600 seconds passed, so all 5600 are new.
+        await UploadAsync(factory, Refinery(T3, Salvage(5600, 20000)));
 
         await using var db = factory.CreateDb();
         var submissions = await db.RefinerySubmissions.OrderBy(s => s.ObservedAt).ToListAsync();
@@ -119,15 +121,40 @@ public sealed class RefineryWorkflowTests
         var submitted = refinery.GetProperty("queues")[0].GetProperty("submitted")[0];
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(submissions.Select(s => s.Submitted), Is.EqualTo(new[] { 1000, 5000 }));
+            Assert.That(submissions.Select(s => s.Submitted), Is.EqualTo(new[] { 1000, 0, 5000 }));
+            Assert.That(
+                submissions.Select(s => s.Estimated),
+                Is.EqualTo(new[] { 1000, 100, 5600 })
+            );
             // The first sighting of a queue has no time before it.
             Assert.That(submissions[0].PreviousSeenAt, Is.Null);
-            Assert.That(submissions[1].PreviousSeenAt, Is.EqualTo(T2));
-            Assert.That(submissions[1].ObservedAt, Is.EqualTo(T3));
-            Assert.That(submissions[1].SourceCodeName, Is.EqualTo("Metal"));
-            Assert.That(submissions[1].SquadId, Is.EqualTo(Squad));
+            Assert.That(submissions[2].PreviousSeenAt, Is.EqualTo(T2));
+            Assert.That(submissions[2].ObservedAt, Is.EqualTo(T3));
+            Assert.That(submissions[2].SourceCodeName, Is.EqualTo("Metal"));
+            Assert.That(submissions[2].SquadId, Is.EqualTo(Squad));
             Assert.That(submitted.GetProperty("source_code_name").GetString(), Is.EqualTo("Metal"));
             Assert.That(submitted.GetProperty("amount").GetInt32(), Is.EqualTo(6000));
+            Assert.That(submitted.GetProperty("estimated").GetInt32(), Is.EqualTo(6700));
+        }
+    }
+
+    [Test]
+    public async Task Stopped_queue_uses_no_source()
+    {
+        using var factory = Factory();
+        // The squad output of Diesel is full (12000), so the queue stopped.
+        await UploadAsync(factory, Refinery(T1, new(Squad, [(1, 1000, 12000, 1200)], [])));
+        await UploadAsync(factory, Refinery(T2, new(Squad, [(1, 1500, 12000, 1800)], [])));
+        // The same source and seconds left: a player collected the output, but put nothing in.
+        await UploadAsync(factory, Refinery(T3, new(Squad, [(1, 1500, 0, 1800)], [])));
+
+        await using var db = factory.CreateDb();
+        var submissions = await db.RefinerySubmissions.OrderBy(s => s.ObservedAt).ToListAsync();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(submissions.Select(s => s.ObservedAt), Is.EqualTo(new[] { T1, T2 }));
+            Assert.That(submissions[1].Submitted, Is.EqualTo(500));
+            Assert.That(submissions[1].Estimated, Is.EqualTo(500));
         }
     }
 
@@ -221,7 +248,8 @@ public sealed class RefineryWorkflowTests
 
     private static PinnedRefinery Diesel(int refined) => new(Squad, [(1, 100, refined, 120)], []);
 
-    private static PinnedRefinery Salvage(int source) => new(Squad, [(0, source, 0, 60)], []);
+    private static PinnedRefinery Salvage(int source, int seconds) =>
+        new(Squad, [(0, source, 0, seconds)], []);
 
     private static Pinned Refinery(DateTimeOffset seen, PinnedRefinery refinery, float x = 0.25f) =>
         new("OriginHex", x, 0.75f, "Refinery", seen, [], Refinery: refinery);
