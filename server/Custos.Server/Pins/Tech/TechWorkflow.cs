@@ -38,8 +38,8 @@ internal sealed record TechChangedData(
 ) : EventData(Policy, Message);
 
 /// <summary>
-/// The tech of a structure, for example of a bunker base, an encampment, a relic base, or a town
-/// base (issue #191): the progress of each tech item in
+/// The tech of a structure, for example of a bunker base, an encampment, a relic base, a town
+/// base (issue #191), or a Safe House (issue #225): the progress of each tech item in
 /// <c>Values</c>. It keeps the current progress and one history row for each change, with the
 /// version of the tech (<see cref="TechVersions"/>). When the server has a broker, it publishes
 /// <see cref="Type"/> when an item reaches 100 %. A drop gives no event.

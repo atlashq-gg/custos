@@ -119,6 +119,7 @@ public sealed class TechWorkflowTests
     [TestCase("ForwardBase1", "forward_base.1", 3, "Large Garrison")]
     [TestCase("RelicBase2", "relic_base.1", 4, "Fortifications")]
     [TestCase("TownBase3", "town_base.1", 6, "Fortifications")]
+    [TestCase("GarrisonStation", "garrison_station.1", 5, "Artillery Shelter")]
     public async Task Other_structures_have_the_items_of_their_tech_tree(
         string codeName,
         string version,
