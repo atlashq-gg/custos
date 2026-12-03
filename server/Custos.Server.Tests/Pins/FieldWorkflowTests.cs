@@ -236,6 +236,27 @@ public sealed class FieldWorkflowTests
             Assert.That(data.GetProperty("previous_stored").GetInt32(), Is.EqualTo(before));
             Assert.That(data.GetProperty("previous_seen_at").GetDateTimeOffset(), Is.EqualTo(T1));
         }
+
+        // Full harvesters stop, so an unchanged state gives an event again.
+        await UploadAsync(factory, Field(T3, 0, codeName, [("Items", item, capacity)]));
+        await NextAsync(reader, FieldWorkflow.FullType);
+    }
+
+    [Test]
+    public async Task First_sighting_of_full_harvesters_gives_an_event()
+    {
+        using var factory = Factory(_broker.ConnectionString);
+        await using var reader = await _broker.ReadAsync();
+        await UploadAsync(factory, Field(T1, 0, FieldWorkflow.OilField, [("Items", "Oil", 150)]));
+
+        var data = (await NextAsync(reader, FieldWorkflow.FullType)).GetProperty("data");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(data.GetProperty("stored").GetInt32(), Is.EqualTo(150));
+            Assert.That(data.TryGetProperty("previous_stored", out _), Is.False);
+            Assert.That(data.TryGetProperty("previous_seen_at", out _), Is.False);
+        }
     }
 
     private static Pinned Field(

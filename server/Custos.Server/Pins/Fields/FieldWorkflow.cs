@@ -28,13 +28,14 @@ internal sealed record FieldSection(
 /// and the first sighting after.</summary>
 internal sealed record FieldSpawn(DateTimeOffset After, DateTimeOffset Before, int Nodes);
 
-/// <summary>A change of a field that gives an event.</summary>
+/// <summary>A change of a field that gives an event. <see cref="Before"/> and <see
+/// cref="PreviousSeenAt"/> are <c>null</c> for the first sighting of a full field.</summary>
 internal sealed record FieldEvent(
     string Type,
     Guid StructureId,
-    FieldContent Before,
+    FieldContent? Before,
     FieldContent After,
-    DateTimeOffset PreviousSeenAt,
+    DateTimeOffset? PreviousSeenAt,
     DateTimeOffset ObservedAt
 );
 
@@ -51,10 +52,10 @@ internal sealed record FieldChangedData(
     string StructureLabel,
     int War,
     int Nodes,
-    int PreviousNodes,
+    int? PreviousNodes,
     int Stored,
-    int PreviousStored,
-    DateTimeOffset PreviousSeenAt,
+    int? PreviousStored,
+    DateTimeOffset? PreviousSeenAt,
     DateTimeOffset ObservedAt
 ) : EventData(Policy, Message);
 
@@ -64,8 +65,8 @@ internal sealed record FieldChangedData(
 /// one history row for each change. The pin changes only when a player views the field, so the
 /// history gives each spawn as a window between two sightings. When the server has a broker, it
 /// publishes <see cref="SpawnedType"/> when the nodes go up, <see cref="DepletedType"/> when they
-/// reach 0, and <see cref="FullType"/> when the harvesters are full. The first sighting gives no
-/// event.
+/// reach 0, and <see cref="FullType"/> in each upload with full harvesters. The first sighting
+/// gives no spawn or depletion event.
 /// </summary>
 internal sealed class FieldWorkflow(
     CustosDbContext db,
@@ -152,7 +153,28 @@ internal sealed class FieldWorkflow(
         var hash = Observations.Hash($"{content.Nodes}\n{content.Stored}");
         var current = _current.GetValueOrDefault(structureId);
 
-        switch (Observations.Compare(current?.LastSeenAt, current?.ContentHash, seenAt, hash))
+        var observation = Observations.Compare(
+            current?.LastSeenAt,
+            current?.ContentHash,
+            seenAt,
+            hash
+        );
+
+        // Full harvesters stop, so each upload that is not stale gives an event, also the first
+        // sighting and an unchanged state.
+        if (observation != Observation.Stale && content.Stored >= Capacity(item.CodeName))
+            _changes.Add(
+                new FieldEvent(
+                    FullType,
+                    structureId,
+                    current is null ? null : new FieldContent(current.Nodes, current.Stored),
+                    content,
+                    current?.LastSeenAt,
+                    seenAt
+                )
+            );
+
+        switch (observation)
         {
             case Observation.Stale:
                 return;
@@ -197,9 +219,6 @@ internal sealed class FieldWorkflow(
             var type =
                 content.Nodes > current.Nodes ? SpawnedType
                 : depleted && current.Nodes > 0 ? DepletedType
-                : content.Stored >= Capacity(item.CodeName)
-                && current.Stored < Capacity(item.CodeName)
-                    ? FullType
                 : null;
             if (type is not null)
                 _changes.Add(
@@ -352,9 +371,9 @@ internal sealed class FieldWorkflow(
                 label,
                 found.War,
                 e.After.Nodes,
-                e.Before.Nodes,
+                e.Before?.Nodes,
                 e.After.Stored,
-                e.Before.Stored,
+                e.Before?.Stored,
                 e.PreviousSeenAt,
                 e.ObservedAt
             )
