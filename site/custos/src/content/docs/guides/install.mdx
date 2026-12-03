@@ -58,7 +58,12 @@ You can also run the AppImage with no script. Make it executable with `chmod +x`
 
 Custos has no automatic update. Update it by hand.
 
-**Windows:** [UPDATE STEPS FOR WINDOWS]
+**Windows:**
+
+1. Download the installer of the new release from the [Download](/download/) page.
+2. Quit Custos. If Custos runs, the installer asks you to close it.
+3. Start the installer. Windows shows the same warning as at the first install.
+4. The installer shows that Custos is already installed. Select **Uninstall before installing**, then **Next**.
 
 **Linux:**
 
@@ -66,7 +71,7 @@ Custos has no automatic update. Update it by hand.
 2. Run `sh install.sh`. It replaces the installed file.
 3. If Custos runs, quit it and start it again. A Custos that runs continues with the old file.
 
-Your settings file and tokens stay.
+On the two systems, your settings file and tokens stay.
 
 The release notes list what changes in each release.
 
@@ -76,7 +81,13 @@ The release notes list what changes in each release.
 
 ## Remove
 
-**Windows:** [REMOVE STEPS FOR WINDOWS]
+**Windows:**
+
+1. Use **Sign out** in the tray menu, to delete the tokens.
+2. Quit Custos.
+3. Open the list of installed apps in the Windows settings. Select **Custos**, then **Uninstall**.
+
+The uninstaller removes the program and the Start menu entry. Its option **Delete the application data** deletes the data of the app window only. The uninstaller keeps the settings file in `%APPDATA%\custos` and the message log in `%LOCALAPPDATA%\custos`. Delete these folders by hand if you do not need them.
 
 **Linux:**
 
