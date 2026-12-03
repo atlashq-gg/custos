@@ -1,58 +1,49 @@
 # Changelog
 
-## Unreleased
+## 0.4.0
 
-- Tech: the Server also keeps the tech of the Safe Houses (`GarrisonStation`), with the item names of the tech tree of the game ([Tech](README.md#tech), [#225](https://github.com/atlashq-gg/custos/issues/225)).
-- Fields: the Server keeps the resource nodes of each resource field and the total in its harvesters, with the history of each change ([Fields](README.md#fields-1), [#216](https://github.com/atlashq-gg/custos/issues/216)). The tables are `fields` and `field_changes`. `find_structures` shows the field in `details.field`, with the last spawns. The events `field.spawned` (kind `alert`) and `field.depleted` report a spawn and a depletion, and `field.full` (kind `alert`) reports full harvesters in each upload ([Fields](README.md#fields)).
-- Factories: the Server keeps the count of orders in each production queue of a Factory and a Mass Production Factory, with the history of each change ([Factories](README.md#factories), [#218](https://github.com/atlashq-gg/custos/issues/218)). The tables are `factory_queues` and `factory_queue_changes`. `find_structures` shows the queues in `details.factory`, with the free places of each queue.
-- Tunnels: the Server keeps the Maintenance Supplies of each maintenance tunnel in `tunnels` and `tunnel_changes`, so that the history can give a projection of the depletion later ([Tunnels](README.md#tunnels-1), [#228](https://github.com/atlashq-gg/custos/issues/228)). `find_structures` shows them in `details.tunnel.supplies`.
-- Refineries: the Server keeps the queue and the outputs of each player at each refinery, and the source material that each player puts in (an estimate from the time and the seconds left, for the contribution of a player), with the history of each change ([Refineries](README.md#refineries-1), [#217](https://github.com/atlashq-gg/custos/issues/217)). The tables are `refinery_queues`, `refinery_queue_changes`, and `refinery_submissions`. `find_structures` shows in `details.refinery` the active orders of the caller and each output (squad, and the caller's personal output), with estimates now. The event `refinery.output.full` (kind `alert`) reports each update with a full output ([Refineries](README.md#refineries)).
-
-## 0.4.0-alpha.2
-
-A pre-release, with the production of the assembly stations and dry docks, the tech of more structures, the uploads of Warden players, the names of the users in the tools, the message kind `alert` for the level events, and the metrics of the Discord interactions.
+The pin workflows: the Server reads the data of more kinds of pins than the stockpiles, each in its own workflow, with its own tables and history, a section in `find_structures`, and events. It also has the stockpile targets, the level events of the stockpiles, and the leaderboard.
 
 ### Upgrade
 
-- The tech section of `find_structures` is now `details.tech` (was `details.bunker_tech`), and the tech event type is now `tech.changed` (was `bunker.tech.changed`), because the tech covers more structures than the bunker bases. Change a consumer of the old names ([#191](https://github.com/atlashq-gg/custos/issues/191)).
-- Upgrade Optio first, to 0.2.0-alpha.2 or later, which accepts the message kind `alert`. An older Optio does not send the `stockpile.low` and `stockpile.restocked` events, and counts them.
+- Upgrade Optio first, to 0.2.0-alpha.2 or later, which accepts the message kind `alert`. An older Optio does not send the events with this kind (`stockpile.low`, `stockpile.restocked`, `field.spawned`, `field.full`, and `refinery.output.full`), and counts them.
+- The Server applies the new migrations when it starts.
 
-### Changes
+### Pin workflows
 
-- Tech: the Server also keeps the tech of the encampments (`ForwardBase1`), the relic bases (`RelicBase1` to `RelicBase3`), and the town bases (`TownBase1` to `TownBase3`), with the item names of the tech trees of the game ([Tech](README.md#tech), [#191](https://github.com/atlashq-gg/custos/issues/191)).
-- `find_structures` leaves out the tech items at 0 %. The legend says that such an item is locked.
-- The events `stockpile.low` and `stockpile.restocked` have the message kind `alert` ([Stockpile levels](README.md#stockpile-levels), [#178](https://github.com/atlashq-gg/custos/issues/178)). Custos keeps such a message 60 seconds in the overlay.
-- `get_leaderboard` and `list_target_history` give the name of each user in `user_name`, and a template in a result gives `updated_by_name`. The server gets the names from Discord when a tool runs, and keeps them 10 minutes in memory ([#184](https://github.com/atlashq-gg/custos/issues/184)).
-- `custos.discord.request.duration` has the tag `route`. New metrics `custos.discord.gateway.events` (the gateway events that change the guild cache, by type) and `custos.cache.lookups` (the cache hits and misses of the guilds and of the member names) ([Telemetry and health](README.md#telemetry-and-health), [#190](https://github.com/atlashq-gg/custos/issues/190)).
-- Production: the Server keeps the item that an assembly station or a dry dock builds, and its progress, with the history of each change ([Production](README.md#production), [#199](https://github.com/atlashq-gg/custos/issues/199)). The tables are `facilities` and `facility_changes`. `find_structures` shows the production in `details.production`, with an estimated finish time.
-- The card no longer says that Custos does not know the production of items.
-- The Server ignored the pins in the map data file of a Warden player: they are in `PinnedMapToolTipsW`, not in `PinnedMapToolTipsC`. An upload of a Warden player gave no structures and no stockpiles. The Server now reads both arrays ([#199](https://github.com/atlashq-gg/custos/issues/199)).
-
-## 0.4.0-alpha.1
-
-A pre-release, with the pin workflows (bunker tech and maintenance tunnels), the stockpile targets, the level events of the stockpiles, and the leaderboard.
-
-- Pin workflows: each kind of pin data has its own workflow in `Custos.Server/Pins/`, and the stockpiles are the first. A new workflow needs no change of the upload pipeline or of the search tools ([Pin workflows](README.md#pin-workflows)). The behavior of the stockpiles does not change.
+- Each kind of pin data has its own workflow in `Custos.Server/Pins/`, and the stockpiles are the first. A new workflow needs no change of the upload pipeline or of the search tools ([Pin workflows](README.md#pin-workflows)). The behavior of the stockpiles does not change.
 - `find_structures` can show the data of a workflow in `details` of a row. `details_legend` in the result explains each section on the page, and the card of the server names the sections. The tool description does not grow with each workflow.
+- A workflow version gives the meaning of the values of a pin for a range of wars. The counter `custos.pins.unknown_versions` counts the pins whose values match no known version.
+- Tech: the Server keeps the progress of each tech item of the bunker bases (`FortBaseT1` to `FortBaseT3`), the encampments (`ForwardBase1`), the relic bases (`RelicBase1` to `RelicBase3`), the town bases (`TownBase1` to `TownBase3`), and the Safe Houses (`GarrisonStation`), with the item names of the tech trees of the game, and its history ([Tech](README.md#tech), [#191](https://github.com/atlashq-gg/custos/issues/191), [#225](https://github.com/atlashq-gg/custos/issues/225)). The tables are `structure_tech` and `structure_tech_changes`. `find_structures` shows the tech in `details.tech`, without the locked items (0 %). The event `tech.changed` reports a tech item that reaches 100 % ([Structure tech](README.md#structure-tech)).
+- Maintenance tunnels: the Server keeps the filter categories, the range, and the Maintenance Supplies of each tunnel, and their history ([Tunnels](README.md#tunnels-1), [#228](https://github.com/atlashq-gg/custos/issues/228)). The tables are `tunnels` and `tunnel_changes`. `find_structures` shows them in `details.tunnel`. The event `tunnel.config.changed` reports a change of a filter or of the range ([Tunnels](README.md#tunnels)).
+- Production: the Server keeps the item that an assembly station or a dry dock builds, and its progress, with the history of each change ([Production](README.md#production), [#199](https://github.com/atlashq-gg/custos/issues/199)). The tables are `facilities` and `facility_changes`. `find_structures` shows the production in `details.production`, with an estimated finish time. The card no longer says that Custos does not know the production of items.
+- Factories: the Server keeps the count of orders in each production queue of a Factory and a Mass Production Factory, with the history of each change ([Factories](README.md#factories), [#218](https://github.com/atlashq-gg/custos/issues/218)). The tables are `factory_queues` and `factory_queue_changes`. `find_structures` shows the queues in `details.factory`, with the free places of each queue.
+- Fields: the Server keeps the resource nodes of each resource field and the total in its harvesters, with the history of each change ([Fields](README.md#fields-1), [#216](https://github.com/atlashq-gg/custos/issues/216)). The tables are `fields` and `field_changes`. `find_structures` shows the field in `details.field`, with the last spawns. The events `field.spawned` (kind `alert`) and `field.depleted` report a spawn and a depletion, and `field.full` (kind `alert`) reports full harvesters in each upload ([Fields](README.md#fields)).
+- Refineries: the Server keeps the queue and the outputs of each player at each refinery, and the source material that each player puts in (an estimate from the time and the seconds left, for the contribution of a player), with the history of each change ([Refineries](README.md#refineries-1), [#217](https://github.com/atlashq-gg/custos/issues/217)). The tables are `refinery_queues`, `refinery_queue_changes`, and `refinery_submissions`. `find_structures` shows in `details.refinery` the active orders of the caller and each output (squad, and the caller's personal output), with estimates now. The event `refinery.output.full` (kind `alert`) reports each update with a full output ([Refineries](README.md#refineries)).
+- The Server ignored the pins in the map data file of a Warden player: they are in `PinnedMapToolTipsW`, not in `PinnedMapToolTipsC`. An upload of a Warden player gave no structures and no stockpiles. The Server now reads both arrays ([#199](https://github.com/atlashq-gg/custos/issues/199)).
 - The debug log of a saved upload no longer counts the changed stockpiles.
-- Bunker tech: the Server keeps the progress of each tech item of a bunker base (`FortBaseT1` to `FortBaseT3`), with a tech version, and its history ([Tech](README.md#tech)). The tables are `structure_tech` and `structure_tech_changes`.
-- `find_structures` shows the tech of a structure in `details.bunker_tech`.
-- Events: `bunker.tech.changed` when a tech item reaches 100 % ([Structure tech](README.md#structure-tech)).
-- The counter `custos.pins.unknown_versions` counts the pins whose values match no known version.
-- Maintenance tunnels: the Server keeps the filter categories and the range of each tunnel, with a tunnel version, and their history ([Tunnels](README.md#tunnels-1)). The tables are `tunnels` and `tunnel_changes`.
-- `find_structures` shows the settings of a tunnel in `details.tunnel`.
-- Events: `tunnel.config.changed` when a filter or the range of a tunnel changes ([Tunnels](README.md#tunnels)).
-- Stockpile targets: a guild keeps targets for the entries of each stockpile, and named templates of targets, with their history ([Stockpile targets](README.md#stockpile-targets)). The tables are `stockpile_targets`, `target_templates`, `stockpile_target_changes`, and `target_template_changes`.
+
+### Stockpile targets and levels
+
+- A guild keeps targets for the entries of each stockpile, and named templates of targets, with their history ([Stockpile targets](README.md#stockpile-targets)). The tables are `stockpile_targets`, `target_templates`, `stockpile_target_changes`, and `target_template_changes`.
 - The text of a `stockpile.changed` event ranks the changes by the targets of the guild: first a new total below the minimum, then the priority rank, then the size of the change as before ([Events](README.md#events)). The line of an entry with a minimum gives it after the total, and `low!` below it, for example `Rifle crates -10 (30/40, low!)`.
-- Events: `stockpile.low` when one or more entries of a stockpile go below their minimum, and `stockpile.restocked` when entries go back to it ([Stockpile levels](README.md#stockpile-levels)). Both have the reference `stockpile.low:<stockpile ID>`, so that a restocked message replaces the low message.
+- Events: `stockpile.low` when one or more entries of a stockpile go below their minimum, and `stockpile.restocked` when entries go back to it ([Stockpile levels](README.md#stockpile-levels), [#178](https://github.com/atlashq-gg/custos/issues/178)). Both have the reference `stockpile.low:<stockpile ID>`, so that a restocked message replaces the low message, and the message kind `alert`. Custos keeps such a message 60 seconds in the overlay.
 - MCP tools of the targets: `get_stockpile_targets`, `set_stockpile_targets`, `apply_target_template`, `list_target_templates`, `save_target_template`, `delete_target_template`, and `list_target_history`. The card names the targets ([MCP endpoint](README.md#mcp-endpoint)).
 - Discord: `/custos targets view, set, apply, history` and `/custos template list, view, create, update, rename, delete, history`, with autocomplete on the stockpiles and the templates, and the targets as a JSON file ([Target commands](README.md#target-commands)).
 - `/custosadmin settings update` names a role of `Access.TargetRoleIds` that the guild does not have, as for the other role lists.
 - The settings document has `Access.TargetRoleIds` for the new access `targets`. A document without it stays valid, with `SchemaVersion` 1.
-- Leaderboard: the members of a guild ranked by their points, and the all-time points of each member in each guild ([Leaderboard](README.md#leaderboard)). An upload gets one point for each stockpile that it makes newer. The upload row has `stockpiles_refreshed`, and the table is `member_points`. The points start with this release.
+
+### Leaderboard
+
+- The members of a guild ranked by their points, and the all-time points of each member in each guild ([Leaderboard](README.md#leaderboard)). An upload gets one point for each stockpile that it makes newer. The upload row has `stockpiles_refreshed`, and the table is `member_points`. The points start with this release.
 - MCP tool `get_leaderboard`: the board of the current war, of the last 7 days, or of all wars. The card names the leaderboard ([MCP endpoint](README.md#mcp-endpoint)).
 - Discord: `/custos leaderboard`, with the options `period` and `public` ([Leaderboard](README.md#leaderboard)).
 - The settings document has `Leaderboard.Enabled` (default `true`). A document without it stays valid, with `SchemaVersion` 1.
+
+### Tools and telemetry
+
+- `get_leaderboard` and `list_target_history` give the name of each user in `user_name`, and a template in a result gives `updated_by_name`. The server gets the names from Discord when a tool runs, and keeps them 10 minutes in memory ([#184](https://github.com/atlashq-gg/custos/issues/184)).
+- `custos.discord.request.duration` has the tag `route`. New metrics `custos.discord.gateway.events` (the gateway events that change the guild cache, by type) and `custos.cache.lookups` (the cache hits and misses of the guilds and of the member names) ([Telemetry and health](README.md#telemetry-and-health), [#190](https://github.com/atlashq-gg/custos/issues/190)).
 
 ## 0.3.0
 
