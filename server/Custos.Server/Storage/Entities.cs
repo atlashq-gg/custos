@@ -476,9 +476,9 @@ public sealed class Field
     /// stockpile.</summary>
     public required int Stored { get; set; }
 
-    /// <summary>The last depletion: the first sighting at 0 nodes after a sighting with nodes. A
-    /// respawn does not clear it. <c>null</c> when the server saw no depletion, and for an oil
-    /// field.</summary>
+    /// <summary>The depletion: the first sighting at 0 nodes after a sighting with nodes. A spawn
+    /// clears it. <c>null</c> when the server saw no depletion since the last spawn, and for an
+    /// oil field.</summary>
     public DateTimeOffset? DepletedAt { get; set; }
 
     public required DateTimeOffset ObservedAt { get; set; }

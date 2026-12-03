@@ -453,10 +453,10 @@ The production workflow ([Pins/Facilities/](Custos.Server/Pins/Facilities/)) rea
 
 The field workflow ([Pins/Fields/](Custos.Server/Pins/Fields/)) reads the resource fields (#216). The stockpile of a field is in the stockpile workflow, as for all pins.
 
-- `structure_fields` keeps the nodes of each field (`DetailValue`), the sum of its public stockpile as `stored`, and `depleted_at`: the first sighting at 0 nodes after a sighting with nodes. A respawn does not clear it. `structure_field_changes` keeps each change of the nodes or of `stored`.
+- `structure_fields` keeps the nodes of each field (`DetailValue`), the sum of its public stockpile as `stored`, and `depleted_at`: the first sighting at 0 nodes after a sighting with nodes. A spawn clears it. `structure_field_changes` keeps each change of the nodes or of `stored`.
 - The pin changes only when a player views the field. Thus a spawn or a depletion is a window between two sightings in the history.
 - The values need no index map, so the workflow has no versions.
-- In `find_structures`, `details.field` holds `depleted_at`. A field without a depletion has no section.
+- In `find_structures`, `details.field` holds `depleted_at`. Only a depleted field has the section.
 
 ### Factories
 
