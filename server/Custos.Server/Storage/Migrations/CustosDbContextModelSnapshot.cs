@@ -111,6 +111,91 @@ namespace Custos.Server.Storage.Migrations
                     b.ToTable("facility_changes", (string)null);
                 });
 
+            modelBuilder.Entity("Custos.Server.Storage.Field", b =>
+                {
+                    b.Property<long>("GuildId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("guild_id");
+
+                    b.Property<Guid>("WarId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("war_id");
+
+                    b.Property<Guid>("StructureId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("structure_id");
+
+                    b.Property<byte[]>("ContentHash")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("content_hash");
+
+                    b.Property<DateTimeOffset?>("DepletedSince")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("depleted_since");
+
+                    b.Property<DateTimeOffset>("LastSeenAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_seen_at");
+
+                    b.Property<short>("Nodes")
+                        .HasColumnType("smallint")
+                        .HasColumnName("nodes");
+
+                    b.Property<DateTimeOffset>("ObservedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("observed_at");
+
+                    b.Property<int>("Stored")
+                        .HasColumnType("integer")
+                        .HasColumnName("stored");
+
+                    b.HasKey("GuildId", "WarId", "StructureId")
+                        .HasName("pk_fields");
+
+                    b.ToTable("fields", (string)null);
+                });
+
+            modelBuilder.Entity("Custos.Server.Storage.FieldChange", b =>
+                {
+                    b.Property<long>("GuildId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("guild_id");
+
+                    b.Property<Guid>("WarId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("war_id");
+
+                    b.Property<Guid>("StructureId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("structure_id");
+
+                    b.Property<DateTimeOffset>("ObservedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("observed_at");
+
+                    b.Property<DateTimeOffset>("LastSeenAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_seen_at");
+
+                    b.Property<short>("Nodes")
+                        .HasColumnType("smallint")
+                        .HasColumnName("nodes");
+
+                    b.Property<int>("Stored")
+                        .HasColumnType("integer")
+                        .HasColumnName("stored");
+
+                    b.Property<Guid>("UploadId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("upload_id");
+
+                    b.HasKey("GuildId", "WarId", "StructureId", "ObservedAt")
+                        .HasName("pk_field_changes");
+
+                    b.ToTable("field_changes", (string)null);
+                });
+
             modelBuilder.Entity("Custos.Server.Storage.GuildSettingsRow", b =>
                 {
                     b.Property<long>("GuildId")
@@ -940,6 +1025,16 @@ namespace Custos.Server.Storage.Migrations
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired()
                         .HasConstraintName("fk_facilities_structures_guild_id_war_id_structure_id");
+                });
+
+            modelBuilder.Entity("Custos.Server.Storage.Field", b =>
+                {
+                    b.HasOne("Custos.Server.Storage.Structure", null)
+                        .WithMany()
+                        .HasForeignKey("GuildId", "WarId", "StructureId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("fk_fields_structures_guild_id_war_id_structure_id");
                 });
 
             modelBuilder.Entity("Custos.Server.Storage.MapItem", b =>
