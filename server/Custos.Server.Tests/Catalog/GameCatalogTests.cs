@@ -101,6 +101,21 @@ public sealed class GameCatalogTests
         Assert.That(Catalog.Match(filter), Is.EquivalentTo(codes));
 
     [Test]
+    public void Each_alias_names_its_languages()
+    {
+        var aliases = GameCatalog.Aliases.Values.ToList();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(aliases.Select(a => a.Languages), Has.All.Not.Empty);
+            Assert.That(
+                aliases.SelectMany(a => a.Languages),
+                Has.All.Matches(@"^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$")
+            );
+        }
+    }
+
+    [Test]
     public void Missing_file_gives_the_empty_catalog() =>
         Assert.That(GameCatalog.Load("/nonexistent/catalog.json").Count, Is.Zero);
 
