@@ -14,19 +14,9 @@ namespace Custos.Server.Pins.Fields;
 /// stockpile.</param>
 internal sealed record FieldContent(short Nodes, int Stored);
 
-/// <summary>The section <c>field</c> in <c>find_structures</c>.</summary>
-internal sealed record FieldSection(
-    int? Nodes,
-    int Stored,
-    int Capacity,
-    DateTimeOffset? DepletedSince,
-    DateTimeOffset ObservedAt,
-    IReadOnlyList<FieldSpawn> Spawns
-);
-
-/// <summary>A spawn of a field between two sightings: the last sighting before the nodes went up,
-/// and the first sighting after.</summary>
-internal sealed record FieldSpawn(DateTimeOffset After, DateTimeOffset Before, int Nodes);
+/// <summary>The section <c>field</c> in <c>find_structures</c>: only for a field with a
+/// depletion (<see cref="Field.DepletedAt"/>).</summary>
+internal sealed record FieldSection(DateTimeOffset DepletedAt);
 
 /// <summary>A change of a field that gives an event. <see cref="Before"/> and <see
 /// cref="PreviousSeenAt"/> are <c>null</c> for the first sighting of a full field.</summary>
@@ -83,9 +73,6 @@ internal sealed class FieldWorkflow(
     /// for another field (the Maintainer, issue #216). Full harvesters stop.</summary>
     public static int Capacity(string codeName) => codeName == OilField ? 150 : 7500;
 
-    /// <summary>The count of spawns in a section, the newest first.</summary>
-    public const int SectionSpawns = 5;
-
     private readonly List<FieldEvent> _changes = [];
     private Dictionary<Guid, Field> _current = [];
 
@@ -93,13 +80,8 @@ internal sealed class FieldWorkflow(
 
     public override PinSection Section { get; } =
         new(
-            "nodes gives the resource nodes that remain in the field, and 0 is a depleted field. "
-                + "An oil field has no nodes. stored is the total in the harvesters at the field. "
-                + "depleted_since is the first sighting at 0 nodes. The data changes only when a "
-                + "player views the field: each spawn in spawns happened between after and "
-                + "before, and nodes is the count after the spawn. spawns gives the last "
-                + $"{SectionSpawns} spawns, the newest first. capacity is the most that the "
-                + "harvesters hold, and they stop when stored reaches it.",
+            "depleted_at is the first sighting at 0 nodes after a sighting with nodes. A respawn "
+                + "does not clear it.",
             "resource fields"
         );
 
@@ -194,7 +176,6 @@ internal sealed class FieldWorkflow(
                 return;
         }
 
-        var depleted = content.Nodes == 0 && item.CodeName != OilField;
         if (current is null)
         {
             db.Fields.Add(
@@ -205,7 +186,6 @@ internal sealed class FieldWorkflow(
                     StructureId = structureId,
                     Nodes = content.Nodes,
                     Stored = content.Stored,
-                    DepletedSince = depleted ? seenAt : null,
                     ObservedAt = seenAt,
                     LastSeenAt = seenAt,
                     ContentHash = hash,
@@ -214,12 +194,15 @@ internal sealed class FieldWorkflow(
         }
         else
         {
-            // The first sighting gives no event. A field refills only after it is depleted, so
-            // each rise of the nodes is a spawn.
+            // The first sighting gives no event and no depletion. A field refills only after it
+            // is depleted, so each rise of the nodes is a spawn. An oil field has no nodes.
             var type =
                 content.Nodes > current.Nodes ? SpawnedType
-                : depleted && current.Nodes > 0 ? DepletedType
+                : content.Nodes == 0 && current.Nodes > 0 && item.CodeName != OilField
+                    ? DepletedType
                 : null;
+            if (type == DepletedType)
+                current.DepletedAt = seenAt;
             if (type is not null)
                 _changes.Add(
                     new FieldEvent(
@@ -231,7 +214,6 @@ internal sealed class FieldWorkflow(
                         seenAt
                     )
                 );
-            current.DepletedSince = depleted ? current.DepletedSince ?? seenAt : null;
             current.Nodes = content.Nodes;
             current.Stored = content.Stored;
             current.ObservedAt = current.LastSeenAt = seenAt;
@@ -281,65 +263,16 @@ internal sealed class FieldWorkflow(
         var rows = await db
             .Fields.AsNoTracking()
             .Where(f =>
-                f.WarId == warId && guilds.Contains(f.GuildId) && ids.Contains(f.StructureId)
-            )
-            .Join(
-                db.Structures,
-                f => new
-                {
-                    f.GuildId,
-                    f.WarId,
-                    f.StructureId,
-                },
-                s => new
-                {
-                    s.GuildId,
-                    s.WarId,
-                    s.StructureId,
-                },
-                (f, s) => new { Field = f, s.CodeName }
+                f.WarId == warId
+                && f.DepletedAt != null
+                && guilds.Contains(f.GuildId)
+                && ids.Contains(f.StructureId)
             )
             .ToListAsync(cancellationToken);
-        var history = (
-            await db
-                .FieldChanges.AsNoTracking()
-                .Where(c =>
-                    c.WarId == warId && guilds.Contains(c.GuildId) && ids.Contains(c.StructureId)
-                )
-                .OrderBy(c => c.ObservedAt)
-                .ToListAsync(cancellationToken)
-        ).ToLookup(c => (c.GuildId, c.StructureId));
 
-        return rows.Where(r => keys.Contains((r.Field.GuildId, r.Field.StructureId)))
-            .ToDictionary(
-                r => r.Field.StructureId,
-                object (r) =>
-                    new FieldSection(
-                        r.CodeName == OilField ? null : r.Field.Nodes,
-                        r.Field.Stored,
-                        Capacity(r.CodeName),
-                        r.Field.DepletedSince,
-                        r.Field.ObservedAt,
-                        Spawns(history[(r.Field.GuildId, r.Field.StructureId)])
-                    )
-            );
+        return rows.Where(f => keys.Contains((f.GuildId, f.StructureId)))
+            .ToDictionary(f => f.StructureId, object (f) => new FieldSection(f.DepletedAt!.Value));
     }
-
-    /// <summary>The last spawns in the history of a field, the newest first. A spawn is a row with
-    /// more nodes than the row before it.</summary>
-    internal static IReadOnlyList<FieldSpawn> Spawns(IEnumerable<FieldChange> history) =>
-        [
-            .. history
-                .Zip(history.Skip(1))
-                .Where(p => p.Second.Nodes > p.First.Nodes)
-                .Select(p => new FieldSpawn(
-                    p.First.LastSeenAt,
-                    p.Second.ObservedAt,
-                    p.Second.Nodes
-                ))
-                .Reverse()
-                .Take(SectionSpawns),
-        ];
 
     private void Publish(Upload upload, Audience found, EventReader reader, FieldEvent e)
     {

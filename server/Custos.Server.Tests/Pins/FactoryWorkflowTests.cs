@@ -92,7 +92,7 @@ public sealed class FactoryWorkflowTests
             Assert.That(categories[0].GetProperty("orders").GetInt32(), Is.EqualTo(2));
             Assert.That(categories[0].GetProperty("free").GetInt32(), Is.EqualTo(23));
             Assert.That(categories[6].GetProperty("name").GetString(), Is.EqualTo("Structures"));
-            Assert.That(legend, Does.StartWith("orders is the count of orders"));
+            Assert.That(legend, Does.StartWith("orders is the count of orders in the queues"));
         }
     }
 
