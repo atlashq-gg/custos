@@ -373,6 +373,88 @@ public sealed class FactoryQueuesChange
     public required short[] Orders { get; init; }
 }
 
+/// <summary>Current state. The queue and the outputs of one player at one refinery (<see
+/// cref="Pins.Refineries.RefineryWorkflow"/>).</summary>
+public sealed class RefineryQueue
+{
+    public required long GuildId { get; init; }
+    public required Guid WarId { get; init; }
+    public required Guid StructureId { get; init; }
+
+    /// <summary>The user who uploaded the queue: <see cref="Upload.UserId"/>.</summary>
+    public required string UserId { get; init; }
+
+    /// <summary>The Discord user ID of the user, when an upload has one.</summary>
+    public long? DiscordUserId { get; set; }
+
+    /// <summary>The squad of the queue, or <c>null</c> for a personal queue. A player has one
+    /// queue at a refinery, but it can change.</summary>
+    public int? SquadId { get; set; }
+
+    /// <summary>The ID of the refinery version, or <c>null</c> when no version matched.</summary>
+    public string? Version { get; set; }
+
+    /// <summary>The slots as JSON (<see cref="Pins.Refineries.RefineryWorkflow.Json"/>).</summary>
+    public required string Slots { get; set; }
+
+    public required DateTimeOffset ObservedAt { get; set; }
+    public required DateTimeOffset LastSeenAt { get; set; }
+    public required byte[] ContentHash { get; set; }
+}
+
+/// <summary>History. One row for each change of the queue of a player at a refinery. One
+/// partition for each war.</summary>
+public sealed class RefineryQueueChange
+{
+    public required long GuildId { get; init; }
+    public required Guid WarId { get; init; }
+    public required Guid StructureId { get; init; }
+    public required string UserId { get; init; }
+    public required DateTimeOffset ObservedAt { get; init; }
+    public required DateTimeOffset LastSeenAt { get; set; }
+    public required Guid UploadId { get; init; }
+    public int? SquadId { get; init; }
+    public string? Version { get; init; }
+    public required string Slots { get; init; }
+}
+
+/// <summary>History. Source material that a player put in a refinery queue (<see
+/// cref="Pins.Refineries.RefineryWorkflow"/>): a rise of the source of an order between two
+/// sightings of the queue. One partition for each war.</summary>
+public sealed class RefinerySubmission
+{
+    public required long GuildId { get; init; }
+    public required Guid WarId { get; init; }
+    public required Guid StructureId { get; init; }
+
+    /// <summary>See <see cref="RefineryQueue.UserId"/>.</summary>
+    public required string UserId { get; init; }
+
+    /// <summary>The first sighting with the new source.</summary>
+    public required DateTimeOffset ObservedAt { get; init; }
+
+    /// <summary>The position of the recipe in the version.</summary>
+    public required int Recipe { get; init; }
+
+    public long? DiscordUserId { get; init; }
+    public int? SquadId { get; init; }
+    public string? Version { get; init; }
+
+    /// <summary>The code name of the source material, or <c>null</c> when the version does not
+    /// know the recipe.</summary>
+    public string? SourceCodeName { get; init; }
+
+    /// <summary>The last sighting before, or <c>null</c> for the first sighting of the queue. The
+    /// player put the source in between this time and <see cref="ObservedAt"/>.</summary>
+    public DateTimeOffset? PreviousSeenAt { get; init; }
+
+    /// <summary>The rise of the source. The player put in at least this amount: the refinery
+    /// uses source material between the sightings.</summary>
+    public required int Submitted { get; init; }
+
+    public required Guid UploadId { get; init; }
+}
+
 /// <summary>Current state. One row for each resource field (<see
 /// cref="Pins.Fields.FieldWorkflow"/>).</summary>
 public sealed class Field
