@@ -3,16 +3,18 @@
 name: Optio
 service_url: https://optio.atlashq.gg
 documentation_url: https://optio.atlashq.gg/players/
-summary: The service of this project.
-operator: "[OPERATOR]"
-contact: "[CONTACT]"
+summary: The default backend for Custos.
+operator: "ATLAS"
+contact: "https://discord.gg/atlashq"
 access: invite
-access_note: Supported regiments only.
+access_note: Closed testing. Apply on our Discord.
 features: [upload, stream, query]
 privacy_url: https://optio.atlashq.gg/players/privacy/
-custos_tested: "[CUSTOS VERSION]"
+custos_tested: Latest stable
 based_on: optio
 added: 2026-12-02
 source_url: https://github.com/atlashq-gg/custos/tree/main/optio
 license: AGPL-3.0-or-later
 default: true
+shards:
+  - live

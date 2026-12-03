@@ -1,19 +1,19 @@
 ---
 title: List your service
-description: A pull request that adds one file puts your service in the directory. The Maintainer reviews each entry.
+description: Open a pull request to list your service in the directory.
 ---
 
 import { ArrowLink, Links } from 'site-theme/components';
 
 ## How to list a service
 
-The directory has one file for each service. The name of the file is the slug of the service, for example `optio.yaml`. The directory shows one card for each file.
+The directory has one file for each service, the name of which becomes the slug of the service, for example `optio.yaml`. The directory renders a card for each file.
 
-1. Write a service that obeys the specification. Test it with Custos.
-2. Write the documentation for your players. Use the template.
+1. Write a service that implements the specification and test it with Custos thoroughly.
+2. Write some documentation for your players. You can use ours for inspiration.
 3. Copy the file of an existing entry, and change the values. The folder is `site/custos/src/content/directory/` in the repository.
-4. Open a pull request that adds the file.
-5. The Maintainer reviews the entry. The Maintainer can ask you for changes.
+4. Open a pull request adding the file.
+5. Your pull request will be reviewed, and we may ask your for changes.
 
 <Links>
 	<ArrowLink href="/developers/test/">Test with Custos</ArrowLink>
@@ -23,11 +23,11 @@ The directory has one file for each service. The name of the file is the slug of
 
 ## Fields of an entry
 
-The file is YAML. The build checks each field. A field that is not valid stops the build.
+The file is formatted in YAML and the format will be validated automatically during the build process.
 
 | Field | Required | Content |
 |---|---|---|
-| `name` | Yes | The name that the app shows. It must be equal to `service_name` in your discovery document. |
+| `name` | Yes | The name the app displays. It must be equal to `service_name` in your discovery document. |
 | `service_url` | Yes | The address for the settings file of Custos. It must use HTTPS, and your service must answer discovery there. |
 | `documentation_url` | Yes | The documentation for players. It must be equal to `service_documentation` in your discovery document, if the document has it. |
 | `summary` | Yes | Plain text, 160 characters at most. |
@@ -69,8 +69,8 @@ The card shows the name, the summary, the operator, the contact, the access note
 
 | Feature | Label |
 |---|---|
-| `upload` | Sends data |
-| `stream` | Shows events |
+| `upload` | Receives map data |
+| `stream` | Streams events |
 | `query` | Answers questions |
 
 The card links to your documentation, your privacy page, and your source code.
@@ -78,11 +78,11 @@ The card links to your documentation, your privacy page, and your source code.
 ## Rules
 
 - One file lists one service. The file name is the slug of the service.
-- The Maintainer reviews each entry before it shows. The Maintainer checks each field against your discovery document and your documentation.
+- Submissions are reviewed before they are added.
 - Your service must use HTTPS, and discovery must answer at `service_url`.
-- You must give a way to contact you in public, and a page on what the service stores.
-- Update `custos_tested` when you test a new version of Custos. Open a pull request for each change.
-- The directory lists a service. It does not examine the service, and it does not vouch for it. The directory says this on its page.
+- You must provide a public way to contact you, and a page describing what information the service stores.
+- Keep `custos_tested` current. Open a pull request if it needs to be changed.
+- The directory lists a service. It does not examine the service or vouch for it. Users of the service do so at their own risk.
 
 ## Related pages
 
