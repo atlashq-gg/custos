@@ -74,8 +74,9 @@ public sealed partial class GameCatalog
         Find(codeName) is { } entry ? Tier().Replace(entry.DisplayName, "").Trim() : codeName;
 
     /// <summary>
-    /// The code names whose code name or display name contain <paramref name="filter"/>, without
-    /// regard to case. A code name is a match too when the catalog does not have it.
+    /// The code names whose code name or display name contain <paramref name="filter"/>, or with
+    /// an alias equal to it (<see cref="Aliases"/>), without regard to case. A code name is
+    /// a match too when the catalog does not have it.
     /// </summary>
     public IReadOnlyList<string> Match(string filter) =>
         [
@@ -84,7 +85,13 @@ public sealed partial class GameCatalog
                     e.CodeName.Contains(filter, StringComparison.OrdinalIgnoreCase)
                     || e.DisplayName.Contains(filter, StringComparison.OrdinalIgnoreCase)
                 )
-                .Select(e => e.CodeName),
+                .Select(e => e.CodeName)
+                .Union(
+                    Aliases
+                        .Where(s => s.Value.Contains(filter, StringComparer.OrdinalIgnoreCase))
+                        .Select(s => s.Key),
+                    StringComparer.OrdinalIgnoreCase
+                ),
         ];
 
     /// <summary>Reads a catalog file. A missing file gives the empty catalog.</summary>

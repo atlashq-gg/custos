@@ -42,6 +42,7 @@ The pin workflows: the Server reads the data of more kinds of pins than the stoc
 
 ### Tools and telemetry
 
+- The `items` filter of `find_items` and `find_structures` also matches an alias of an item, the names that players use, for example `bmats` for Basic Materials or `shirts` for Soldier Supplies ([Aliases](catalog/README.md#aliases), [#207](https://github.com/atlashq-gg/custos/issues/207)).
 - `get_leaderboard` and `list_target_history` give the name of each user in `user_name`, and a template in a result gives `updated_by_name`. The server gets the names from Discord when a tool runs, and keeps them 10 minutes in memory ([#184](https://github.com/atlashq-gg/custos/issues/184)).
 - `custos.discord.request.duration` has the tag `route`. New metrics `custos.discord.gateway.events` (the gateway events that change the guild cache, by type) and `custos.cache.lookups` (the cache hits and misses of the guilds and of the member names) ([Telemetry and health](README.md#telemetry-and-health), [#190](https://github.com/atlashq-gg/custos/issues/190)).
 
