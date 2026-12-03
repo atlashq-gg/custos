@@ -87,13 +87,7 @@ public sealed partial class GameCatalog
                 )
                 .Select(e => e.CodeName)
                 .Union(
-                    Aliases
-                        .Where(s =>
-                            s.Value.Any(a =>
-                                a.Name.Equals(filter, StringComparison.OrdinalIgnoreCase)
-                            )
-                        )
-                        .Select(s => s.Key),
+                    Aliases.TryGetValue(filter, out var alias) ? [alias.CodeName] : [],
                     StringComparer.OrdinalIgnoreCase
                 ),
         ];

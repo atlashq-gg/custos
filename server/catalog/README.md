@@ -48,7 +48,7 @@ A vehicle or a structure has a crate size only when the MPF can produce it. The 
 
 ## Aliases
 
-Players have other names for some entries, also slang, for example `bmats` for Basic Materials (#207). The wiki does not have them, so they are not in `catalog.json`. [GameCatalog.Aliases.cs](../Custos.Server/Catalog/GameCatalog.Aliases.cs) holds them, by code name, and an entry can have more than one. Each alias names the languages whose players use it, as BCP 47 codes, for example `en`. The `items` filter of the search tools matches an alias in each language, and only as a full name, so that `emats` does not match `hemats`. An alias belongs to one entry only. To add an alias, add it with its languages to the list of the code name, and add a test case to `GameCatalogTests`.
+Players have other names for some entries, also slang, for example `bmats` for Basic Materials (#207). The wiki does not have them, so they are not in `catalog.json`. [GameCatalog.Aliases.cs](../Custos.Server/Catalog/GameCatalog.Aliases.cs) holds them, by alias, because the search goes from the alias to the code name. An entry can have more than one. Each alias names the languages whose players use it, as BCP 47 codes, for example `en`. The `items` filter of the search tools matches an alias in each language, and only as a full name, so that `emats` does not match `hemats`. An alias belongs to one entry only. To add an alias, add a line with the alias, the code name, and the languages, in the order of the code names, and add a test case to `GameCatalogTests`. A repeated alias stops the start of the server.
 
 ## Update
 

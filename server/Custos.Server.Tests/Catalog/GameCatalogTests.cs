@@ -101,9 +101,9 @@ public sealed class GameCatalogTests
         Assert.That(Catalog.Match(filter), Is.EquivalentTo(codes));
 
     [Test]
-    public void Each_alias_names_its_languages_and_belongs_to_one_entry()
+    public void Each_alias_names_its_languages()
     {
-        var aliases = GameCatalog.Aliases.Values.SelectMany(a => a).ToList();
+        var aliases = GameCatalog.Aliases.Values.ToList();
 
         using (Assert.EnterMultipleScope())
         {
@@ -111,11 +111,6 @@ public sealed class GameCatalogTests
             Assert.That(
                 aliases.SelectMany(a => a.Languages),
                 Has.All.Matches(@"^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$")
-            );
-            Assert.That(
-                aliases.Select(a => a.Name.ToLowerInvariant()),
-                Is.Unique,
-                "An alias of two entries matches both."
             );
         }
     }
