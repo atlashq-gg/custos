@@ -51,7 +51,12 @@ internal sealed record RefineryQueueSection(
 
 /// <summary>The source material that a player put in a refinery during the war, at
 /// least.</summary>
-internal sealed record RefinerySubmitted(string? SourceCodeName, string? SourceName, int Amount);
+internal sealed record RefinerySubmitted(
+    string? SourceCodeName,
+    string? SourceName,
+    int Amount,
+    int Estimated
+);
 
 internal sealed record RefinerySlotSection(
     string Kind,
@@ -142,7 +147,8 @@ internal sealed class RefineryWorkflow(
                 + "the squad. limit is the most that the slot holds. A full slot stops the queue "
                 + "until a player collects the output. estimated_finish_at is observed_at plus "
                 + "seconds_left. submitted gives the source material that the player put in this "
-                + "refinery during the war, at least. version is the refinery version.",
+                + "refinery during the war: amount at least, and estimated when the queue ran "
+                + "without a stop. version is the refinery version.",
             "refinery queues and outputs"
         );
 
@@ -347,14 +353,20 @@ internal sealed class RefineryWorkflow(
                     r.UserId,
                     r.SourceCodeName,
                 })
-                .Select(g => new { g.Key, Amount = g.Sum(r => r.Submitted) })
+                .Select(g => new
+                {
+                    g.Key,
+                    Amount = g.Sum(r => r.Submitted),
+                    Estimated = g.Sum(r => r.Estimated),
+                })
                 .ToListAsync(cancellationToken)
         ).ToLookup(
             s => (s.Key.GuildId, s.Key.StructureId, s.Key.UserId),
             s => new RefinerySubmitted(
                 s.Key.SourceCodeName,
                 s.Key.SourceCodeName is null ? null : catalog.DisplayName(s.Key.SourceCodeName),
-                s.Amount
+                s.Amount,
+                s.Estimated
             )
         );
 
@@ -396,7 +408,14 @@ internal sealed class RefineryWorkflow(
     internal static int? Limit(RefineryVersion? version, int recipe, bool squad) =>
         version?.Recipe(recipe)?.Limit * (squad ? RefineryVersion.SquadFactor : 1);
 
-    /// <summary>Each rise of the source of an order. A new order rises from 0.</summary>
+    /// <summary>
+    /// The source material that the player put in each order since the last sighting. <see
+    /// cref="RefinerySubmission.Submitted"/> is the rise of the source: at least. <see
+    /// cref="RefinerySubmission.Estimated"/> also counts the source that the queue used: the
+    /// source of the last sighting goes down in proportion to the time against its seconds left,
+    /// to 0 after that time. A queue with a full output, or an order with the same source and
+    /// seconds left, stopped: it used nothing.
+    /// </summary>
     private void AddSubmissions(
         PinContext context,
         RefineryVersion? version,
@@ -405,11 +424,15 @@ internal sealed class RefineryWorkflow(
     )
     {
         var (upload, structureId, _, seenAt) = context;
-        var before = current is null ? [] : Sources(Slots(current.Slots));
-        foreach (var (recipe, source) in Sources(content.Slots))
+        var before = current is null ? [] : Orders(Slots(current.Slots));
+        var elapsed = current is null ? TimeSpan.Zero : seenAt - current.LastSeenAt;
+        foreach (var (recipe, order) in Orders(content.Slots))
         {
-            var submitted = source - before.GetValueOrDefault(recipe);
-            if (submitted > 0)
+            var source = order.Source ?? 0;
+            var earlier = before.GetValueOrDefault(recipe);
+            var submitted = Math.Max(0, source - (earlier?.Source ?? 0));
+            var estimated = Math.Max(submitted, source - Left(earlier, order, version, elapsed));
+            if (estimated > 0)
                 db.RefinerySubmissions.Add(
                     new RefinerySubmission
                     {
@@ -425,18 +448,38 @@ internal sealed class RefineryWorkflow(
                         SourceCodeName = version?.Recipe(recipe)?.Source,
                         PreviousSeenAt = current?.LastSeenAt,
                         Submitted = submitted,
+                        Estimated = estimated,
                         UploadId = upload.UploadId,
                     }
                 );
         }
     }
 
-    /// <summary>The source of the orders, by recipe.</summary>
-    private static Dictionary<int, int> Sources(IEnumerable<RefinerySlot> slots) =>
-        slots
-            .Where(s => s.Kind == "order")
-            .GroupBy(s => s.Recipe)
-            .ToDictionary(g => g.Key, g => g.Sum(s => s.Source ?? 0));
+    /// <summary>The source of an earlier order that is left after the time, when the queue ran
+    /// without a stop.</summary>
+    private static int Left(
+        RefinerySlot? earlier,
+        RefinerySlot order,
+        RefineryVersion? version,
+        TimeSpan elapsed
+    )
+    {
+        if (earlier?.Source is not > 0)
+            return 0;
+        var stopped =
+            earlier.Refined >= Limit(version, earlier.Recipe, earlier.SquadId is not null)
+            || (earlier.Source == order.Source && earlier.Seconds == order.Seconds);
+        if (stopped)
+            return earlier.Source.Value;
+        if (earlier.Seconds is not > 0)
+            return 0;
+        var rest = Math.Max(0, 1 - elapsed.TotalSeconds / earlier.Seconds.Value);
+        return (int)Math.Ceiling(earlier.Source.Value * rest);
+    }
+
+    /// <summary>The orders, by recipe.</summary>
+    private static Dictionary<int, RefinerySlot> Orders(IEnumerable<RefinerySlot> slots) =>
+        slots.Where(s => s.Kind == "order").DistinctBy(s => s.Recipe).ToDictionary(s => s.Recipe);
 
     private static IReadOnlyList<RefinerySlot> Slots(string json) =>
         JsonSerializer.Deserialize<List<RefinerySlot>>(json, Json) ?? [];
