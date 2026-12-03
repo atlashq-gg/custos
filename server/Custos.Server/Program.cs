@@ -7,6 +7,7 @@ using Custos.Server.Events;
 using Custos.Server.Mcp;
 using Custos.Server.Pins;
 using Custos.Server.Pins.Facilities;
+using Custos.Server.Pins.Factories;
 using Custos.Server.Pins.Fields;
 using Custos.Server.Pins.Stockpiles;
 using Custos.Server.Pins.Tech;
@@ -68,6 +69,7 @@ builder.Services.AddPinWorkflow<TechWorkflow>();
 builder.Services.AddPinWorkflow<TunnelWorkflow>();
 builder.Services.AddPinWorkflow<FacilityWorkflow>();
 builder.Services.AddPinWorkflow<FieldWorkflow>();
+builder.Services.AddPinWorkflow<FactoryWorkflow>();
 
 // The migrator must start first: hosted services start in the order of registration.
 builder.Services.AddHostedService<DatabaseMigrator>();

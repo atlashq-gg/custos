@@ -226,6 +226,7 @@ public sealed class StorageTests
                         "tunnel_changes_w142",
                         "facility_changes_w142",
                         "field_changes_w142",
+                        "factory_queue_changes_w142",
                         "stockpile_changes_w143",
                         "stockpile_target_changes_w143",
                         "structure_changes_w143",
@@ -233,6 +234,7 @@ public sealed class StorageTests
                         "tunnel_changes_w143",
                         "facility_changes_w143",
                         "field_changes_w143",
+                        "factory_queue_changes_w143",
                     }
                 )
             );

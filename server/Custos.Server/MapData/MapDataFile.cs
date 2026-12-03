@@ -109,4 +109,19 @@ internal static class PinJson
         && result is not null
             ? result
             : throw new GvasFormatException($"The file has no valid {name}.");
+
+    /// <summary>The bytes of the member <c>Values</c> of the details, or <c>null</c> when the
+    /// member is absent or empty.</summary>
+    /// <exception cref="GvasFormatException">An element is not a number.</exception>
+    public static short[]? Values(JsonObject details) =>
+        details["Values"] is JsonArray { Count: > 0 } values
+            ?
+            [
+                .. values.Select(v =>
+                    v is JsonValue value && value.TryGetValue<int>(out var number)
+                        ? (short)number
+                        : throw new GvasFormatException("The file has no valid Values.")
+                ),
+            ]
+            : null;
 }
