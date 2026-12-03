@@ -114,6 +114,7 @@ public sealed class FieldWorkflowTests
         {
             Assert.That(field.GetProperty("nodes").GetInt32(), Is.EqualTo(200));
             Assert.That(field.GetProperty("stored").GetInt32(), Is.EqualTo(10));
+            Assert.That(field.GetProperty("capacity").GetInt32(), Is.EqualTo(7500));
             Assert.That(Kind(field, "depleted_since"), Is.EqualTo(JsonValueKind.Undefined));
             Assert.That(field.GetProperty("observed_at").GetDateTimeOffset(), Is.EqualTo(T4));
             // The last sighting at 0 nodes and the first sighting after the spawn.
@@ -136,6 +137,7 @@ public sealed class FieldWorkflowTests
         {
             Assert.That(Kind(field, "nodes"), Is.EqualTo(JsonValueKind.Undefined));
             Assert.That(field.GetProperty("stored").GetInt32(), Is.EqualTo(150));
+            Assert.That(field.GetProperty("capacity").GetInt32(), Is.EqualTo(150));
             Assert.That(Kind(field, "depleted_since"), Is.EqualTo(JsonValueKind.Undefined));
         }
     }
@@ -199,6 +201,43 @@ public sealed class FieldWorkflowTests
         }
     }
 
+    /// <summary>The sample of issue #216 has 7465 Metal at a salvage field.</summary>
+    [TestCase("OilField", "Oil", 100, 150)]
+    [TestCase("SalvageField", "Metal", 7465, 7500)]
+    public async Task Harvesters_that_reach_the_capacity_give_an_event(
+        string codeName,
+        string item,
+        short before,
+        short capacity
+    )
+    {
+        using var factory = Factory(_broker.ConnectionString);
+        await using var reader = await _broker.ReadAsync();
+        await UploadAsync(factory, Field(T1, 0, codeName, [("Items", item, before)]));
+        await UploadAsync(factory, Field(T2, 0, codeName, [("Items", item, capacity)]));
+
+        // The stockpile workflow also publishes the change of the oil in the harvesters.
+        var full = await NextAsync(reader, FieldWorkflow.FullType);
+        var data = full.GetProperty("data");
+        var message = data.GetProperty("message");
+        using (Assert.EnterMultipleScope())
+        {
+            SpecSchemas.AssertEvent(full);
+            Assert.That(
+                message.GetProperty("text").GetString(),
+                Does.EndWith($": storage full ({capacity})")
+            );
+            Assert.That(
+                message.GetProperty("kind").GetString(),
+                Is.EqualTo(EventMessage.AlertKind)
+            );
+            Assert.That(FieldWorkflow.Capacity(codeName), Is.EqualTo(capacity));
+            Assert.That(data.GetProperty("stored").GetInt32(), Is.EqualTo(capacity));
+            Assert.That(data.GetProperty("previous_stored").GetInt32(), Is.EqualTo(before));
+            Assert.That(data.GetProperty("previous_seen_at").GetDateTimeOffset(), Is.EqualTo(T1));
+        }
+    }
+
     private static Pinned Field(
         DateTimeOffset seen,
         short nodes,
@@ -208,6 +247,19 @@ public sealed class FieldWorkflowTests
 
     private static Pinned Field(DateTimeOffset seen, short nodes, short stored) =>
         Field(seen, nodes, entries: stored == 0 ? [] : [("Items", "Metal", stored)]);
+
+    /// <summary>The body of the next event of the type. Other events come before it.</summary>
+    private static async Task<JsonElement> NextAsync(Broker.StreamReader reader, string type)
+    {
+        for (var i = 0; i < 10; i++)
+        {
+            var received = await reader.NextAsync();
+            if (received.Subject == EventPublisher.Subject($"{Guild}", type))
+                return received.Body;
+        }
+
+        throw new AssertionException($"No event of the type {type}.");
+    }
 
     /// <summary>The result leaves out a member that is <c>null</c>.</summary>
     private static JsonValueKind Kind(JsonElement section, string member) =>

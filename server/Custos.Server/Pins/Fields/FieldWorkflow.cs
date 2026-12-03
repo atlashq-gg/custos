@@ -18,6 +18,7 @@ internal sealed record FieldContent(short Nodes, int Stored);
 internal sealed record FieldSection(
     int? Nodes,
     int Stored,
+    int Capacity,
     DateTimeOffset? DepletedSince,
     DateTimeOffset ObservedAt,
     IReadOnlyList<FieldSpawn> Spawns
@@ -27,19 +28,20 @@ internal sealed record FieldSection(
 /// and the first sighting after.</summary>
 internal sealed record FieldSpawn(DateTimeOffset After, DateTimeOffset Before, int Nodes);
 
-/// <summary>A change of the nodes of a field that gives an event.</summary>
-internal sealed record FieldNodesChange(
+/// <summary>A change of a field that gives an event.</summary>
+internal sealed record FieldEvent(
     string Type,
     Guid StructureId,
-    short Before,
-    short After,
+    FieldContent Before,
+    FieldContent After,
     DateTimeOffset PreviousSeenAt,
     DateTimeOffset ObservedAt
 );
 
-/// <summary>The data of <see cref="FieldWorkflow.SpawnedType"/> and <see
-/// cref="FieldWorkflow.DepletedType"/>. The change happened between <c>PreviousSeenAt</c>, the
-/// last sighting before it, and <c>ObservedAt</c>.</summary>
+/// <summary>The data of <see cref="FieldWorkflow.SpawnedType"/>, <see
+/// cref="FieldWorkflow.DepletedType"/>, and <see cref="FieldWorkflow.FullType"/>. The change
+/// happened between <c>PreviousSeenAt</c>, the last sighting before it, and
+/// <c>ObservedAt</c>.</summary>
 internal sealed record FieldChangedData(
     EventPolicy Policy,
     EventMessage Message,
@@ -50,6 +52,8 @@ internal sealed record FieldChangedData(
     int War,
     int Nodes,
     int PreviousNodes,
+    int Stored,
+    int PreviousStored,
     DateTimeOffset PreviousSeenAt,
     DateTimeOffset ObservedAt
 ) : EventData(Policy, Message);
@@ -59,8 +63,9 @@ internal sealed record FieldChangedData(
 /// total in the harvesters at the field, from the public stockpile. It keeps the current state and
 /// one history row for each change. The pin changes only when a player views the field, so the
 /// history gives each spawn as a window between two sightings. When the server has a broker, it
-/// publishes <see cref="SpawnedType"/> when the nodes go up and <see cref="DepletedType"/> when
-/// they reach 0. The first sighting gives no event.
+/// publishes <see cref="SpawnedType"/> when the nodes go up, <see cref="DepletedType"/> when they
+/// reach 0, and <see cref="FullType"/> when the harvesters are full. The first sighting gives no
+/// event.
 /// </summary>
 internal sealed class FieldWorkflow(
     CustosDbContext db,
@@ -70,12 +75,17 @@ internal sealed class FieldWorkflow(
 {
     public const string SpawnedType = "field.spawned";
     public const string DepletedType = "field.depleted";
+    public const string FullType = "field.full";
     public const string OilField = "OilField";
+
+    /// <summary>The most that the harvesters of a field hold: 150 Oil for an oil field, and 7500
+    /// for another field (the Maintainer, issue #216). Full harvesters stop.</summary>
+    public static int Capacity(string codeName) => codeName == OilField ? 150 : 7500;
 
     /// <summary>The count of spawns in a section, the newest first.</summary>
     public const int SectionSpawns = 5;
 
-    private readonly List<FieldNodesChange> _changes = [];
+    private readonly List<FieldEvent> _changes = [];
     private Dictionary<Guid, Field> _current = [];
 
     public override string Name => "field";
@@ -87,7 +97,8 @@ internal sealed class FieldWorkflow(
                 + "depleted_since is the first sighting at 0 nodes. The data changes only when a "
                 + "player views the field: each spawn in spawns happened between after and "
                 + "before, and nodes is the count after the spawn. spawns gives the last "
-                + $"{SectionSpawns} spawns, the newest first.",
+                + $"{SectionSpawns} spawns, the newest first. capacity is the most that the "
+                + "harvesters hold, and they stop when stored reaches it.",
             "resource fields"
         );
 
@@ -186,14 +197,17 @@ internal sealed class FieldWorkflow(
             var type =
                 content.Nodes > current.Nodes ? SpawnedType
                 : depleted && current.Nodes > 0 ? DepletedType
+                : content.Stored >= Capacity(item.CodeName)
+                && current.Stored < Capacity(item.CodeName)
+                    ? FullType
                 : null;
             if (type is not null)
                 _changes.Add(
-                    new FieldNodesChange(
+                    new FieldEvent(
                         type,
                         structureId,
-                        current.Nodes,
-                        content.Nodes,
+                        new FieldContent(current.Nodes, current.Stored),
+                        content,
                         current.LastSeenAt,
                         seenAt
                     )
@@ -284,6 +298,7 @@ internal sealed class FieldWorkflow(
                     new FieldSection(
                         r.CodeName == OilField ? null : r.Field.Nodes,
                         r.Field.Stored,
+                        Capacity(r.CodeName),
                         r.Field.DepletedSince,
                         r.Field.ObservedAt,
                         Spawns(history[(r.Field.GuildId, r.Field.StructureId)])
@@ -307,32 +322,41 @@ internal sealed class FieldWorkflow(
                 .Take(SectionSpawns),
         ];
 
-    private void Publish(Upload upload, Audience found, EventReader reader, FieldNodesChange c)
+    private void Publish(Upload upload, Audience found, EventReader reader, FieldEvent e)
     {
-        var label = found.Label(reader, c.StructureId);
-        var message =
-            c.Type == SpawnedType
-                ? new EventMessage(
-                    $"{label}: field spawned ({c.After} nodes)",
-                    $"field:{c.StructureId}",
-                    EventMessage.AlertKind
-                )
-                : new EventMessage($"{label}: field depleted", $"field:{c.StructureId}");
+        var label = found.Label(reader, e.StructureId);
+        var reference = $"field:{e.StructureId}";
+        var message = e.Type switch
+        {
+            SpawnedType => new EventMessage(
+                $"{label}: field spawned ({e.After.Nodes} nodes)",
+                reference,
+                EventMessage.AlertKind
+            ),
+            FullType => new EventMessage(
+                $"{label}: storage full ({e.After.Stored})",
+                reference,
+                EventMessage.AlertKind
+            ),
+            _ => new EventMessage($"{label}: field depleted", reference),
+        };
         publisher!.Publish(
-            c.Type,
+            e.Type,
             upload.ReceivedAt,
             new FieldChangedData(
                 reader.Policy,
                 message,
                 reader.Id,
                 found.OriginId,
-                c.StructureId.ToString(),
+                e.StructureId.ToString(),
                 label,
                 found.War,
-                c.After,
-                c.Before,
-                c.PreviousSeenAt,
-                c.ObservedAt
+                e.After.Nodes,
+                e.Before.Nodes,
+                e.After.Stored,
+                e.Before.Stored,
+                e.PreviousSeenAt,
+                e.ObservedAt
             )
         );
     }
