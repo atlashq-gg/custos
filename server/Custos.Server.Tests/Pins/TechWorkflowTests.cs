@@ -111,7 +111,7 @@ public sealed class TechWorkflowTests
             Assert.That(items, Has.Count.EqualTo(10));
             Assert.That(items[9].GetProperty("name").GetString(), Is.EqualTo("Deployment Point"));
             Assert.That(items[9].GetProperty("progress").GetInt32(), Is.EqualTo(40));
-            Assert.That(legend, Does.StartWith("items gives the progress"));
+            Assert.That(legend, Does.StartWith("progress is in percent"));
             Assert.That(legend, Does.Contain("An item that is not in items is locked (0 %)."));
         }
     }

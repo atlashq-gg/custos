@@ -62,9 +62,9 @@ namespace Custos.Server.Storage.Migrations
                         .HasColumnName("version");
 
                     b.HasKey("GuildId", "WarId", "StructureId")
-                        .HasName("pk_facilities");
+                        .HasName("pk_structure_facilities");
 
-                    b.ToTable("facilities", (string)null);
+                    b.ToTable("structure_facilities", (string)null);
                 });
 
             modelBuilder.Entity("Custos.Server.Storage.FacilityChange", b =>
@@ -106,9 +106,9 @@ namespace Custos.Server.Storage.Migrations
                         .HasColumnName("version");
 
                     b.HasKey("GuildId", "WarId", "StructureId", "ObservedAt")
-                        .HasName("pk_facility_changes");
+                        .HasName("pk_structure_facility_changes");
 
-                    b.ToTable("facility_changes", (string)null);
+                    b.ToTable("structure_facility_changes", (string)null);
                 });
 
             modelBuilder.Entity("Custos.Server.Storage.FactoryQueues", b =>
@@ -148,9 +148,9 @@ namespace Custos.Server.Storage.Migrations
                         .HasColumnName("version");
 
                     b.HasKey("GuildId", "WarId", "StructureId")
-                        .HasName("pk_factory_queues");
+                        .HasName("pk_structure_factory_queues");
 
-                    b.ToTable("factory_queues", (string)null);
+                    b.ToTable("structure_factory_queues", (string)null);
                 });
 
             modelBuilder.Entity("Custos.Server.Storage.FactoryQueuesChange", b =>
@@ -189,9 +189,9 @@ namespace Custos.Server.Storage.Migrations
                         .HasColumnName("version");
 
                     b.HasKey("GuildId", "WarId", "StructureId", "ObservedAt")
-                        .HasName("pk_factory_queue_changes");
+                        .HasName("pk_structure_factory_queue_changes");
 
-                    b.ToTable("factory_queue_changes", (string)null);
+                    b.ToTable("structure_factory_queue_changes", (string)null);
                 });
 
             modelBuilder.Entity("Custos.Server.Storage.Field", b =>
@@ -213,9 +213,9 @@ namespace Custos.Server.Storage.Migrations
                         .HasColumnType("bytea")
                         .HasColumnName("content_hash");
 
-                    b.Property<DateTimeOffset?>("DepletedSince")
+                    b.Property<DateTimeOffset?>("DepletedAt")
                         .HasColumnType("timestamp with time zone")
-                        .HasColumnName("depleted_since");
+                        .HasColumnName("depleted_at");
 
                     b.Property<DateTimeOffset>("LastSeenAt")
                         .HasColumnType("timestamp with time zone")
@@ -234,9 +234,9 @@ namespace Custos.Server.Storage.Migrations
                         .HasColumnName("stored");
 
                     b.HasKey("GuildId", "WarId", "StructureId")
-                        .HasName("pk_fields");
+                        .HasName("pk_structure_fields");
 
-                    b.ToTable("fields", (string)null);
+                    b.ToTable("structure_fields", (string)null);
                 });
 
             modelBuilder.Entity("Custos.Server.Storage.FieldChange", b =>
@@ -274,9 +274,9 @@ namespace Custos.Server.Storage.Migrations
                         .HasColumnName("upload_id");
 
                     b.HasKey("GuildId", "WarId", "StructureId", "ObservedAt")
-                        .HasName("pk_field_changes");
+                        .HasName("pk_structure_field_changes");
 
-                    b.ToTable("field_changes", (string)null);
+                    b.ToTable("structure_field_changes", (string)null);
                 });
 
             modelBuilder.Entity("Custos.Server.Storage.GuildSettingsRow", b =>
@@ -476,9 +476,9 @@ namespace Custos.Server.Storage.Migrations
                         .HasColumnName("version");
 
                     b.HasKey("GuildId", "WarId", "StructureId", "UserId")
-                        .HasName("pk_refinery_queues");
+                        .HasName("pk_structure_refinery_queues");
 
-                    b.ToTable("refinery_queues", (string)null);
+                    b.ToTable("structure_refinery_queues", (string)null);
                 });
 
             modelBuilder.Entity("Custos.Server.Storage.RefineryQueueChange", b =>
@@ -525,9 +525,9 @@ namespace Custos.Server.Storage.Migrations
                         .HasColumnName("version");
 
                     b.HasKey("GuildId", "WarId", "StructureId", "UserId", "ObservedAt")
-                        .HasName("pk_refinery_queue_changes");
+                        .HasName("pk_structure_refinery_queue_changes");
 
-                    b.ToTable("refinery_queue_changes", (string)null);
+                    b.ToTable("structure_refinery_queue_changes", (string)null);
                 });
 
             modelBuilder.Entity("Custos.Server.Storage.RefinerySubmission", b =>
@@ -589,9 +589,9 @@ namespace Custos.Server.Storage.Migrations
                         .HasColumnName("version");
 
                     b.HasKey("GuildId", "WarId", "StructureId", "UserId", "ObservedAt", "Recipe")
-                        .HasName("pk_refinery_submissions");
+                        .HasName("pk_structure_refinery_submissions");
 
-                    b.ToTable("refinery_submissions", (string)null);
+                    b.ToTable("structure_refinery_submissions", (string)null);
                 });
 
             modelBuilder.Entity("Custos.Server.Storage.Stockpile", b =>
@@ -1133,9 +1133,9 @@ namespace Custos.Server.Storage.Migrations
                         .HasColumnName("version");
 
                     b.HasKey("GuildId", "WarId", "StructureId")
-                        .HasName("pk_tunnels");
+                        .HasName("pk_structure_tunnels");
 
-                    b.ToTable("tunnels", (string)null);
+                    b.ToTable("structure_tunnels", (string)null);
                 });
 
             modelBuilder.Entity("Custos.Server.Storage.TunnelChange", b =>
@@ -1181,9 +1181,9 @@ namespace Custos.Server.Storage.Migrations
                         .HasColumnName("version");
 
                     b.HasKey("GuildId", "WarId", "StructureId", "ObservedAt")
-                        .HasName("pk_tunnel_changes");
+                        .HasName("pk_structure_tunnel_changes");
 
-                    b.ToTable("tunnel_changes", (string)null);
+                    b.ToTable("structure_tunnel_changes", (string)null);
                 });
 
             modelBuilder.Entity("Custos.Server.Storage.Upload", b =>
@@ -1282,7 +1282,7 @@ namespace Custos.Server.Storage.Migrations
                         .HasForeignKey("GuildId", "WarId", "StructureId")
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired()
-                        .HasConstraintName("fk_facilities_structures_guild_id_war_id_structure_id");
+                        .HasConstraintName("fk_structure_facilities_structures_guild_id_war_id_structure_id");
                 });
 
             modelBuilder.Entity("Custos.Server.Storage.FactoryQueues", b =>
@@ -1292,7 +1292,7 @@ namespace Custos.Server.Storage.Migrations
                         .HasForeignKey("GuildId", "WarId", "StructureId")
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired()
-                        .HasConstraintName("fk_factory_queues_structures_guild_id_war_id_structure_id");
+                        .HasConstraintName("fk_structure_factory_queues_structures");
                 });
 
             modelBuilder.Entity("Custos.Server.Storage.Field", b =>
@@ -1302,7 +1302,7 @@ namespace Custos.Server.Storage.Migrations
                         .HasForeignKey("GuildId", "WarId", "StructureId")
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired()
-                        .HasConstraintName("fk_fields_structures_guild_id_war_id_structure_id");
+                        .HasConstraintName("fk_structure_fields_structures_guild_id_war_id_structure_id");
                 });
 
             modelBuilder.Entity("Custos.Server.Storage.MapItem", b =>
@@ -1342,7 +1342,7 @@ namespace Custos.Server.Storage.Migrations
                         .HasForeignKey("GuildId", "WarId", "StructureId")
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired()
-                        .HasConstraintName("fk_refinery_queues_structures_guild_id_war_id_structure_id");
+                        .HasConstraintName("fk_structure_refinery_queues_structures");
                 });
 
             modelBuilder.Entity("Custos.Server.Storage.Stockpile", b =>
@@ -1402,7 +1402,7 @@ namespace Custos.Server.Storage.Migrations
                         .HasForeignKey("GuildId", "WarId", "StructureId")
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired()
-                        .HasConstraintName("fk_tunnels_structures_guild_id_war_id_structure_id");
+                        .HasConstraintName("fk_structure_tunnels_structures_guild_id_war_id_structure_id");
                 });
 
             modelBuilder.Entity("Custos.Server.Storage.Upload", b =>

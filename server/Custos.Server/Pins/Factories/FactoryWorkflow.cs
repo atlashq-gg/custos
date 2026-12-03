@@ -37,9 +37,8 @@ internal sealed class FactoryWorkflow(CustosDbContext db, ServerMetrics metrics)
 
     public override PinSection Section { get; } =
         new(
-            "orders is the count of orders in all queues. categories gives each production "
-                + "category with the orders in its queue, and free gives the free places in the "
-                + "queue. A factory with 0 orders is not in use. version is the factory version.",
+            "orders is the count of orders in the queues, and free the free places in the queue "
+                + "of a category.",
             "factories and mass production factories"
         );
 

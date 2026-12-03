@@ -53,28 +53,6 @@ public sealed class FieldWorkflowTests
     }
 
     [Test]
-    public void Spawns_are_the_rises_of_the_nodes_the_newest_first()
-    {
-        var start = T1;
-        List<FieldChange> history = [];
-        short[] nodes = [100, 0, 50, 0, 60, 0, 70, 0, 80, 0, 90, 0, 95];
-        foreach (var n in nodes)
-        {
-            history.Add(Change(start, start.AddMinutes(30), n));
-            start = start.AddHours(1);
-        }
-
-        var spawns = FieldWorkflow.Spawns(history);
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(spawns.Select(s => s.Nodes), Is.EqualTo(new[] { 95, 90, 80, 70, 60 }));
-            Assert.That(spawns[0].After, Is.EqualTo(T1.AddHours(11).AddMinutes(30)));
-            Assert.That(spawns[0].Before, Is.EqualTo(T1.AddHours(12)));
-        }
-    }
-
-    [Test]
     public async Task Upload_keeps_the_field_and_each_change_in_the_history()
     {
         using var factory = Factory();
@@ -91,7 +69,7 @@ public sealed class FieldWorkflowTests
         {
             Assert.That(field.Nodes, Is.Zero);
             Assert.That(field.Stored, Is.EqualTo(7500));
-            Assert.That(field.DepletedSince, Is.EqualTo(T3));
+            Assert.That(field.DepletedAt, Is.EqualTo(T3));
             Assert.That(changes.Select(c => c.ObservedAt), Is.EqualTo(new[] { T1, T3 }));
             // The same content only moves last_seen_at.
             Assert.That(changes[0].LastSeenAt, Is.EqualTo(T2));
@@ -99,7 +77,7 @@ public sealed class FieldWorkflowTests
     }
 
     [Test]
-    public async Task Find_structures_shows_the_nodes_and_the_spawn_windows()
+    public async Task Find_structures_shows_the_last_depletion_also_after_a_respawn()
     {
         using var factory = Factory();
         await UploadAsync(factory, Field(T1, 100));
@@ -109,36 +87,35 @@ public sealed class FieldWorkflowTests
 
         var (field, legend) = await FindSectionAsync(factory, "field");
 
-        var spawn = field.GetProperty("spawns").EnumerateArray().Single();
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(field.GetProperty("nodes").GetInt32(), Is.EqualTo(200));
-            Assert.That(field.GetProperty("stored").GetInt32(), Is.EqualTo(10));
-            Assert.That(field.GetProperty("capacity").GetInt32(), Is.EqualTo(7500));
-            Assert.That(Kind(field, "depleted_since"), Is.EqualTo(JsonValueKind.Undefined));
-            Assert.That(field.GetProperty("observed_at").GetDateTimeOffset(), Is.EqualTo(T4));
-            // The last sighting at 0 nodes and the first sighting after the spawn.
-            Assert.That(spawn.GetProperty("after").GetDateTimeOffset(), Is.EqualTo(T3));
-            Assert.That(spawn.GetProperty("before").GetDateTimeOffset(), Is.EqualTo(T4));
-            Assert.That(spawn.GetProperty("nodes").GetInt32(), Is.EqualTo(200));
-            Assert.That(legend, Does.StartWith("nodes gives the resource nodes"));
+            Assert.That(field.GetProperty("depleted_at").GetDateTimeOffset(), Is.EqualTo(T2));
+            Assert.That(field.EnumerateObject().Count(), Is.EqualTo(1));
+            Assert.That(legend, Does.StartWith("depleted_at is the first sighting at 0 nodes"));
         }
     }
 
-    [Test]
-    public async Task Find_structures_shows_no_nodes_for_an_oil_field()
+    /// <summary>The first sighting at 0 nodes is not a depletion, and an oil field has no
+    /// nodes.</summary>
+    [TestCase("SalvageField")]
+    [TestCase(FieldWorkflow.OilField)]
+    public async Task Find_structures_shows_no_section_without_a_depletion(string codeName)
     {
         using var factory = Factory();
-        await UploadAsync(factory, Field(T1, 0, "OilField", [("Items", "Oil", 150)]));
+        await UploadAsync(factory, Field(T1, 0, codeName));
+        await UploadAsync(factory, Field(T2, 0, codeName));
 
-        var (field, _) = await FindSectionAsync(factory, "field");
+        var root = await FindStructuresAsync(factory);
 
+        var item = root.GetProperty("items")[0];
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(Kind(field, "nodes"), Is.EqualTo(JsonValueKind.Undefined));
-            Assert.That(field.GetProperty("stored").GetInt32(), Is.EqualTo(150));
-            Assert.That(field.GetProperty("capacity").GetInt32(), Is.EqualTo(150));
-            Assert.That(Kind(field, "depleted_since"), Is.EqualTo(JsonValueKind.Undefined));
+            Assert.That(
+                item.TryGetProperty("details", out var details)
+                    && details.TryGetProperty("field", out _),
+                Is.False
+            );
+            Assert.That(root.TryGetProperty("details_legend", out _), Is.False);
         }
     }
 
@@ -281,21 +258,4 @@ public sealed class FieldWorkflowTests
 
         throw new AssertionException($"No event of the type {type}.");
     }
-
-    /// <summary>The result leaves out a member that is <c>null</c>.</summary>
-    private static JsonValueKind Kind(JsonElement section, string member) =>
-        section.TryGetProperty(member, out var value) ? value.ValueKind : JsonValueKind.Undefined;
-
-    private static FieldChange Change(DateTimeOffset observed, DateTimeOffset lastSeen, short n) =>
-        new()
-        {
-            GuildId = 1,
-            WarId = Guid.Empty,
-            StructureId = Guid.Empty,
-            ObservedAt = observed,
-            LastSeenAt = lastSeen,
-            UploadId = Guid.Empty,
-            Nodes = n,
-            Stored = 0,
-        };
 }

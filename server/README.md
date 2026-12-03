@@ -362,7 +362,7 @@ The tunnel workflow publishes `tunnel.config.changed` when a filter category or 
 
 ### Fields
 
-The field workflow publishes `field.spawned` when the resource nodes of a field go up, and `field.depleted` when they go from more than 0 to 0. An oil field has no nodes, so it gives neither event. It publishes `field.full` in each upload that is not stale while the total in the harvesters of a field is at the capacity of the field, also the first sighting and an unchanged state: full harvesters stop until a player empties them. The capacity is 150 for an oil field and 7500 for another field. The first sighting of a field gives no `field.spawned` or `field.depleted` event. The policy and the guilds are as for `stockpile.changed`.
+The field workflow publishes `field.spawned` when the resource nodes of a field go up, and `field.depleted` when they go from more than 0 to 0. An oil field has no nodes, so it gives neither event. It publishes `field.full` in each upload that is not stale while the total in the harvesters of a field is at the capacity of the field (`FieldWorkflow.Capacity`), also the first sighting and an unchanged state. The first sighting of a field gives no `field.spawned` or `field.depleted` event. The policy and the guilds are as for `stockpile.changed`.
 
 The pin changes only when a player views the field. Thus the event comes with the first upload after the change, and the change happened between `previous_seen_at` and `observed_at`.
 
@@ -409,7 +409,7 @@ An upload goes through these steps:
 To add a workflow:
 
 1. Make a folder in `Custos.Server/Pins/`.
-2. Add the entities to [Storage/Entities.cs](Custos.Server/Storage/Entities.cs), and their configuration and sets to [CustosDbContext.cs](Custos.Server/Storage/CustosDbContext.cs). All table definitions stay in `Storage/`.
+2. Add the entities to [Storage/Entities.cs](Custos.Server/Storage/Entities.cs), and their configuration and sets to [CustosDbContext.cs](Custos.Server/Storage/CustosDbContext.cs). All table definitions stay in `Storage/`. Give a table that holds a facet of a structure the prefix `structure_` ([Storage](#storage)).
 3. Add a migration. Write the partitioned history table, and its partitions for the existing wars, with SQL.
 4. Add a class that extends `PinWorkflow<TContent>`. Set `Name` and `CodeNames`, and write `Read` and `ObserveAsync`. Override `HistoryEntities`, `BeginAsync`, and `PublishAsync` when the workflow needs them. For a section in `find_structures`, override `SectionsAsync` and `Section`.
 5. Register the workflow in `Program.cs` with `AddPinWorkflow<T>()`.
@@ -419,7 +419,7 @@ To add a workflow:
 `find_structures` shows the section of each workflow in `details`, by the name of the workflow. A structure without a section has no `details`. The tool description does not name the sections, so it does not grow with each workflow:
 
 - The card of the server names each section, for example `tech`. `Section.Summary` adds a short text after the name, for example `tunnel (maintenance tunnels)`. Omit it when the name is sufficient. The server makes the card from the registered workflows when it starts. Thus the model knows the data before a call.
-- `Section.Legend` explains the members of the section. The result of `find_structures` holds `details_legend` with the legend of each section on its page only.
+- `Section.Legend` explains only what the member names cannot say. It leaves out a member that derives from an explained member, for example `source_left_now` after `source_left`, and a member that repeats in other sections, for example `version`. The result of `find_structures` holds `details_legend` with the legend of each section on its page only.
 
 ### Tech
 
@@ -468,49 +468,32 @@ The production workflow ([Pins/Facilities/](Custos.Server/Pins/Facilities/)) rea
 
 ### Fields
 
-The field workflow ([Pins/Fields/](Custos.Server/Pins/Fields/)) reads the resource fields: `SalvageField`, `SulfurField`, `CoalField`, `ComponentsField`, and `OilField` (#216). The stockpile of a field is in the stockpile workflow, as for all pins.
+The field workflow ([Pins/Fields/](Custos.Server/Pins/Fields/)) reads the resource fields (#216). The stockpile of a field is in the stockpile workflow, as for all pins.
 
-- `DetailValue` is the count of resource nodes that remain in the field. 0 is a depleted field. A fresh field does not always have the same count. An oil field always has 0.
-- The items of the public stockpile are the total in the harvesters at the field. The workflow keeps their sum as `stored`.
-- An oil field produces without nodes.
-- The harvesters of a field hold at most 150 Oil at an oil field, and 7500 at another field. Full harvesters stop.
+- `structure_fields` keeps the nodes of each field (`DetailValue`), the sum of its public stockpile as `stored`, and `depleted_at`: the first sighting at 0 nodes after a sighting with nodes. A respawn does not clear it. `structure_field_changes` keeps each change of the nodes or of `stored`.
+- The pin changes only when a player views the field. Thus a spawn or a depletion is a window between two sightings in the history.
 - The values need no index map, so the workflow has no versions.
-- The history keeps each change of the nodes or of the stored total. The pin changes only when a player views the field. Thus a spawn is a window: between the last sighting before the nodes went up, and the first sighting after. A field refills only after it is depleted, so each rise of the nodes is a spawn.
-- In `find_structures`, `details.field` holds `nodes` (not for an oil field), `stored`, `capacity`, `depleted_since` (the first sighting at 0 nodes), `observed_at`, and `spawns`: the last 5 spawns, the newest first, each with `after`, `before`, and `nodes`.
+- In `find_structures`, `details.field` holds `depleted_at`. A field without a depletion has no section.
 
 ### Factories
 
 The factory workflow ([Pins/Factories/](Custos.Server/Pins/Factories/)) reads the production queues of a Factory (`Factory`) and a Mass Production Factory (`MassProduction`) (#218). The workflow publishes no event.
 
-| Version | Code name | Categories | Queue size |
-|---|---|---|---|
-| `factory.1` | `Factory` | Small Arms, Heavy Arms, Heavy Ammunition, Utility, Supplies, Medical, Uniforms | 6 |
-| `mass_production.1` | `MassProduction` | Small Arms, Heavy Arms, Heavy Ammunition, Supplies, Uniforms, Vehicles, Structures | 25 |
-
-- `Values` holds the count of orders in the queue of each category.
-- The categories come from `ProductionCategories` of `SpecializedFactoryComponent` in the game files (`War/Content/Blueprints/Structures/BPFactory` and `BPMassProduction`), and the queue size from `MaxQueueSize` there. The Mass Production Factory adds Vehicles and Structures after its categories. The samples of #218 confirm the order.
-- A factory version gives the categories and the queue size. [FactoryVersions.cs](Custos.Server/Pins/Factories/FactoryVersions.cs) holds the versions. The rules are as for the [tech versions](#tech). Without a version, the categories show as `category 1`, `category 2`, and so on, with no free places.
-- The history keeps each change of the queues. Thus it gives the use of a factory over time.
-- In `find_structures`, `details.factory` holds `version`, `orders` (the orders in all queues), `categories` (each with `name`, `orders`, and `free`), and `observed_at`.
+- `Values` holds the count of orders in the queue of each category. A factory version gives the categories and the queue size. [FactoryVersions.cs](Custos.Server/Pins/Factories/FactoryVersions.cs) holds the versions, with their sources in the game files. The rules are as for the [tech versions](#tech). Without a version, the categories show as `category 1`, `category 2`, and so on, with no free places.
+- `structure_factory_queues` keeps the current queues, and `structure_factory_queue_changes` each change.
+- In `find_structures`, `details.factory` holds `version`, `orders`, `categories` (each with `name`, `orders`, and `free`), and `observed_at`.
 
 ### Refineries
 
-The refinery workflow ([Pins/Refineries/](Custos.Server/Pins/Refineries/)) reads the queue and the outputs of a refinery (`Refinery`) (#217). The stockpile of the refinery is in the stockpile workflow, as for all pins.
+The refinery workflow ([Pins/Refineries/](Custos.Server/Pins/Refineries/)) reads the orders and the outputs of a refinery (`Refinery`) (#217). The stockpile of the refinery is in the stockpile workflow, as for all pins. [RefineryWorkflow.cs](Custos.Server/Pins/Refineries/RefineryWorkflow.cs) describes the values of the pin.
 
-- A player has one queue at a refinery: of a squad, or personal. `RefineryOrderAccessLevel` gives it: `Squad` with a `SquadId`, or `Personal`. `RefineryOrders` holds the orders of the queue. Each order has `Index` (the recipe), `Source` (the source material that is left), `Refined` (the refined material that is ready to collect), and `Duration` (the seconds left).
-- The input of a queue is the player's own, also in a squad queue: each player can put in up to the input limit of the recipe, for example 25000 Salvage for Basic Materials. The output of a squad queue is shared by the squad, with the same limit as a personal output. The inputs of the players run in parallel. The queue produces until the output is full, and it starts again when a player collects the output.
-- `RefineryStorages` holds output slots, each with its own access level, `Index`, and `Refined`.
-- The table `refinery_queues` keeps one row for each player at each refinery, with the slots as JSON. `refinery_queue_changes` keeps each change.
-- `refinery_submissions` keeps the source material that a player put in, for each order, between two sightings of the player's queue. It is the record of the contribution of a player over the war:
-  - `estimated` is the amount that counts as the contribution. The source of the last sighting goes down in proportion to the time against its seconds left, to 0 after that time. The new source minus the rest is the estimate. Thus a refresh at 0 before a submission gives the exact amount, and a long time between two sightings counts all the new source.
-  - A queue with a full output, or an order with the same source and seconds left, stopped: it used no source.
-  - `submitted` is the rise of the source: the player put in at least this amount.
-  - The first sighting of a queue counts all its source, with no time before it (`previous_seen_at` is null).
-- A refinery version gives the recipes in the order of `Index`, with the input ratio and the limit of a personal output, from `RefinableItems` in `War/Content/Blueprints/Structures/BPRefinery` (`YieldModifier`, `MaxRefinedItemCount`). The Foxhole wiki gives the same values. A squad output has the same limit (the Maintainer; the wiki says "double the capacity" with no unit). The input limit of a player is the ratio times the output limit. [RefineryVersions.cs](Custos.Server/Pins/Refineries/RefineryVersions.cs) holds the versions. The rules are as for the [tech versions](#tech).
-- In `find_structures`, `details.refinery` shows what is active now, for the caller of the tool. It does not show the queue or the submissions of each player: the tables keep them for statistics later.
-  - `mine`: the active orders of the caller, of a squad or personal. Each has `recipe`, the material names, `source_left` (at the caller's last upload), `source_left_now` (an estimate now), `source_limit`, `seconds_left`, and `estimated_finish_at`. Not there when the caller has no active order.
-  - `outputs`: each squad output at the refinery, and the personal output of the caller. Each has `access`, `squad_id`, `observed_at` (the last upload of the output), and `slots`. Each slot is one recipe, with the material names, `pending` (the input of all players at their last uploads), `pending_now`, `refined` (the output at the last upload), `refined_now`, `limit`, `full`, and `full_now`.
-  - The estimates now run the inputs in parallel from the last uploads, each at its own rate (its source in its seconds). The output grows by the source used divided by the ratio, and a full output stops all inputs.
+- `structure_refinery_queues` keeps one row for each player at each refinery, with the slots as JSON. `structure_refinery_queue_changes` keeps each change.
+- `structure_refinery_submissions` keeps the source material that a player put in, for each order, between two sightings of the player's queue. The table is for statistics of the contributions later; no tool reads it now.
+  - `estimated` is the contribution: the new source minus the rest of the source of the last sighting, which goes down with the time against its seconds left.
+  - `submitted` is the rise of the source, the lower limit.
+  - The first sighting of a queue counts all its source, with no `previous_seen_at`.
+- A refinery version gives the recipes in the order of `Index`, with the ratio and the output limit. [RefineryVersions.cs](Custos.Server/Pins/Refineries/RefineryVersions.cs) holds the versions, with their sources in the game files. The rules are as for the [tech versions](#tech).
+- In `find_structures`, `details.refinery` shows what is active now, for the caller of the tool: `mine` (the active orders of the caller) and `outputs` (each squad output, and the personal output of the caller). [RefineryEstimates.cs](Custos.Server/Pins/Refineries/RefineryEstimates.cs) gives the estimates now. The section does not show the queue or the submissions of each player.
 
 ## Storage
 
@@ -521,7 +504,8 @@ The server keeps the parsed data in PostgreSQL. It applies its migrations when i
 - `stockpile_targets` and `target_templates` hold the target entries as `jsonb` ([Stockpile targets](#stockpile-targets)). `stockpile_targets` has no foreign key to `stockpiles`, because the stockpile can be a record of another guild. A unique index on `lower(name)` keeps a template name unique in one guild. The history is in `stockpile_target_changes`, with one partition for each war, and in `target_template_changes`, without partitions, because a template stays across wars.
 - `structures` has `generated_label` and `label` ([Structure labels](#structure-labels)). A unique index on `lower(coalesce(label, generated_label))` keeps the label that shows unique in one guild and one war.
 - `map_regions`, `map_places`, and `map_items` hold the map data of each region for each war. They are reference data, as `wars` is.
-- The current state is in `structures`, `stockpiles`, and `stockpile_entries`. The history is in `structure_changes` and `stockpile_changes`. The tech of a structure is in `structure_tech` and `structure_tech_changes` ([Tech](#tech)). The settings of a tunnel are in `tunnels` and `tunnel_changes` ([Tunnels](#tunnels-1)). The production of a facility is in `facilities` and `facility_changes` ([Production](#production)). The history keeps a change, not a sighting: for equal content, the server only moves `last_seen_at`. Data that is not newer than the last sighting changes nothing.
+- The current state is in `structures`, `stockpiles`, and `stockpile_entries`. The history is in `structure_changes` and `stockpile_changes`. The history keeps a change, not a sighting: for equal content, the server only moves `last_seen_at`. Data that is not newer than the last sighting changes nothing.
+- A table that holds a facet of a structure has the prefix `structure_`, and its history table ends in `_changes`: `structure_tech` ([Tech](#tech)), `structure_tunnels` ([Tunnels](#tunnels-1)), `structure_facilities` ([Production](#production)), `structure_fields` ([Fields](#fields-1)), `structure_factory_queues` ([Factories](#factories)), and `structure_refinery_queues` with `structure_refinery_submissions` ([Refineries](#refineries-1)).
 - The ID of a structure is a UUID version 5 of the shard, the war, the region, and the coordinates as exact float32. The ID of a stockpile is a UUID version 5 of the structure and the name. Thus each guild calculates the same IDs ([EntityIds.cs](Custos.Server/Storage/EntityIds.cs)).
 - The server keeps a public stockpile only when it has entries, or when the server already knows it.
 - The server ignores a pinned item with `LastUpdated` before the start of the war.
