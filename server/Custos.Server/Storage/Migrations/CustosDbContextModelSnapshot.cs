@@ -957,6 +957,10 @@ namespace Custos.Server.Storage.Migrations
                         .HasColumnType("smallint")
                         .HasColumnName("range");
 
+                    b.Property<int?>("Supplies")
+                        .HasColumnType("integer")
+                        .HasColumnName("supplies");
+
                     b.Property<string>("Version")
                         .HasColumnType("text")
                         .HasColumnName("version");
@@ -996,6 +1000,10 @@ namespace Custos.Server.Storage.Migrations
                     b.Property<short>("Range")
                         .HasColumnType("smallint")
                         .HasColumnName("range");
+
+                    b.Property<int?>("Supplies")
+                        .HasColumnType("integer")
+                        .HasColumnName("supplies");
 
                     b.Property<Guid>("UploadId")
                         .HasColumnType("uuid")

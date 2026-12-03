@@ -275,6 +275,10 @@ public sealed class Tunnel
     /// <summary><c>AltDetailValue</c> as in the file: the range in centimetres.</summary>
     public required short Range { get; set; }
 
+    /// <summary>The Maintenance Supplies in the public stockpile (issue #228). <c>null</c> for a
+    /// row from before the column.</summary>
+    public int? Supplies { get; set; }
+
     public required DateTimeOffset ObservedAt { get; set; }
     public required DateTimeOffset LastSeenAt { get; set; }
     public required byte[] ContentHash { get; set; }
@@ -293,6 +297,9 @@ public sealed class TunnelChange
     public string? Version { get; init; }
     public required short FilterMask { get; init; }
     public required short Range { get; init; }
+
+    /// <summary>See <see cref="Tunnel.Supplies"/>.</summary>
+    public int? Supplies { get; init; }
 }
 
 /// <summary>Current state. One row for each production facility (<see

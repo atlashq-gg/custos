@@ -1,6 +1,8 @@
 using System.Globalization;
+using System.Text.Json.Nodes;
 using Custos.Server.Events;
 using Custos.Server.MapData;
+using Custos.Server.Pins.Stockpiles;
 using Custos.Server.Storage;
 using Custos.Server.Telemetry;
 using Microsoft.EntityFrameworkCore;
@@ -10,14 +12,16 @@ namespace Custos.Server.Pins.Tunnels;
 /// <summary>The raw settings of a maintenance tunnel.</summary>
 /// <param name="FilterMask"><c>DetailValue</c>: a set bit is a category that is on.</param>
 /// <param name="Range"><c>AltDetailValue</c>: the range in centimetres.</param>
-internal sealed record TunnelContent(short FilterMask, short Range);
+/// <param name="Supplies">The Maintenance Supplies in the public stockpile.</param>
+internal sealed record TunnelContent(short FilterMask, short Range, int Supplies);
 
 /// <summary>The section <c>tunnel</c> in <c>find_structures</c>.</summary>
 internal sealed record TunnelSection(
     string? Version,
     decimal RangeM,
     IReadOnlyList<string> FiltersOn,
-    IReadOnlyList<string> FiltersOff
+    IReadOnlyList<string> FiltersOff,
+    int? Supplies
 );
 
 internal sealed record TunnelConfigChange(
@@ -61,6 +65,9 @@ internal sealed class TunnelWorkflow(
 {
     public const string Type = "tunnel.config.changed";
 
+    /// <summary>The code name of the Maintenance Supplies that a tunnel uses.</summary>
+    public const string Supplies = "MaintenanceSupplies";
+
     private readonly List<TunnelConfigChange> _changes = [];
     private Dictionary<Guid, Tunnel> _current = [];
     private int _war;
@@ -71,7 +78,8 @@ internal sealed class TunnelWorkflow(
         new(
             "range_m is the range in metres. filters_on gives the categories of structures that "
                 + "the tunnel maintains, and filters_off the categories that it does not maintain. "
-                + "version is the tunnel version of the structure.",
+                + "supplies is the Maintenance Supplies in the tunnel. version is the tunnel "
+                + "version of the structure.",
             "maintenance tunnels"
         );
 
@@ -85,7 +93,13 @@ internal sealed class TunnelWorkflow(
         item.Details.ContainsKey("DetailValue")
             ? new TunnelContent(
                 (short)PinJson.Value<int>(item.Details, "DetailValue"),
-                (short)PinJson.Value<int>(item.Details, "AltDetailValue")
+                (short)PinJson.Value<int>(item.Details, "AltDetailValue"),
+                item.Details[StockpileWorkflow.StockpileInfo] is JsonObject info
+                    ? StockpileReader
+                        .Entries(info)
+                        .Where(e => e.Category == "item" && e.CodeName == Supplies)
+                        .Sum(e => e.Quantity)
+                    : 0
             )
             : null;
 
@@ -118,7 +132,9 @@ internal sealed class TunnelWorkflow(
         var version = TunnelVersions.Select(item.CodeName, _war);
         if (version is null)
             metrics.UnknownVersion(Name);
-        var hash = Observations.Hash($"{version?.Id}\n{content.FilterMask}\n{content.Range}");
+        var hash = Observations.Hash(
+            $"{version?.Id}\n{content.FilterMask}\n{content.Range}\n{content.Supplies}"
+        );
         var current = _current.GetValueOrDefault(structureId);
 
         switch (Observations.Compare(current?.LastSeenAt, current?.ContentHash, seenAt, hash))
@@ -152,6 +168,7 @@ internal sealed class TunnelWorkflow(
                     Version = version?.Id,
                     FilterMask = content.FilterMask,
                     Range = content.Range,
+                    Supplies = content.Supplies,
                     ObservedAt = seenAt,
                     LastSeenAt = seenAt,
                     ContentHash = hash,
@@ -161,7 +178,11 @@ internal sealed class TunnelWorkflow(
         else
         {
             // Only the settings of the same version compare. The first sighting gives no event.
-            var before = new TunnelContent(current.FilterMask, current.Range);
+            var before = new TunnelContent(
+                current.FilterMask,
+                current.Range,
+                current.Supplies ?? 0
+            );
             if (
                 current.Version == version?.Id
                 && (FiltersChanged(version, before, content) || before.Range != content.Range)
@@ -170,6 +191,7 @@ internal sealed class TunnelWorkflow(
             current.Version = version?.Id;
             current.FilterMask = content.FilterMask;
             current.Range = content.Range;
+            current.Supplies = content.Supplies;
             current.ObservedAt = current.LastSeenAt = seenAt;
             current.ContentHash = hash;
         }
@@ -186,6 +208,7 @@ internal sealed class TunnelWorkflow(
                 Version = version?.Id,
                 FilterMask = content.FilterMask,
                 Range = content.Range,
+                Supplies = content.Supplies,
             }
         );
     }
@@ -228,7 +251,7 @@ internal sealed class TunnelWorkflow(
                 object (t) =>
                 {
                     var (on, off) = Filters(TunnelVersions.Find(t.Version), t.FilterMask);
-                    return new TunnelSection(t.Version, Metres(t.Range), on, off);
+                    return new TunnelSection(t.Version, Metres(t.Range), on, off, t.Supplies);
                 }
             );
     }

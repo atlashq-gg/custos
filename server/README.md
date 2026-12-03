@@ -431,7 +431,8 @@ The tunnel workflow ([Pins/Tunnels/](Custos.Server/Pins/Tunnels/)) reads the set
 - `DetailValue` is the filter mask. A set bit is a category that the tunnel maintains. Bit 0 is the first category in the order of the game, and bit 8 is the ninth. The categories are Defenses, Bunkers, General, Facilities, Mines, Power, Liquid, Foundations, and Shippables. Bits 9 to 15 are always set and carry no setting. A new tunnel has all categories on (`-1`).
 - `AltDetailValue` is the range in centimetres, 0 to 10000. The range has no steps of whole metres.
 - A tunnel version gives the category of each bit, for example `tunnel.1`. [TunnelVersions.cs](Custos.Server/Pins/Tunnels/TunnelVersions.cs) holds the versions. The rules are as for the [tech versions](#tech). The server stores the raw values with the ID of the version, and reads a row with its own version.
-- In `find_structures`, `details.tunnel` holds `version`, `range_m`, `filters_on`, and `filters_off`.
+- The workflow also keeps the Maintenance Supplies (`MaintenanceSupplies`) of the public stockpile as `supplies`, so the history gives the use of supplies over time (#228). A change of the supplies gives a history row but no event. A row from before the column has no supplies.
+- In `find_structures`, `details.tunnel` holds `version`, `range_m`, `filters_on`, `filters_off`, and `supplies`.
 
 ### Production
 
