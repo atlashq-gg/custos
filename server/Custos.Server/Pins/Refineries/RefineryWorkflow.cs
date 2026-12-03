@@ -1,9 +1,9 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Custos.Server.Catalog;
-using Custos.Server.Discord;
 using Custos.Server.Events;
 using Custos.Server.MapData;
+using Custos.Server.Mcp;
 using Custos.Server.Storage;
 using Custos.Server.Telemetry;
 using Microsoft.EntityFrameworkCore;
@@ -36,43 +36,53 @@ internal sealed record RefinerySlot(
 internal sealed record RefineryContent(int? SquadId, IReadOnlyList<RefinerySlot> Slots);
 
 /// <summary>The section <c>refinery</c> in <c>find_structures</c>.</summary>
-internal sealed record RefinerySection(IReadOnlyList<RefineryQueueSection> Queues);
+/// <param name="Mine">The active orders of the caller, or <c>null</c>.</param>
+/// <param name="Outputs">Each squad output, and the personal output of the caller.</param>
+internal sealed record RefinerySection(
+    RefineryMine? Mine,
+    IReadOnlyList<RefineryOutputSection> Outputs
+);
 
-internal sealed record RefineryQueueSection(
-    string? UserId,
-    string? UserName,
+internal sealed record RefineryMine(
     string Access,
     int? SquadId,
-    string? Version,
     DateTimeOffset ObservedAt,
-    IReadOnlyList<RefinerySlotSection> Slots,
-    IReadOnlyList<RefinerySubmitted> Submitted
+    IReadOnlyList<RefineryOrderSection> Orders
 );
 
-/// <summary>The source material that a player put in a refinery during the war, at
-/// least.</summary>
-internal sealed record RefinerySubmitted(
-    string? SourceCodeName,
-    string? SourceName,
-    int Amount,
-    int Estimated
-);
-
-internal sealed record RefinerySlotSection(
-    string Kind,
-    string Access,
+internal sealed record RefineryOrderSection(
     int Recipe,
     string? SourceCodeName,
     string? SourceName,
-    int? SourceLeft,
-    int? SourceLimit,
     string? RefinedCodeName,
     string? RefinedName,
+    int SourceLeft,
+    int SourceLeftNow,
+    int? SourceLimit,
+    int SecondsLeft,
+    DateTimeOffset EstimatedFinishAt
+);
+
+internal sealed record RefineryOutputSection(
+    string Access,
+    int? SquadId,
+    DateTimeOffset ObservedAt,
+    IReadOnlyList<RefineryOutputSlot> Slots
+);
+
+internal sealed record RefineryOutputSlot(
+    int Recipe,
+    string? SourceCodeName,
+    string? SourceName,
+    string? RefinedCodeName,
+    string? RefinedName,
+    int Pending,
+    int PendingNow,
     int Refined,
+    int RefinedNow,
     int? Limit,
     bool Full,
-    int? SecondsLeft,
-    DateTimeOffset? EstimatedFinishAt
+    bool FullNow
 );
 
 /// <summary>An output slot at its limit.</summary>
@@ -118,7 +128,8 @@ internal sealed class RefineryWorkflow(
     CustosDbContext db,
     ServerMetrics metrics,
     GameCatalog catalog,
-    MemberNames? names = null,
+    TimeProvider time,
+    McpCallContext? call = null,
     EventAudience? audience = null,
     EventPublisher? publisher = null
 ) : PinWorkflow<RefineryContent>
@@ -139,16 +150,14 @@ internal sealed class RefineryWorkflow(
 
     public override PinSection Section { get; } =
         new(
-            "queues gives the queue of each player (user_id, user_name) that uploaded the "
-                + "refinery: of a squad (access squad, squad_id) or personal. An order slot has "
-                + "source_left (the source material of the player that is left), source_limit "
-                + "(the most that one player can put in), and seconds_left. refined is the "
-                + "refined material that is ready to collect: for a squad, the shared output of "
-                + "the squad. limit is the most that the slot holds. A full slot stops the queue "
-                + "until a player collects the output. estimated_finish_at is observed_at plus "
-                + "seconds_left. submitted gives the source material that the player put in this "
-                + "refinery during the war: amount at least, and estimated when the queue ran "
-                + "without a stop. version is the refinery version.",
+            "mine gives the active orders of the caller: source_left is the source that the "
+                + "caller's last upload showed, and source_left_now an estimate now. source_limit "
+                + "is the most that one player can put in. outputs gives each squad output and the "
+                + "personal output of the caller. observed_at is the last upload of the output. "
+                + "For each recipe, pending is the input of all its players at their last uploads, "
+                + "and refined the output that the last upload showed; pending_now and "
+                + "refined_now are estimates now. The inputs run in parallel, and a full output "
+                + "(refined at limit) stops them until a player collects it.",
             "refinery queues and outputs"
         );
 
@@ -339,74 +348,17 @@ internal sealed class RefineryWorkflow(
         )
             .Where(r => keys.Contains((r.GuildId, r.StructureId)))
             .ToList();
-
-        var submitted = (
-            await db
-                .RefinerySubmissions.AsNoTracking()
-                .Where(r =>
-                    r.WarId == warId && guilds.Contains(r.GuildId) && ids.Contains(r.StructureId)
-                )
-                .GroupBy(r => new
-                {
-                    r.GuildId,
-                    r.StructureId,
-                    r.UserId,
-                    r.SourceCodeName,
-                })
-                .Select(g => new
-                {
-                    g.Key,
-                    Amount = g.Sum(r => r.Submitted),
-                    Estimated = g.Sum(r => r.Estimated),
-                })
-                .ToListAsync(cancellationToken)
-        ).ToLookup(
-            s => (s.Key.GuildId, s.Key.StructureId, s.Key.UserId),
-            s => new RefinerySubmitted(
-                s.Key.SourceCodeName,
-                s.Key.SourceCodeName is null ? null : catalog.DisplayName(s.Key.SourceCodeName),
-                s.Amount,
-                s.Estimated
-            )
-        );
-
-        Dictionary<(long, long), string?> userNames = [];
-        foreach (var guild in names is null ? [] : rows.GroupBy(r => r.GuildId))
-        {
-            var found = await names!.GetAsync(
-                (ulong)guild.Key,
-                guild.Where(r => r.DiscordUserId is not null).Select(r => (ulong)r.DiscordUserId!),
-                cancellationToken
-            );
-            foreach (var (user, name) in found)
-                userNames[(guild.Key, (long)user)] = name;
-        }
+        var caller = (long?)call?.CallerId;
+        var now = time.GetUtcNow();
 
         return rows.GroupBy(r => r.StructureId)
-            .ToDictionary(
-                g => g.Key,
-                object (g) =>
-                    new RefinerySection([
-                        .. g.OrderBy(r => r.SquadId is null)
-                            .ThenBy(r => r.SquadId)
-                            .ThenByDescending(r => r.ObservedAt)
-                            .Select(r =>
-                                ToSection(
-                                    r,
-                                    r.DiscordUserId is { } user
-                                        ? userNames.GetValueOrDefault((r.GuildId, user))
-                                        : null,
-                                    [.. submitted[(r.GuildId, r.StructureId, r.UserId)]]
-                                )
-                            ),
-                    ])
-            );
+            .ToDictionary(g => g.Key, object (g) => ToSection([.. g], caller, now));
     }
 
     /// <summary>The most that a slot holds, or <c>null</c> for a recipe that the version does
     /// not know.</summary>
-    internal static int? Limit(RefineryVersion? version, int recipe, bool squad) =>
-        version?.Recipe(recipe)?.Limit * (squad ? RefineryVersion.SquadFactor : 1);
+    internal static int? Limit(RefineryVersion? version, int recipe) =>
+        version?.Recipe(recipe)?.Limit;
 
     /// <summary>
     /// The source material that the player put in each order since the last sighting. <see
@@ -467,7 +419,7 @@ internal sealed class RefineryWorkflow(
         if (earlier?.Source is not > 0)
             return 0;
         var stopped =
-            earlier.Refined >= Limit(version, earlier.Recipe, earlier.SquadId is not null)
+            earlier.Refined >= Limit(version, earlier.Recipe)
             || (earlier.Source == order.Source && earlier.Seconds == order.Seconds);
         if (stopped)
             return earlier.Source.Value;
@@ -496,7 +448,7 @@ internal sealed class RefineryWorkflow(
         foreach (var slot in content.Slots)
             if (
                 version.Recipe(slot.Recipe) is { } recipe
-                && Limit(version, slot.Recipe, slot.SquadId is not null) is { } limit
+                && Limit(version, slot.Recipe) is { } limit
                 && slot.Refined >= limit
             )
                 _full.Add(
@@ -513,49 +465,116 @@ internal sealed class RefineryWorkflow(
             ? PinJson.Value<int>(access, "SquadId")
             : null;
 
-    /// <summary>The slots in the version of the row, never in the newest version.</summary>
-    private RefineryQueueSection ToSection(
+    /// <summary>
+    /// The section of one refinery. Each squad output takes the refined material of the newest
+    /// upload of its players, and the inputs of all its players. The personal output is the
+    /// caller's only: a player sees no personal slot of another player. The rows are read with
+    /// their own versions.
+    /// </summary>
+    private RefinerySection ToSection(
+        IReadOnlyList<RefineryQueue> rows,
+        long? caller,
+        DateTimeOffset now
+    )
+    {
+        var mine = caller is null ? null : rows.FirstOrDefault(r => r.DiscordUserId == caller);
+        var slots = rows.SelectMany(row => Slots(row.Slots).Select(slot => (Row: row, Slot: slot)))
+            .Where(p => p.Slot.SquadId is not null || p.Row == mine)
+            .ToList();
+
+        List<RefineryOutputSection> outputs = [];
+        Dictionary<(int? SquadId, int Recipe, RefineryQueue Row), int> left = [];
+        foreach (var output in slots.GroupBy(p => p.Slot.SquadId))
+        {
+            var at = output.Max(p => p.Row.LastSeenAt);
+            List<RefineryOutputSlot> recipes = [];
+            foreach (var recipe in output.GroupBy(p => p.Slot.Recipe).OrderBy(g => g.Key))
+            {
+                var newest = recipe.MaxBy(p => p.Row.LastSeenAt);
+                var version = RefineryVersions.Find(newest.Row.Version);
+                var known = version?.Recipe(recipe.Key);
+                var limit = Limit(version, recipe.Key);
+                var refined = recipe.Where(p => p.Row == newest.Row).Max(p => p.Slot.Refined);
+                var orders = recipe
+                    .Where(p => p.Slot.Kind == "order" && p.Slot.Source > 0)
+                    .ToList();
+                var estimate = RefineryEstimates.Estimate(
+                    [
+                        .. orders.Select(p => new RefineryInput(
+                            p.Slot.Source!.Value,
+                            p.Slot.Seconds ?? 0,
+                            p.Row.LastSeenAt
+                        )),
+                    ],
+                    refined,
+                    newest.Row.LastSeenAt,
+                    known?.Ratio ?? 1,
+                    limit,
+                    now
+                );
+                for (var n = 0; n < orders.Count; n++)
+                    left[(output.Key, recipe.Key, orders[n].Row)] = estimate.Left[n];
+                recipes.Add(
+                    new RefineryOutputSlot(
+                        recipe.Key,
+                        known?.Source,
+                        known is null ? null : catalog.DisplayName(known.Source),
+                        known?.Refined,
+                        known is null ? null : catalog.DisplayName(known.Refined),
+                        orders.Sum(p => p.Slot.Source!.Value),
+                        estimate.Pending,
+                        refined,
+                        estimate.Refined,
+                        limit,
+                        refined >= limit,
+                        estimate.Refined >= limit
+                    )
+                );
+            }
+
+            outputs.Add(new RefineryOutputSection(Access(output.Key), output.Key, at, recipes));
+        }
+
+        return new RefinerySection(
+            mine is null ? null : Mine(mine, left),
+            [.. outputs.OrderBy(o => o.SquadId is null).ThenBy(o => o.SquadId)]
+        );
+    }
+
+    /// <summary>The orders of the caller with source left now, or <c>null</c> when it has
+    /// none.</summary>
+    private RefineryMine? Mine(
         RefineryQueue row,
-        string? userName,
-        IReadOnlyList<RefinerySubmitted> submitted
+        IReadOnlyDictionary<(int? SquadId, int Recipe, RefineryQueue Row), int> left
     )
     {
         var version = RefineryVersions.Find(row.Version);
-        return new RefineryQueueSection(
-            row.DiscordUserId?.ToString(),
-            userName,
-            Access(row.SquadId),
-            row.SquadId,
-            row.Version,
-            row.ObservedAt,
-            [
-                .. Slots(row.Slots)
-                    .Select(slot =>
-                    {
-                        var recipe = version?.Recipe(slot.Recipe);
-                        var limit = Limit(version, slot.Recipe, slot.SquadId is not null);
-                        return new RefinerySlotSection(
-                            slot.Kind,
-                            Access(slot.SquadId),
-                            slot.Recipe,
-                            recipe?.Source,
-                            recipe is null ? null : catalog.DisplayName(recipe.Source),
-                            slot.Source,
-                            slot.Kind == "order" ? recipe?.SourceLimit : null,
-                            recipe?.Refined,
-                            recipe is null ? null : catalog.DisplayName(recipe.Refined),
-                            slot.Refined,
-                            limit,
-                            slot.Refined >= limit,
-                            slot.Seconds,
-                            slot.Seconds is > 0
-                                ? row.ObservedAt.AddSeconds(slot.Seconds.Value)
-                                : null
-                        );
-                    }),
-            ],
-            submitted
-        );
+        List<RefineryOrderSection> orders =
+        [
+            .. Slots(row.Slots)
+                .Where(s => s.Kind == "order" && s.Source > 0)
+                .Select(s => (Slot: s, Now: left.GetValueOrDefault((s.SquadId, s.Recipe, row))))
+                .Where(p => p.Now > 0)
+                .Select(p =>
+                {
+                    var known = version?.Recipe(p.Slot.Recipe);
+                    return new RefineryOrderSection(
+                        p.Slot.Recipe,
+                        known?.Source,
+                        known is null ? null : catalog.DisplayName(known.Source),
+                        known?.Refined,
+                        known is null ? null : catalog.DisplayName(known.Refined),
+                        p.Slot.Source!.Value,
+                        p.Now,
+                        known?.SourceLimit,
+                        p.Slot.Seconds ?? 0,
+                        row.LastSeenAt.AddSeconds(p.Slot.Seconds ?? 0)
+                    );
+                }),
+        ];
+        return orders.Count == 0
+            ? null
+            : new RefineryMine(Access(row.SquadId), row.SquadId, row.LastSeenAt, orders);
     }
 
     private void Publish(Upload upload, Audience found, EventReader reader, RefineryFull full)

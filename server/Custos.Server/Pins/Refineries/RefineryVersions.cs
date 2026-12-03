@@ -5,8 +5,8 @@ namespace Custos.Server.Pins.Refineries;
 /// <param name="Refined">The code name of the refined material.</param>
 /// <param name="Ratio">The source material for one refined material (1 /
 /// <c>YieldModifier</c>).</param>
-/// <param name="Limit">The most that a personal output holds (<c>MaxRefinedItemCount</c>). A
-/// squad output holds double.</param>
+/// <param name="Limit">The most that an output holds (<c>MaxRefinedItemCount</c>), personal or
+/// squad: for example 12500 Basic Materials.</param>
 internal sealed record RefineryRecipe(string Source, string Refined, int Ratio, int Limit)
 {
     /// <summary>The most source material that one player can put in a queue, also in a squad
@@ -26,10 +26,6 @@ internal sealed record RefineryVersion(
     IReadOnlyList<RefineryRecipe> Recipes
 ) : IPinVersion
 {
-    /// <summary>A squad output holds double the limit of a personal output (Foxhole
-    /// wiki).</summary>
-    public const int SquadFactor = 2;
-
     public RefineryRecipe? Recipe(int index) =>
         index >= 0 && index < Recipes.Count ? Recipes[index] : null;
 }
