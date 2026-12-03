@@ -333,6 +333,39 @@ public sealed class FacilityChange
     public required short Modification { get; init; }
 }
 
+/// <summary>Current state. The production queues of one factory (<see
+/// cref="Pins.Factories.FactoryWorkflow"/>).</summary>
+public sealed class FactoryQueues
+{
+    public required long GuildId { get; init; }
+    public required Guid WarId { get; init; }
+    public required Guid StructureId { get; init; }
+
+    /// <summary>The ID of the factory version, or <c>null</c> when no version matched.</summary>
+    public string? Version { get; set; }
+
+    /// <summary><c>Values</c>: the count of orders in the queue of each category.</summary>
+    public required short[] Orders { get; set; }
+
+    public required DateTimeOffset ObservedAt { get; set; }
+    public required DateTimeOffset LastSeenAt { get; set; }
+    public required byte[] ContentHash { get; set; }
+}
+
+/// <summary>History. One row for each change of the queues of a factory. One partition for each
+/// war.</summary>
+public sealed class FactoryQueuesChange
+{
+    public required long GuildId { get; init; }
+    public required Guid WarId { get; init; }
+    public required Guid StructureId { get; init; }
+    public required DateTimeOffset ObservedAt { get; init; }
+    public required DateTimeOffset LastSeenAt { get; set; }
+    public required Guid UploadId { get; init; }
+    public string? Version { get; init; }
+    public required short[] Orders { get; init; }
+}
+
 /// <summary>Current state. One row for each resource field (<see
 /// cref="Pins.Fields.FieldWorkflow"/>).</summary>
 public sealed class Field

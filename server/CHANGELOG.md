@@ -4,6 +4,7 @@
 
 - Tech: the Server also keeps the tech of the Safe Houses (`GarrisonStation`), with the item names of the tech tree of the game ([Tech](README.md#tech), [#225](https://github.com/atlashq-gg/custos/issues/225)).
 - Fields: the Server keeps the resource nodes of each resource field and the total in its harvesters, with the history of each change ([Fields](README.md#fields-1), [#216](https://github.com/atlashq-gg/custos/issues/216)). The tables are `fields` and `field_changes`. `find_structures` shows the field in `details.field`, with the last spawns. The events `field.spawned` (kind `alert`) and `field.depleted` report a spawn and a depletion ([Fields](README.md#fields)).
+- Factories: the Server keeps the count of orders in each production queue of a Factory and a Mass Production Factory, with the history of each change ([Factories](README.md#factories), [#218](https://github.com/atlashq-gg/custos/issues/218)). The tables are `factory_queues` and `factory_queue_changes`. `find_structures` shows the queues in `details.factory`, with the free places of each queue.
 
 ## 0.4.0-alpha.2
 
