@@ -86,6 +86,20 @@ public sealed class GameCatalogTests
     public void Filter_matches_the_code_name_or_the_display_name(string filter, string[] codes) =>
         Assert.That(Catalog.Match(filter), Is.EquivalentTo(codes));
 
+    /// <summary>An alias matches only as a full name, also when the catalog does not have the
+    /// item. An item can have more than one alias.</summary>
+    [TestCase("bmats", new[] { "Cloth" })]
+    [TestCase("bmat", new[] { "Cloth" })]
+    [TestCase("igni", new[] { "ATRPGLightC" })]
+    [TestCase("bigni", new[] { "ATRPGShortC" })]
+    [TestCase("EMATS", new[] { "Explosive" })]
+    [TestCase("hemats", new[] { "HeavyExplosive" })]
+    [TestCase("shirts", new[] { "SoldierSupplies" })]
+    [TestCase("msupps", new[] { "MaintenanceSupplies" })]
+    [TestCase("mats", new string[0])]
+    public void Filter_matches_an_alias(string filter, string[] codes) =>
+        Assert.That(Catalog.Match(filter), Is.EquivalentTo(codes));
+
     [Test]
     public void Missing_file_gives_the_empty_catalog() =>
         Assert.That(GameCatalog.Load("/nonexistent/catalog.json").Count, Is.Zero);

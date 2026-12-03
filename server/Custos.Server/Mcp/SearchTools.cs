@@ -117,13 +117,13 @@ public sealed class SearchTools(
         "The stockpiles that hold an item, with the quantities. One row for each item in each "
             + "stockpile, and one total for each item. A row with crated true counts crates: "
             + "crate_size is the number in one crate, and pallet_size is the number in one "
-            + "pallet. Filters: items (code name or name), "
+            + "pallet. Filters: items (code name, name, or alias such as bmats), "
             + "stockpiles (ID, part of a name, or public), structures (ID or part of a label), "
             + "and structure_categories. war is a war number, and the default is the current war."
     )]
     public Task<CallToolResult> FindItems(
         [Description("The ID of the Discord guild.")] string guild_id,
-        [Description("Item code names or names.")] string[]? items = null,
+        [Description("Item code names, names, or aliases such as bmats.")] string[]? items = null,
         [Description("Stockpile IDs, parts of stockpile names, or public.")]
             string[]? stockpiles = null,
         [Description("Structure IDs or parts of labels.")] string[]? structures = null,
@@ -187,8 +187,8 @@ public sealed class SearchTools(
         "The structures, with their labels, places, stockpiles, and items. One row for each "
             + "structure. An item with crated true counts crates: crate_size is the number in one "
             + "crate, and pallet_size is the number in one pallet. Filters: structures (ID or part "
-            + "of a label), structure_categories, "
-            + "items (code name or name), and stockpiles (ID, part of a name, or public). war is a "
+            + "of a label), structure_categories, items (code name, name, or alias such as "
+            + "bmats), and stockpiles (ID, part of a name, or public). war is a "
             + "war number, and the default is the current war. details holds more data of some "
             + "structures, by kind, and details_legend in the result explains each kind."
     )]
@@ -196,7 +196,7 @@ public sealed class SearchTools(
         [Description("The ID of the Discord guild.")] string guild_id,
         [Description("Structure IDs or parts of labels.")] string[]? structures = null,
         [Description("Structure categories.")] string[]? structure_categories = null,
-        [Description("Item code names or names.")] string[]? items = null,
+        [Description("Item code names, names, or aliases such as bmats.")] string[]? items = null,
         [Description("Stockpile IDs, parts of stockpile names, or public.")]
             string[]? stockpiles = null,
         [Description("A war number.")] int? war = null,

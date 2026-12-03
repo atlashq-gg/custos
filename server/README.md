@@ -266,7 +266,7 @@ The leaderboard ranks the members of a guild by their points, as an incentive to
 The search tools take the argument `guild_id`, and the filters `items`, `stockpiles`, `structures`, and `structure_categories`.
 
 - Each filter is a list. A row matches when it matches one value of each list that the call gives. A filter that matches nothing gives an empty list, not a refusal.
-- `items` matches the code name or the display name of the [catalog](catalog/README.md), without regard to case. A code name without a catalog entry matches too.
+- `items` matches a part of the code name or of the display name of the [catalog](catalog/README.md), or a full alias, without regard to case. A code name without a catalog entry matches too.
 - `stockpiles` takes a stockpile ID, a part of a name, or `public`. `structures` takes a structure ID or a part of a label. `structure_categories` matches the category of the catalog or the code name.
 - `war` is a war number. The default is the current war.
 - `limit` is 50 by default and 200 at most. `total` gives the number of all rows, and `next_cursor` gets the next page.
