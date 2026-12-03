@@ -333,6 +333,45 @@ public sealed class FacilityChange
     public required short Modification { get; init; }
 }
 
+/// <summary>Current state. One row for each resource field (<see
+/// cref="Pins.Fields.FieldWorkflow"/>).</summary>
+public sealed class Field
+{
+    public required long GuildId { get; init; }
+    public required Guid WarId { get; init; }
+    public required Guid StructureId { get; init; }
+
+    /// <summary><c>DetailValue</c>: the resource nodes that remain. 0 is a depleted field, and an
+    /// oil field always has 0.</summary>
+    public required short Nodes { get; set; }
+
+    /// <summary>The total in the harvesters at the field: the items of the public
+    /// stockpile.</summary>
+    public required int Stored { get; set; }
+
+    /// <summary>The first sighting at 0 nodes after a sighting with nodes, or the first sighting
+    /// of a depleted field. <c>null</c> when the field has nodes, and for an oil field.</summary>
+    public DateTimeOffset? DepletedSince { get; set; }
+
+    public required DateTimeOffset ObservedAt { get; set; }
+    public required DateTimeOffset LastSeenAt { get; set; }
+    public required byte[] ContentHash { get; set; }
+}
+
+/// <summary>History. One row for each change of a resource field. One partition for each
+/// war.</summary>
+public sealed class FieldChange
+{
+    public required long GuildId { get; init; }
+    public required Guid WarId { get; init; }
+    public required Guid StructureId { get; init; }
+    public required DateTimeOffset ObservedAt { get; init; }
+    public required DateTimeOffset LastSeenAt { get; set; }
+    public required Guid UploadId { get; init; }
+    public required short Nodes { get; init; }
+    public required int Stored { get; init; }
+}
+
 /// <summary>
 /// Current state. The targets of a guild for one stockpile in one war (<see
 /// cref="StockpileTargets"/>). The stockpile can be a record of a guild that shares with this

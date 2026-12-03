@@ -190,7 +190,7 @@ public sealed class McpEndpointTests
                     McpSetup.Card
                         + " find_structures gives more data of some structures in details: "
                         + "tech, tunnel (maintenance tunnels), production (assembly stations "
-                        + "and dry docks)."
+                        + "and dry docks), field (resource fields)."
                 )
             );
             Assert.That(client.ServerInfo?.Title, Is.EqualTo("Custos"));
