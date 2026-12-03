@@ -46,6 +46,10 @@ A vehicle or a structure has a crate size only when the MPF can produce it. The 
 - A number in the wiki wins: `CrateCapacity` of the recipe, or `crate_amount` of the vehicle table. `MediumTankC` has 5, and the Maintainer confirmed it.
 - A vehicle or a structure that the MPF cannot produce has no crate size, also when its wiki size is shippable. Examples are the aircraft, and the structures that a Small Assembly Station makes. `shippable_size` and `construction_type` of the wiki do not decide.
 
+## Aliases
+
+Players have other names for some entries, also slang, for example `bmats` for Basic Materials (#207). The wiki does not have them, so they are not in `catalog.json`. [GameCatalog.Aliases.cs](../Custos.Server/Catalog/GameCatalog.Aliases.cs) holds them, by code name, and an entry can have more than one. The `items` filter of the search tools matches an alias only as a full name, so that `emats` does not match `hemats`. To add an alias, add it to the list of the code name, and add a test case to `GameCatalogTests`.
+
 ## Update
 
 Run the script after a game update. It needs `curl`, `jq`, and access to the wiki. Change the date in [LICENSE.md](LICENSE.md) in the same commit.
