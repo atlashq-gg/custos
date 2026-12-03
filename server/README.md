@@ -400,6 +400,7 @@ The tech workflow ([Pins/Tech/](Custos.Server/Pins/Tech/)) reads `Values` of eac
 | `forward_base.1` | `ForwardBase1` | Encampment | 3 |
 | `relic_base.1` | `RelicBase1` to `RelicBase3` | Relic bases | 4 |
 | `town_base.1` | `TownBase1` to `TownBase3` | Town bases | 6 |
+| `garrison_station.1` | `GarrisonStation` | Safe Houses | 5 |
 
 - A tech version gives the names of the items in the order of `Values`. The order comes from `Items` of the tech tree of the game (`War/Content/Blueprints/TechTree/BP*TechTree`). [TechVersions.cs](Custos.Server/Pins/Tech/TechVersions.cs) holds the versions.
 - The server stores the progress by index, with the ID of the version. It reads a row with the version of the row, never with the newest version. Thus old rows stay readable after a game update changes the tech.

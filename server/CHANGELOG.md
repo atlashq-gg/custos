@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Tech: the Server also keeps the tech of the Safe Houses (`GarrisonStation`), with the item names of the tech tree of the game ([Tech](README.md#tech), [#225](https://github.com/atlashq-gg/custos/issues/225)).
+
 ## 0.4.0-alpha.2
 
 A pre-release, with the production of the assembly stations and dry docks, the tech of more structures, the uploads of Warden players, the names of the users in the tools, the message kind `alert` for the level events, and the metrics of the Discord interactions.

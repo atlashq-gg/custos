@@ -88,6 +88,19 @@ internal static class TechVersions
                 "Fortifications",
             ]
         ),
+        // BPGarrisonStationTechTree: the garrisons, then the Safe House modifications.
+        new(
+            "garrison_station.1",
+            new HashSet<string>(StringComparer.Ordinal) { "GarrisonStation" },
+            0,
+            [
+                "Provisional Garrison",
+                "Small Garrison",
+                "Large Garrison",
+                "Radio Station",
+                "Artillery Shelter",
+            ]
+        ),
     ];
 
     /// <summary>The code names of all versions.</summary>
