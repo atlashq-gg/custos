@@ -77,13 +77,12 @@ public sealed class FieldWorkflowTests
     }
 
     [Test]
-    public async Task Find_structures_shows_the_last_depletion_also_after_a_respawn()
+    public async Task Find_structures_shows_the_depletion_until_a_respawn()
     {
         using var factory = Factory();
         await UploadAsync(factory, Field(T1, 100));
         await UploadAsync(factory, Field(T2, 0));
         await UploadAsync(factory, Field(T3, 0, stored: 10));
-        await UploadAsync(factory, Field(T4, 200, stored: 10));
 
         var (field, legend) = await FindSectionAsync(factory, "field");
 
@@ -93,6 +92,10 @@ public sealed class FieldWorkflowTests
             Assert.That(field.EnumerateObject().Count(), Is.EqualTo(1));
             Assert.That(legend, Does.StartWith("depleted_at is the first sighting at 0 nodes"));
         }
+
+        await UploadAsync(factory, Field(T4, 200, stored: 10));
+
+        await AssertNoSectionAsync(factory);
     }
 
     /// <summary>The first sighting at 0 nodes is not a depletion, and an oil field has no
@@ -105,18 +108,7 @@ public sealed class FieldWorkflowTests
         await UploadAsync(factory, Field(T1, 0, codeName));
         await UploadAsync(factory, Field(T2, 0, codeName));
 
-        var root = await FindStructuresAsync(factory);
-
-        var item = root.GetProperty("items")[0];
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(
-                item.TryGetProperty("details", out var details)
-                    && details.TryGetProperty("field", out _),
-                Is.False
-            );
-            Assert.That(root.TryGetProperty("details_legend", out _), Is.False);
-        }
+        await AssertNoSectionAsync(factory);
     }
 
     [Test]
@@ -257,5 +249,21 @@ public sealed class FieldWorkflowTests
         }
 
         throw new AssertionException($"No event of the type {type}.");
+    }
+
+    private static async Task AssertNoSectionAsync(CustosFactory factory)
+    {
+        var root = await FindStructuresAsync(factory);
+
+        var item = root.GetProperty("items")[0];
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(
+                item.TryGetProperty("details", out var details)
+                    && details.TryGetProperty("field", out _),
+                Is.False
+            );
+            Assert.That(root.TryGetProperty("details_legend", out _), Is.False);
+        }
     }
 }

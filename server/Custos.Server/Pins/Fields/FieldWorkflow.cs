@@ -14,8 +14,8 @@ namespace Custos.Server.Pins.Fields;
 /// stockpile.</param>
 internal sealed record FieldContent(short Nodes, int Stored);
 
-/// <summary>The section <c>field</c> in <c>find_structures</c>: only for a field with a
-/// depletion (<see cref="Field.DepletedAt"/>).</summary>
+/// <summary>The section <c>field</c> in <c>find_structures</c>: only for a depleted field
+/// (<see cref="Field.DepletedAt"/>).</summary>
 internal sealed record FieldSection(DateTimeOffset DepletedAt);
 
 /// <summary>A change of a field that gives an event. <see cref="Before"/> and <see
@@ -80,8 +80,7 @@ internal sealed class FieldWorkflow(
 
     public override PinSection Section { get; } =
         new(
-            "depleted_at is the first sighting at 0 nodes after a sighting with nodes. A respawn "
-                + "does not clear it.",
+            "depleted_at is the first sighting at 0 nodes after a sighting with nodes.",
             "resource fields"
         );
 
@@ -203,6 +202,8 @@ internal sealed class FieldWorkflow(
                 : null;
             if (type == DepletedType)
                 current.DepletedAt = seenAt;
+            else if (type == SpawnedType)
+                current.DepletedAt = null;
             if (type is not null)
                 _changes.Add(
                     new FieldEvent(
