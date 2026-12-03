@@ -10,8 +10,10 @@ using Microsoft.EntityFrameworkCore;
 namespace Custos.Server.Pins.Tunnels;
 
 /// <summary>The raw settings of a maintenance tunnel.</summary>
-/// <param name="FilterMask"><c>DetailValue</c>: a set bit is a category that is on.</param>
-/// <param name="Range"><c>AltDetailValue</c>: the range in centimetres.</param>
+/// <param name="FilterMask"><c>DetailValue</c>: a set bit is a category that is on. Bits 9 to 15
+/// are always set, so a new tunnel with all categories on has <c>-1</c>.</param>
+/// <param name="Range"><c>AltDetailValue</c>: the range in centimetres, 0 to 10000, with no steps
+/// of whole metres.</param>
 /// <param name="Supplies">The Maintenance Supplies in the public stockpile.</param>
 internal sealed record TunnelContent(short FilterMask, short Range, int Supplies);
 
