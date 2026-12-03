@@ -56,6 +56,8 @@ The AppImage also runs without the script: make it executable with `chmod +x`, a
 4. Start Custos from the Start menu. At the first start, Custos writes the configuration file `%APPDATA%\custos\config.toml` with the default values and the paths of the user.
 5. Use **Sign in** in the tray menu.
 
+To update Custos, quit it, and start the installer of the new release. The installer finds the installed Custos: select **Uninstall before installing**. To remove Custos, select **Uninstall** for Custos in the list of installed apps of the Windows settings. The configuration, the message log, and the tokens stay.
+
 ## Configuration
 
 The file is `~/.config/custos/config.toml` on Linux, and `%APPDATA%\custos\config.toml` on Windows. Custos applies each change of the file at once, without a restart. If the file is not valid, Custos shows the error and keeps the last valid configuration. A new `service_url` starts the engine again, because the tokens belong to the service. Each key is optional. On Linux:
