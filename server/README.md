@@ -284,7 +284,7 @@ The development realm has the optional client scopes `custos:read` and `custos:w
 
 ## Events
 
-An upload can change a stockpile, unlock a tech item, change the settings of a maintenance tunnel, or show a resource field that spawned or is depleted. For each such change, the server publishes an event to the event broker. The contract is [optio/docs/producers.md](../optio/docs/producers.md), and the decision is [ADR 0007](../docs/adr/0007-a-broker-carries-domain-events.md).
+An upload can change a stockpile, unlock a tech item, change the settings of a maintenance tunnel, or show a resource field that spawned, is depleted, or is full. For each such change, the server publishes an event to the event broker. The contract is [optio/docs/producers.md](../optio/docs/producers.md), and the decision is [ADR 0007](../docs/adr/0007-a-broker-carries-domain-events.md).
 
 - Without `ConnectionStrings:events`, the server publishes no events.
 - The server publishes after the commit of the upload, with the JetStream publish of NATS. The subject is `events.custos.<guild>.<type>`, for example `events.custos.<guild>.stockpile.changed`.
@@ -362,17 +362,18 @@ The tunnel workflow publishes `tunnel.config.changed` when a filter category or 
 
 ### Fields
 
-The field workflow publishes `field.spawned` when the resource nodes of a field go up, and `field.depleted` when they go from more than 0 to 0. The first sighting of a field gives no event. An oil field has no nodes, so it gives neither event. The policy and the guilds are as for `stockpile.changed`.
+The field workflow publishes `field.spawned` when the resource nodes of a field go up, and `field.depleted` when they go from more than 0 to 0. An oil field has no nodes, so it gives neither event. It publishes `field.full` when the total in the harvesters of a field reaches the capacity of the field: full harvesters stop. The capacity is 150 for an oil field and 7500 for another field. The first sighting of a field gives no event. The policy and the guilds are as for `stockpile.changed`.
 
 The pin changes only when a player views the field. Thus the event comes with the first upload after the change, and the change happened between `previous_seen_at` and `observed_at`.
 
 | Member | Content |
 |---|---|
-| `message.text` | The label and the change, for example `Fort Barley Salvage Field: field spawned (174 nodes)` or `Fort Barley Salvage Field: field depleted`. |
-| `message.reference` | `field:<structure ID>`, for both types. Thus a new event of the field replaces its message in Custos. |
-| `message.kind` | `alert` for `field.spawned`. `field.depleted` has no kind. |
+| `message.text` | The label and the change, for example `Fort Barley Salvage Field: field spawned (174 nodes)`, `Fort Barley Salvage Field: field depleted`, or `Fort Barley Oil Field: storage full (150)`. |
+| `message.reference` | `field:<structure ID>`, for all three types. Thus a new event of the field replaces its message in Custos. |
+| `message.kind` | `alert` for `field.spawned` and `field.full`. `field.depleted` has no kind. |
 | `guild_id`, `origin_guild`, `structure_id`, `structure_label`, `war`, `observed_at` | As for `stockpile.changed`. |
 | `nodes`, `previous_nodes` | The nodes after and before the change. |
+| `stored`, `previous_stored` | The total in the harvesters after and before the change. |
 | `previous_seen_at` | The last sighting of the field before the change. |
 
 ## Pin workflows
@@ -455,9 +456,11 @@ The field workflow ([Pins/Fields/](Custos.Server/Pins/Fields/)) reads the resour
 
 - `DetailValue` is the count of resource nodes that remain in the field. 0 is a depleted field. A fresh field does not always have the same count. An oil field always has 0.
 - The items of the public stockpile are the total in the harvesters at the field. The workflow keeps their sum as `stored`.
+- An oil field produces without nodes.
+- The harvesters of a field hold at most 150 Oil at an oil field, and 7500 at another field. Full harvesters stop.
 - The values need no index map, so the workflow has no versions.
 - The history keeps each change of the nodes or of the stored total. The pin changes only when a player views the field. Thus a spawn is a window: between the last sighting before the nodes went up, and the first sighting after. A field refills only after it is depleted, so each rise of the nodes is a spawn.
-- In `find_structures`, `details.field` holds `nodes` (not for an oil field), `stored`, `depleted_since` (the first sighting at 0 nodes), `observed_at`, and `spawns`: the last 5 spawns, the newest first, each with `after`, `before`, and `nodes`.
+- In `find_structures`, `details.field` holds `nodes` (not for an oil field), `stored`, `capacity`, `depleted_since` (the first sighting at 0 nodes), `observed_at`, and `spawns`: the last 5 spawns, the newest first, each with `after`, `before`, and `nodes`.
 
 ### Factories
 
