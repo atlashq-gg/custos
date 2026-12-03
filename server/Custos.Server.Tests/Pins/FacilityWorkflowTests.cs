@@ -134,7 +134,7 @@ public sealed class FacilityWorkflowTests
                 production.GetProperty("estimated_finish_at").GetDateTimeOffset(),
                 Is.EqualTo(T1.AddSeconds(28080))
             );
-            Assert.That(legend, Does.StartWith("code_name and name give the item"));
+            Assert.That(legend, Does.StartWith("code_name, name, and item_id give the item"));
         }
     }
 

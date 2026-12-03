@@ -50,12 +50,10 @@ internal sealed class FacilityWorkflow(CustosDbContext db, GameCatalog catalog)
 
     public override PinSection Section { get; } =
         new(
-            "code_name and name give the item that the facility builds, and progress its progress "
-                + "in percent. idle is true when the facility builds nothing. item_id is the ID of "
-                + "the item in the game; without code_name, the item is not known. "
-                + "estimated_finish_at is observed_at plus the rest of the build time: a build "
-                + "stops without materials or power, so it can finish later. modification is the "
-                + "modification that adds items to the facility. version is the facility version.",
+            "code_name, name, and item_id give the item that the facility builds; without "
+                + "code_name, the item is not known. progress is in percent. estimated_finish_at "
+                + "assumes that the build does not stop, but a build stops without materials or "
+                + "power.",
             "assembly stations and dry docks"
         );
 

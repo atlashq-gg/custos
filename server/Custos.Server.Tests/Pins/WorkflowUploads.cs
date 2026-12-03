@@ -41,6 +41,16 @@ internal static class WorkflowUploads
         string workflow
     )
     {
+        var root = await FindStructuresAsync(factory);
+        return (
+            root.GetProperty("items")[0].GetProperty("details").GetProperty(workflow),
+            root.GetProperty("details_legend").GetProperty(workflow).GetString()
+        );
+    }
+
+    /// <summary>The result of <c>find_structures</c> for the guild.</summary>
+    public static async Task<JsonElement> FindStructuresAsync(CustosFactory factory)
+    {
         using var http = factory.CreateMcpClient(User.ToString());
         await using var client = await ConnectAsync(http);
         var result = await client.CallToolAsync(
@@ -48,10 +58,6 @@ internal static class WorkflowUploads
             new Dictionary<string, object?> { ["guild_id"] = Guild.ToString() }
         );
         Assert.That(result.IsError, Is.Not.True, Text(result));
-        var root = JsonDocument.Parse(Text(result)).RootElement.Clone();
-        return (
-            root.GetProperty("items")[0].GetProperty("details").GetProperty(workflow),
-            root.GetProperty("details_legend").GetProperty(workflow).GetString()
-        );
+        return JsonDocument.Parse(Text(result)).RootElement.Clone();
     }
 }

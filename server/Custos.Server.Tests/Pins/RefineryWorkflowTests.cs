@@ -74,9 +74,9 @@ public sealed class RefineryWorkflowTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(RefineryWorkflow.Limit(version, recipe), Is.EqualTo(limit));
+            Assert.That(RefineryWorkflow.OutputLimit(version, recipe), Is.EqualTo(limit));
             Assert.That(version!.Recipe(recipe)!.SourceLimit, Is.EqualTo(sourceLimit));
-            Assert.That(RefineryWorkflow.Limit(version, 10), Is.Null);
+            Assert.That(RefineryWorkflow.OutputLimit(version, 10), Is.Null);
         }
     }
 
@@ -251,14 +251,14 @@ public sealed class RefineryWorkflowTests
             Assert.That(salvage.GetProperty("refined").GetInt32(), Is.EqualTo(147));
             // 210 Salvage at 2 for 1 gives 105 Basic Materials.
             Assert.That(salvage.GetProperty("refined_now").GetInt32(), Is.EqualTo(252));
-            Assert.That(salvage.GetProperty("limit").GetInt32(), Is.EqualTo(12500));
+            Assert.That(salvage.GetProperty("output_limit").GetInt32(), Is.EqualTo(12500));
             Assert.That(salvage.GetProperty("full_now").GetBoolean(), Is.False);
             Assert.That(powder.GetProperty("pending").GetInt32(), Is.EqualTo(795));
             Assert.That(powder.GetProperty("refined_now").GetInt32(), Is.GreaterThan(41));
             // The personal output of the caller: its two empty slots.
             Assert.That(outputs[1].GetProperty("access").GetString(), Is.EqualTo("personal"));
             Assert.That(outputs[1].GetProperty("slots").GetArrayLength(), Is.EqualTo(2));
-            Assert.That(legend, Does.StartWith("mine gives the active orders of the caller"));
+            Assert.That(legend, Does.StartWith("mine gives the active orders of the caller,"));
         }
     }
 

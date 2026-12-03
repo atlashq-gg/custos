@@ -97,7 +97,7 @@ public sealed class TunnelWorkflowTests
                 Is.EqualTo(new[] { "Foundations", "Shippables" })
             );
             Assert.That(tunnel.GetProperty("filters_off").GetArrayLength(), Is.EqualTo(7));
-            Assert.That(legend, Does.StartWith("range_m is the range in metres."));
+            Assert.That(legend, Does.StartWith("filters_on gives the categories"));
         }
     }
 

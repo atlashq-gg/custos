@@ -80,7 +80,7 @@ internal sealed record RefineryOutputSlot(
     int PendingNow,
     int Refined,
     int RefinedNow,
-    int? Limit,
+    int? OutputLimit,
     bool Full,
     bool FullNow
 );
@@ -150,14 +150,12 @@ internal sealed class RefineryWorkflow(
 
     public override PinSection Section { get; } =
         new(
-            "mine gives the active orders of the caller: source_left is the source that the "
-                + "caller's last upload showed, and source_left_now an estimate now. source_limit "
-                + "is the most that one player can put in. outputs gives each squad output and the "
-                + "personal output of the caller. observed_at is the last upload of the output. "
-                + "For each recipe, pending is the input of all its players at their last uploads, "
-                + "and refined the output that the last upload showed; pending_now and "
-                + "refined_now are estimates now. The inputs run in parallel, and a full output "
-                + "(refined at limit) stops them until a player collects it.",
+            "mine gives the active orders of the caller, and outputs each squad output and the "
+                + "caller's personal output. source_left is at the caller's last upload, and "
+                + "source_limit the most that one player can put in. pending is the input of all "
+                + "players at their last uploads, and refined the output at the last upload. A "
+                + "member that ends in _now is an estimate now: the inputs run in parallel, and a "
+                + "full output stops them until a player collects it.",
             "refinery queues and outputs"
         );
 
@@ -357,8 +355,8 @@ internal sealed class RefineryWorkflow(
 
     /// <summary>The most that a slot holds, or <c>null</c> for a recipe that the version does
     /// not know.</summary>
-    internal static int? Limit(RefineryVersion? version, int recipe) =>
-        version?.Recipe(recipe)?.Limit;
+    internal static int? OutputLimit(RefineryVersion? version, int recipe) =>
+        version?.Recipe(recipe)?.OutputLimit;
 
     /// <summary>
     /// The source material that the player put in each order since the last sighting. <see
@@ -419,7 +417,7 @@ internal sealed class RefineryWorkflow(
         if (earlier?.Source is not > 0)
             return 0;
         var stopped =
-            earlier.Refined >= Limit(version, earlier.Recipe)
+            earlier.Refined >= OutputLimit(version, earlier.Recipe)
             || (earlier.Source == order.Source && earlier.Seconds == order.Seconds);
         if (stopped)
             return earlier.Source.Value;
@@ -448,7 +446,7 @@ internal sealed class RefineryWorkflow(
         foreach (var slot in content.Slots)
             if (
                 version.Recipe(slot.Recipe) is { } recipe
-                && Limit(version, slot.Recipe) is { } limit
+                && OutputLimit(version, slot.Recipe) is { } limit
                 && slot.Refined >= limit
             )
                 _full.Add(
@@ -493,7 +491,7 @@ internal sealed class RefineryWorkflow(
                 var newest = recipe.MaxBy(p => p.Row.LastSeenAt);
                 var version = RefineryVersions.Find(newest.Row.Version);
                 var known = version?.Recipe(recipe.Key);
-                var limit = Limit(version, recipe.Key);
+                var limit = known?.OutputLimit;
                 var refined = recipe.Where(p => p.Row == newest.Row).Max(p => p.Slot.Refined);
                 var orders = recipe
                     .Where(p => p.Slot.Kind == "order" && p.Slot.Source > 0)

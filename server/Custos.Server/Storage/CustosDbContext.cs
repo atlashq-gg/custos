@@ -243,7 +243,7 @@ public sealed class CustosDbContext(DbContextOptions<CustosDbContext> options) :
 
         model.Entity<Tunnel>(e =>
         {
-            e.ToTable("tunnels");
+            e.ToTable("structure_tunnels");
             e.HasKey(t => new
             {
                 t.GuildId,
@@ -264,7 +264,7 @@ public sealed class CustosDbContext(DbContextOptions<CustosDbContext> options) :
         // No foreign keys, so that the server can drop the partition of a war alone.
         model.Entity<TunnelChange>(e =>
         {
-            e.ToTable("tunnel_changes");
+            e.ToTable("structure_tunnel_changes");
             e.HasKey(t => new
             {
                 t.GuildId,
@@ -276,7 +276,7 @@ public sealed class CustosDbContext(DbContextOptions<CustosDbContext> options) :
 
         model.Entity<Facility>(e =>
         {
-            e.ToTable("facilities");
+            e.ToTable("structure_facilities");
             e.HasKey(f => new
             {
                 f.GuildId,
@@ -297,7 +297,7 @@ public sealed class CustosDbContext(DbContextOptions<CustosDbContext> options) :
         // No foreign keys, so that the server can drop the partition of a war alone.
         model.Entity<FacilityChange>(e =>
         {
-            e.ToTable("facility_changes");
+            e.ToTable("structure_facility_changes");
             e.HasKey(f => new
             {
                 f.GuildId,
@@ -309,13 +309,14 @@ public sealed class CustosDbContext(DbContextOptions<CustosDbContext> options) :
 
         model.Entity<FactoryQueues>(e =>
         {
-            e.ToTable("factory_queues");
+            e.ToTable("structure_factory_queues");
             e.HasKey(f => new
             {
                 f.GuildId,
                 f.WarId,
                 f.StructureId,
             });
+            // The name of the convention is longer than the 63 bytes of PostgreSQL.
             e.HasOne<Structure>()
                 .WithMany()
                 .HasForeignKey(f => new
@@ -324,13 +325,14 @@ public sealed class CustosDbContext(DbContextOptions<CustosDbContext> options) :
                     f.WarId,
                     f.StructureId,
                 })
+                .HasConstraintName("fk_structure_factory_queues_structures")
                 .OnDelete(DeleteBehavior.NoAction);
         });
 
         // No foreign keys, so that the server can drop the partition of a war alone.
         model.Entity<FactoryQueuesChange>(e =>
         {
-            e.ToTable("factory_queue_changes");
+            e.ToTable("structure_factory_queue_changes");
             e.HasKey(f => new
             {
                 f.GuildId,
@@ -342,7 +344,7 @@ public sealed class CustosDbContext(DbContextOptions<CustosDbContext> options) :
 
         model.Entity<RefineryQueue>(e =>
         {
-            e.ToTable("refinery_queues");
+            e.ToTable("structure_refinery_queues");
             e.HasKey(r => new
             {
                 r.GuildId,
@@ -351,6 +353,7 @@ public sealed class CustosDbContext(DbContextOptions<CustosDbContext> options) :
                 r.UserId,
             });
             e.Property(r => r.Slots).HasColumnType("jsonb");
+            // The name of the convention is longer than the 63 bytes of PostgreSQL.
             e.HasOne<Structure>()
                 .WithMany()
                 .HasForeignKey(r => new
@@ -359,13 +362,14 @@ public sealed class CustosDbContext(DbContextOptions<CustosDbContext> options) :
                     r.WarId,
                     r.StructureId,
                 })
+                .HasConstraintName("fk_structure_refinery_queues_structures")
                 .OnDelete(DeleteBehavior.NoAction);
         });
 
         // No foreign keys, so that the server can drop the partition of a war alone.
         model.Entity<RefineryQueueChange>(e =>
         {
-            e.ToTable("refinery_queue_changes");
+            e.ToTable("structure_refinery_queue_changes");
             e.HasKey(r => new
             {
                 r.GuildId,
@@ -380,7 +384,7 @@ public sealed class CustosDbContext(DbContextOptions<CustosDbContext> options) :
         // No foreign keys, so that the server can drop the partition of a war alone.
         model.Entity<RefinerySubmission>(e =>
         {
-            e.ToTable("refinery_submissions");
+            e.ToTable("structure_refinery_submissions");
             e.HasKey(r => new
             {
                 r.GuildId,
@@ -394,7 +398,7 @@ public sealed class CustosDbContext(DbContextOptions<CustosDbContext> options) :
 
         model.Entity<Field>(e =>
         {
-            e.ToTable("fields");
+            e.ToTable("structure_fields");
             e.HasKey(f => new
             {
                 f.GuildId,
@@ -415,7 +419,7 @@ public sealed class CustosDbContext(DbContextOptions<CustosDbContext> options) :
         // No foreign keys, so that the server can drop the partition of a war alone.
         model.Entity<FieldChange>(e =>
         {
-            e.ToTable("field_changes");
+            e.ToTable("structure_field_changes");
             e.HasKey(f => new
             {
                 f.GuildId,

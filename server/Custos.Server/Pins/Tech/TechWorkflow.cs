@@ -61,9 +61,8 @@ internal sealed class TechWorkflow(
 
     public override PinSection Section { get; } =
         new(
-            "items gives the progress of each tech item in percent, and 100 is unlocked. An item "
-                + "that is not in items is locked (0 %). version is the tech version of the "
-                + "structure."
+            "progress is in percent, and 100 is unlocked. An item that is not in items is locked "
+                + "(0 %)."
         );
 
     public override IReadOnlySet<string> CodeNames => TechVersions.CodeNames;

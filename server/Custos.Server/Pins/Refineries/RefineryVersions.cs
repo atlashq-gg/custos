@@ -5,13 +5,13 @@ namespace Custos.Server.Pins.Refineries;
 /// <param name="Refined">The code name of the refined material.</param>
 /// <param name="Ratio">The source material for one refined material (1 /
 /// <c>YieldModifier</c>).</param>
-/// <param name="Limit">The most that an output holds (<c>MaxRefinedItemCount</c>), personal or
-/// squad: for example 12500 Basic Materials.</param>
-internal sealed record RefineryRecipe(string Source, string Refined, int Ratio, int Limit)
+/// <param name="OutputLimit">The most that an output holds (<c>MaxRefinedItemCount</c>),
+/// personal or squad: for example 12500 Basic Materials.</param>
+internal sealed record RefineryRecipe(string Source, string Refined, int Ratio, int OutputLimit)
 {
     /// <summary>The most source material that one player can put in a queue, also in a squad
     /// queue: for example 25000 Salvage for Basic Materials.</summary>
-    public int SourceLimit => Ratio * Limit;
+    public int SourceLimit => Ratio * OutputLimit;
 }
 
 /// <summary>One version of the recipes of a refinery (<see cref="IPinVersion"/>).</summary>
