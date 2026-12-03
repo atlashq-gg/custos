@@ -31,7 +31,7 @@ export default defineConfig({
 					label: 'Start here',
 					items: [
 						{ label: 'With Optio', link: '/start/optio/' },
-						{ label: "With your regiment's service", link: '/start/your-service/' },
+						{ label: "With another backend", link: '/start/your-service/' },
 					],
 				},
 				{
