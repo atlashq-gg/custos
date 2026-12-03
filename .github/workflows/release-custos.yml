@@ -3,8 +3,10 @@ name: release-custos
 # A tag custos-X.Y.Z builds the AppImage, the installer script, and the Windows installer. It attests
 # the three files and attaches them to a GitHub release. The description of the release is the
 # section of the version in custos/CHANGELOG.md. A tag with a pre-release part, for example
-# custos-0.3.0-alpha.1, makes a pre-release, which is not the latest release. A pull request that changes the packages builds and
-# tests them, with no attestation and no release.
+# custos-0.3.0-alpha.1, makes a pre-release, which is not the latest release. Each tag builds the
+# MSIX package, and a tag with no pre-release part submits it to the Microsoft Store
+# (docs/adr/0010-custos-for-windows-through-the-microsoft-store.md). A pull request that changes the
+# packages builds and tests them, with no attestation, no release, and no submission.
 on:
   push:
     tags: ["custos-[0-9]+.[0-9]+.[0-9]+", "custos-[0-9]+.[0-9]+.[0-9]+-*"]
@@ -37,6 +39,7 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       version: ${{ steps.version.outputs.version }}
+      msix_version: ${{ steps.version.outputs.msix_version }}
     steps:
       - uses: actions/checkout@v7
 
@@ -49,6 +52,10 @@ jobs:
             exit 1
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
+          # The Store refuses 0 in the first part of the version, and reserves the fourth part, which
+          # must be 0. Thus X.Y.Z becomes (X+1).Y.Z.0. A pre-release gets the version of its release.
+          IFS=. read -r major minor patch <<< "${version%%-*}"
+          echo "msix_version=$((major + 1)).$minor.$patch.0" >> "$GITHUB_OUTPUT"
 
       # A missing section in custos/CHANGELOG.md stops the release before the build.
       - name: Make sure that the changelog has the version
@@ -114,10 +121,12 @@ jobs:
           path: ${{ env.APPIMAGE }}
           if-no-files-found: error
 
-  nsis:
+  windows:
     needs: version
     runs-on: windows-latest
     timeout-minutes: 45
+    env:
+      MSIX: Custos_${{ needs.version.outputs.version }}_x64.msix
     steps:
       - uses: actions/checkout@v7
 
@@ -140,9 +149,31 @@ jobs:
           path: custos/target/release/bundle/nsis/Custos_${{ needs.version.outputs.version }}_x64-setup.exe
           if-no-files-found: error
 
+      # The identity comes from Partner Center. Without the variables, for example in the pull
+      # request of a fork, the package gets a test identity, which the Store refuses.
+      - name: Build the MSIX package
+        env:
+          IDENTITY_NAME: ${{ vars.MSSTORE_IDENTITY_NAME || 'Custos.Test' }}
+          PUBLISHER: ${{ vars.MSSTORE_PUBLISHER || 'CN=Custos Test' }}
+          PUBLISHER_DISPLAY_NAME: ${{ vars.MSSTORE_PUBLISHER_DISPLAY_NAME || 'Custos Test' }}
+        run: >-
+          custos/packaging/msix/build.ps1 -Version ${{ needs.version.outputs.msix_version }}
+          -Executable custos/target/release/custos.exe -Output "$env:MSIX"
+          -IdentityName "$env:IDENTITY_NAME" -Publisher "$env:PUBLISHER"
+          -PublisherDisplayName "$env:PUBLISHER_DISPLAY_NAME"
+
+      - name: Test the MSIX package
+        run: custos/packaging/msix/test.ps1 -Package "$env:MSIX"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: msix
+          path: ${{ env.MSIX }}
+          if-no-files-found: error
+
   release:
     if: github.ref_type == 'tag'
-    needs: [version, appimage, nsis]
+    needs: [version, appimage, windows]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -153,9 +184,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # Microsoft signs the MSIX package in the Store. This release holds only the other files.
       - uses: actions/download-artifact@v8
         with:
           path: dist
+          pattern: "{appimage,nsis}"
           merge-multiple: true
 
       # The script then downloads this AppImage and examines its digest.
@@ -186,3 +219,45 @@ jobs:
           files: dist/*
           prerelease: ${{ contains(env.VERSION, '-') }}
           make_latest: ${{ !contains(env.VERSION, '-') }}
+
+  # Only a release goes to the Store, not a pre-release. The Store accepts an update only after the
+  # first submission in Partner Center. The CLI needs a Microsoft Entra app with access to Partner
+  # Center. The environment holds its secrets.
+  store:
+    if: github.ref_type == 'tag' && !contains(needs.version.outputs.version, '-')
+    needs: [version, release]
+    runs-on: ubuntu-24.04
+    environment: microsoft-store
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      PRODUCT_ID: ${{ vars.MSSTORE_PRODUCT_ID }}
+    steps:
+      - name: Make sure that the Store variables are set
+        env:
+          IDENTITY_NAME: ${{ vars.MSSTORE_IDENTITY_NAME }}
+        run: |
+          if [ -z "$IDENTITY_NAME" ] || [ -z "$PRODUCT_ID" ]; then
+            echo "Set MSSTORE_IDENTITY_NAME and MSSTORE_PRODUCT_ID."
+            exit 1
+          fi
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: msix
+          path: msix
+
+      - uses: microsoft/microsoft-store-apppublisher@v1.1
+
+      - name: Configure the Store CLI
+        env:
+          TENANT_ID: ${{ secrets.MSSTORE_TENANT_ID }}
+          SELLER_ID: ${{ secrets.MSSTORE_SELLER_ID }}
+          CLIENT_ID: ${{ secrets.MSSTORE_CLIENT_ID }}
+          CLIENT_SECRET: ${{ secrets.MSSTORE_CLIENT_SECRET }}
+        run: >-
+          msstore reconfigure --tenantId "$TENANT_ID" --sellerId "$SELLER_ID"
+          --clientId "$CLIENT_ID" --clientSecret "$CLIENT_SECRET"
+
+      - name: Submit the MSIX package
+        run: >-
+          msstore publish msix --inputFile "msix/Custos_${VERSION}_x64.msix" --appId "$PRODUCT_ID"

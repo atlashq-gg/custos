@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- CI builds an MSIX package for Windows and submits it to the Microsoft Store, which signs it. Only a release goes to the Store, not a pre-release. The GitHub release keeps the Windows installer, which is not signed.
+
 ## 0.4.0-alpha.2
 
 A pre-release, with the history of the prompt: it keeps the earlier questions with their answers, and it scrolls also with a small line limit.
