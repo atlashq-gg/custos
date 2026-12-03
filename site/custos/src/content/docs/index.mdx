@@ -4,7 +4,7 @@ description: The stockpile report that writes itself.
 template: splash
 hero:
   title: The stockpile report that writes itself.
-  tagline: Custos sends the map data of Foxhole to the service of your regiment while you play. It shows the answers above the game.
+  tagline: Custos records Foxhole map data while you play.
   actions:
     - text: Download Custos
       link: /download/
@@ -14,7 +14,7 @@ hero:
       variant: minimal
 heroNotes:
   - For Windows, and for Linux.
-  - Reads save files only. No code in the game. Open source. For the two factions. <a href="/guides/safety/">Is Custos safe?</a>
+  - Open source. For both factions. <a href="/guides/safety/">Is Custos safe?</a>
 heroFigure:
   overlay:
     - Uploaded 120kB
@@ -22,19 +22,17 @@ heroFigure:
     - { text: Rifle crates +20 (40), more: true }
     - { text: Basic Materials -400 (0), more: true }
     - { text: '[Ctrl+Alt+K] for input. See /help.', tone: input }
-  caption: '[SCREENSHOT PLACEHOLDER: The game with the overlay in a corner. Three or four green lines of stockpile events.]'
+  # caption: '[SCREENSHOT PLACEHOLDER: The game with the overlay in a corner. Three or four green lines of stockpile events.]'
 ---
 
 import { Section, Results, Result, ArrowLink, Links, LinkRows, LinkRow } from 'site-theme/components';
 
 <Section title="While you play" id="while-you-play">
   <Results numbered>
-    <Result title="It reports for you">Custos sends the map data file after it changes.</Result>
-    <Result title="You see your stock">Stock changes from your service show as lines above the game.</Result>
-    <Result title="You can ask">Push <kbd>Ctrl+Alt+K</kbd>, type a question, and read the answer.</Result>
+    <Result title="Update map pins to report">Custos reports every time you refresh a map pin in-game.</Result>
+    <Result title="Stream changes">Changes shown as text over the game screen to you and your regiment.</Result>
+    <Result title="Ask questions">Push <kbd>Ctrl+Alt+K</kbd> to type a question in plain language, and read the answer.</Result>
   </Results>
-
-  Steps 2 and 3 need a service that offers events and questions.
 
   <Links>
     <ArrowLink href="/features/">All features</ArrowLink>
