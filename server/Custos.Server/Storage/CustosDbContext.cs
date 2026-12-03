@@ -33,6 +33,9 @@ public sealed class CustosDbContext(DbContextOptions<CustosDbContext> options) :
     public DbSet<FacilityChange> FacilityChanges => Set<FacilityChange>();
     public DbSet<FactoryQueues> FactoryQueues => Set<FactoryQueues>();
     public DbSet<FactoryQueuesChange> FactoryQueuesChanges => Set<FactoryQueuesChange>();
+    public DbSet<RefineryQueue> RefineryQueues => Set<RefineryQueue>();
+    public DbSet<RefineryQueueChange> RefineryQueueChanges => Set<RefineryQueueChange>();
+    public DbSet<RefinerySubmission> RefinerySubmissions => Set<RefinerySubmission>();
     public DbSet<Field> Fields => Set<Field>();
     public DbSet<FieldChange> FieldChanges => Set<FieldChange>();
     public DbSet<StockpileTargetsRow> StockpileTargets => Set<StockpileTargetsRow>();
@@ -334,6 +337,58 @@ public sealed class CustosDbContext(DbContextOptions<CustosDbContext> options) :
                 f.WarId,
                 f.StructureId,
                 f.ObservedAt,
+            });
+        });
+
+        model.Entity<RefineryQueue>(e =>
+        {
+            e.ToTable("refinery_queues");
+            e.HasKey(r => new
+            {
+                r.GuildId,
+                r.WarId,
+                r.StructureId,
+                r.UserId,
+            });
+            e.Property(r => r.Slots).HasColumnType("jsonb");
+            e.HasOne<Structure>()
+                .WithMany()
+                .HasForeignKey(r => new
+                {
+                    r.GuildId,
+                    r.WarId,
+                    r.StructureId,
+                })
+                .OnDelete(DeleteBehavior.NoAction);
+        });
+
+        // No foreign keys, so that the server can drop the partition of a war alone.
+        model.Entity<RefineryQueueChange>(e =>
+        {
+            e.ToTable("refinery_queue_changes");
+            e.HasKey(r => new
+            {
+                r.GuildId,
+                r.WarId,
+                r.StructureId,
+                r.UserId,
+                r.ObservedAt,
+            });
+            e.Property(r => r.Slots).HasColumnType("jsonb");
+        });
+
+        // No foreign keys, so that the server can drop the partition of a war alone.
+        model.Entity<RefinerySubmission>(e =>
+        {
+            e.ToTable("refinery_submissions");
+            e.HasKey(r => new
+            {
+                r.GuildId,
+                r.WarId,
+                r.StructureId,
+                r.UserId,
+                r.ObservedAt,
+                r.Recipe,
             });
         });
 

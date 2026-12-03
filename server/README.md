@@ -284,7 +284,7 @@ The development realm has the optional client scopes `custos:read` and `custos:w
 
 ## Events
 
-An upload can change a stockpile, unlock a tech item, change the settings of a maintenance tunnel, or show a resource field that spawned, is depleted, or is full. For each such change, the server publishes an event to the event broker. The contract is [optio/docs/producers.md](../optio/docs/producers.md), and the decision is [ADR 0007](../docs/adr/0007-a-broker-carries-domain-events.md).
+An upload can change a stockpile, unlock a tech item, change the settings of a maintenance tunnel, show a resource field that spawned, is depleted, or is full, or show a full refinery output. For each such change, the server publishes an event to the event broker. The contract is [optio/docs/producers.md](../optio/docs/producers.md), and the decision is [ADR 0007](../docs/adr/0007-a-broker-carries-domain-events.md).
 
 - Without `ConnectionStrings:events`, the server publishes no events.
 - The server publishes after the commit of the upload, with the JetStream publish of NATS. The subject is `events.custos.<guild>.<type>`, for example `events.custos.<guild>.stockpile.changed`.
@@ -375,6 +375,21 @@ The pin changes only when a player views the field. Thus the event comes with th
 | `nodes`, `previous_nodes` | The nodes after and before the change. |
 | `stored`, `previous_stored` | The total in the harvesters after and before the change. |
 | `previous_seen_at` | The last sighting of the field before the change. |
+
+### Refineries
+
+The refinery workflow publishes `refinery.output.full` for each full output slot in each upload that is not stale. This includes the first sighting and an unchanged state: a full output stops the queue until a player collects it. The policy and the guilds are as for `stockpile.changed`.
+
+| Member | Content |
+|---|---|
+| `message.text` | The label, the access, and the output, for example `Fort Barley Refinery: squad 573 output full: Diesel (12000)` or `Fort Barley Refinery: personal output full: Basic Materials (12500)`. |
+| `message.reference` | `refinery:<structure ID>:<access>:<refined code name>`, where the access is `squad-<squad ID>` or `personal`. |
+| `message.kind` | `alert`. |
+| `guild_id`, `origin_guild`, `structure_id`, `structure_label`, `war`, `observed_at` | As for `stockpile.changed`. |
+| `access` | `squad` or `personal`. |
+| `squad_id` | The squad ID of the game, for a squad output. |
+| `user_id` | The Discord user ID of the uploader, when the upload has one. |
+| `refined_code_name`, `refined`, `limit` | The refined material, the amount in the slot, and the limit of the slot. |
 
 ## Pin workflows
 
@@ -477,6 +492,18 @@ The factory workflow ([Pins/Factories/](Custos.Server/Pins/Factories/)) reads th
 - A factory version gives the categories and the queue size. [FactoryVersions.cs](Custos.Server/Pins/Factories/FactoryVersions.cs) holds the versions. The rules are as for the [tech versions](#tech). Without a version, the categories show as `category 1`, `category 2`, and so on, with no free places.
 - The history keeps each change of the queues. Thus it gives the use of a factory over time.
 - In `find_structures`, `details.factory` holds `version`, `orders` (the orders in all queues), `categories` (each with `name`, `orders`, and `free`), and `observed_at`.
+
+### Refineries
+
+The refinery workflow ([Pins/Refineries/](Custos.Server/Pins/Refineries/)) reads the queue and the outputs of a refinery (`Refinery`) (#217). The stockpile of the refinery is in the stockpile workflow, as for all pins.
+
+- A player has one queue at a refinery: of a squad, or personal. `RefineryOrderAccessLevel` gives it: `Squad` with a `SquadId`, or `Personal`. `RefineryOrders` holds the orders of the queue. Each order has `Index` (the recipe), `Source` (the source material that is left), `Refined` (the refined material that is ready to collect), and `Duration` (the seconds left).
+- The input of a queue is the player's own, also in a squad queue: each player can put in up to the input limit of the recipe, for example 25000 Salvage for Basic Materials. The output of a squad queue is shared by the squad. The queue produces until the output is full, and it starts again when a player collects the output.
+- `RefineryStorages` holds output slots, each with its own access level, `Index`, and `Refined`.
+- The table `refinery_queues` keeps one row for each player at each refinery, with the slots as JSON. `refinery_queue_changes` keeps each change.
+- `refinery_submissions` keeps the source material that a player put in: one row for each rise of the source of an order between two sightings of the queue. The player put in at least the rise, because the refinery uses source material between the sightings. The first sighting of a queue counts all its source, with no time before it.
+- A refinery version gives the recipes in the order of `Index`, with the input ratio and the limit of a personal output, from `RefinableItems` in `War/Content/Blueprints/Structures/BPRefinery` (`YieldModifier`, `MaxRefinedItemCount`). The Foxhole wiki gives the same values. A squad output holds double. The input limit of a player is the ratio times the limit of a personal output. [RefineryVersions.cs](Custos.Server/Pins/Refineries/RefineryVersions.cs) holds the versions. The rules are as for the [tech versions](#tech).
+- In `find_structures`, `details.refinery.queues` holds one entry for each player: `user_id`, `user_name`, `access`, `squad_id`, `version`, `observed_at`, `slots`, and `submitted`. Each slot has `kind` (`order` or `storage`), `access`, `recipe`, `source_code_name`, `source_name`, `source_left`, `source_limit`, `refined_code_name`, `refined_name`, `refined`, `limit`, `full`, `seconds_left`, and `estimated_finish_at`. `submitted` gives the source material that the player put in during the war, by material, at least. Without Discord, `user_name` is not there.
 
 ## Storage
 

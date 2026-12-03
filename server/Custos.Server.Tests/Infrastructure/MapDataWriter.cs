@@ -13,6 +13,7 @@ namespace Custos.Server.Tests.Infrastructure;
 /// base.</param>
 /// <param name="DetailValues">The members <c>DetailValue</c> and <c>AltDetailValue</c> of the
 /// details, for example the filters and the range of a maintenance tunnel.</param>
+/// <param name="Refinery">The orders and the outputs of a refinery.</param>
 internal sealed record Pinned(
     string Region,
     float X,
@@ -23,7 +24,16 @@ internal sealed record Pinned(
     (string Name, (string Member, string CodeName, short Quantity)[] Entries)[]? Reserves = null,
     bool WithInitial = false,
     byte[]? Values = null,
-    (short DetailValue, short AltDetailValue)? DetailValues = null
+    (short DetailValue, short AltDetailValue)? DetailValues = null,
+    PinnedRefinery? Refinery = null
+);
+
+/// <summary>The refinery members of a <see cref="Pinned"/>. A <c>null</c> squad ID is the
+/// personal access level.</summary>
+internal sealed record PinnedRefinery(
+    int? SquadId,
+    (int Index, int Source, int Refined, int Duration)[] Orders,
+    (int? SquadId, int Index, int Refined)[] Storages
 );
 
 /// <summary>
@@ -111,7 +121,7 @@ internal static class MapDataWriter
                     ),
                 ]
             ),
-            StructArray("RefineryStorages", "MapDetailRefineryStorage", []),
+            .. Refinery(item.Refinery),
             .. item.Values is null ? [] : new[] { ByteArray("Values", item.Values) },
             .. item.DetailValues is not { } values
                 ? []
@@ -121,6 +131,61 @@ internal static class MapDataWriter
                     Int16("AltDetailValue", values.AltDetailValue),
                 },
         ]);
+
+    private static byte[][] Refinery(PinnedRefinery? refinery) =>
+        refinery is null
+            ? [StructArray("RefineryStorages", "MapDetailRefineryStorage", [])]
+            :
+            [
+                Struct(
+                    "RefineryOrderAccessLevel",
+                    "RefineryOrderAccessLevel",
+                    AccessLevel(refinery.SquadId)
+                ),
+                StructArray(
+                    "RefineryOrders",
+                    "MapDetailRefineryOrder",
+                    [
+                        .. refinery.Orders.Select(o =>
+                            Properties(
+                                Int("Index", o.Index),
+                                Int("Source", o.Source),
+                                Int("Refined", o.Refined),
+                                Int("Duration", o.Duration)
+                            )
+                        ),
+                    ]
+                ),
+                StructArray(
+                    "RefineryStorages",
+                    "MapDetailRefineryStorage",
+                    [
+                        .. refinery.Storages.Select(s =>
+                            Properties(
+                                Struct(
+                                    "AccessLevel",
+                                    "RefineryOrderAccessLevel",
+                                    AccessLevel(s.SquadId)
+                                ),
+                                Int("Index", s.Index),
+                                Int("Refined", s.Refined)
+                            )
+                        ),
+                    ]
+                ),
+            ];
+
+    private static byte[] AccessLevel(int? squadId) =>
+        Properties(
+            Enum(
+                "Level",
+                "ERefineryOrderAccessLevel",
+                squadId is null
+                    ? "ERefineryOrderAccessLevel::Personal"
+                    : "ERefineryOrderAccessLevel::Squad"
+            ),
+            Int("SquadId", squadId ?? 0)
+        );
 
     private static byte[] StockpileInfo(
         (string Member, string CodeName, short Quantity)[] entries
