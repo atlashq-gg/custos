@@ -39,7 +39,7 @@ internal sealed class FactoryWorkflow(CustosDbContext db, ServerMetrics metrics)
         new(
             "orders is the count of orders in the queues, and free the free places in the queue "
                 + "of a category.",
-            "factories and mass production factories"
+            "factories and mass production factories (mpf)"
         );
 
     public override IReadOnlySet<string> CodeNames => FactoryVersions.CodeNames;

@@ -79,7 +79,7 @@ internal sealed class TunnelWorkflow(
     public override PinSection Section { get; } =
         new(
             "filters_on gives the categories of structures that the tunnel maintains. supplies is "
-                + "the Maintenance Supplies in the tunnel.",
+                + "the Maintenance Supplies (msupps) in the tunnel.",
             "maintenance tunnels"
         );
 
