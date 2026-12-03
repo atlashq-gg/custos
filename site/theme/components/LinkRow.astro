@@ -9,16 +9,14 @@ interface Props {
 	title: string;
 	/** Text next to the arrow, for example the name of the target page. */
 	action?: string;
-	/** Shows the label "Default service" next to the title. */
-	defaultService?: boolean;
 }
 
-const { href, title, action, defaultService = false } = Astro.props;
+const { href, title, action } = Astro.props;
 ---
 
 <a href={href} class="strip not-content">
 	<span class="text">
-		<span class="title">{title}{defaultService && <Badge kind="default" />}</span>
+		<span class="title">{title}</span>
 		{Astro.slots.has('default') && <span class="description"><slot /></span>}
 	</span>
 	<span class="action">

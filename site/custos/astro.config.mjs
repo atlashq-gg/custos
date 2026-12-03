@@ -30,7 +30,7 @@ export default defineConfig({
 				{
 					label: 'Start here',
 					items: [
-						{ label: 'With the default service (Optio)', link: '/start/default-service/' },
+						{ label: 'With Optio', link: '/start/optio/' },
 						{ label: "With your regiment's service", link: '/start/your-service/' },
 					],
 				},
@@ -103,7 +103,7 @@ export default defineConfig({
 			plugins: [
 				siteTheme({
 					nav: [
-						{ key: 'nav.start', link: '/start/default-service/' },
+						{ key: 'nav.start', link: '/start/optio/' },
 						{ key: 'nav.guides', link: '/guides/install/' },
 						{ key: 'nav.regiments', link: '/regiments/choose/' },
 						{ key: 'nav.developers', link: '/developers/' },
@@ -122,7 +122,7 @@ export default defineConfig({
 						{ key: 'footer.licences', link: '/project/legal/' },
 						{ key: 'footer.contribute', link: '/project/contribute/' },
 						{ key: 'footer.github', link: 'https://github.com/atlashq-gg/custos' },
-						{ key: 'footer.discord', link: '#discord-link' },
+						{ key: 'footer.discord', link: 'https://discord.gg/atlashq' },
 					],
 				}),
 			],

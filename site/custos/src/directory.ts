@@ -36,6 +36,6 @@ export const directoryEntry = z.object({
 	license: z.string().optional(),
 	languages: z.array(z.string()).optional(),
 	shards: z.array(z.string()).optional(),
-	/** Marks the default service of the app. Only the entry of Optio sets it. */
+	/** Lists the entry first. Only the entry of Optio sets it. */
 	default: z.boolean().default(false),
 });

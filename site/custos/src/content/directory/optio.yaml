@@ -1,4 +1,4 @@
-# Entry 1 of the directory: the default service of the app. Each other service adds one file like
+# Entry 1 of the directory: Optio. Each other service adds one file like
 # this one with a pull request. The fields are in src/directory.ts.
 name: Optio
 service_url: https://optio.atlashq.gg
