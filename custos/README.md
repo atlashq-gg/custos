@@ -145,6 +145,19 @@ On Linux without `save_dir`, Custos searches `steam_root`, or else these Steam f
 
 In each library, the save folder is `steamapps/compatdata/505460/pfx/drive_c/users/steamuser/AppData/Local/Foxhole/Saved/SaveGames`. Custos reads `UserData.sav` in that folder to find the name of the map data file.
 
+## Tray menu
+
+| Item | Function |
+|---|---|
+| Custos and the version | The version of Custos, for example `Custos 0.4.0`. You cannot select it. |
+| The state | The state of Custos, for example `Idle: Foxhole is not running`. You cannot select it. |
+| **Pause**, **Resume** | Stops the uploads and the stream, and starts them again. |
+| **Sign in**, **Sign out** | See [Login](#login). |
+| **Ask a question** | Starts a question at the prompt of the overlay ([Query](#query)). Only while the overlay is open. |
+| **Open the documentation** | Opens the page of the service for players in the browser: `service_documentation` of the discovery document. The item is in the menu only when the service has this page. |
+| **Open configuration** | Opens the configuration file. |
+| **Quit** | Stops Custos. |
+
 ## Login
 
 **Sign in** opens the login page of the service in the browser. After the login, the browser opens `custos://oauth2callback`, and the desktop gives the link to Custos. The browser can ask before it opens Custos. If the discovery document of the service has a `redirect_uri`, the browser first shows that page of the service. The page tells you that Custos completes the login and that you can close the page, and it opens `custos://oauth2callback`. Custos then shows `Signed in`.

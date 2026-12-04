@@ -99,6 +99,9 @@ pub enum Event {
     /// The user can ask questions (`true`). `false` when the service has no query, when Custos does not
     /// know the service, or after the service refused a question of this user with `403`.
     QueryAvailable(bool),
+    /// The page for humans about the service (`service_documentation` of the discovery document).
+    /// `None` when the service has none, or when Custos does not know the service.
+    Documentation(Option<url::Url>),
 }
 
 /// What the agent needs from its environment. Tests replace the process check, the paths, and the store.
@@ -395,7 +398,7 @@ impl Agent {
                 self.schedule
                     .set_service_minimum(Duration::from_secs(service.discovery.upload_min_interval_seconds));
                 self.service = Some(service);
-                self.emit_query_available();
+                self.emit_service();
                 // The service is available again, so an error about it is no longer correct.
                 self.expire(Kind::ServiceError);
             }
@@ -414,7 +417,17 @@ impl Agent {
     fn forget_service(&mut self) {
         self.service = None;
         self.last_discovery_attempt = None;
+        self.emit_service();
+    }
+
+    /// Tells the application what the service has, after Custos got or forgot its discovery document.
+    fn emit_service(&self) {
         self.emit_query_available();
+        let documentation = self
+            .service
+            .as_ref()
+            .and_then(|s| s.discovery.service_documentation.clone());
+        self.emit(Event::Documentation(documentation));
     }
 
     /// Tells the application whether the user can ask questions now.
@@ -1115,6 +1128,7 @@ mod tests {
                         d["features_supported"] = serde_json::json!(["upload", "stream", "query"]);
                         d["stream_endpoint"] = upload.replace("/uploads", "/stream").into();
                         d["query_endpoint"] = upload.replace("/uploads", "/query").into();
+                        d["service_documentation"] = "https://example.com/docs".into();
                     }
                 },
                 |_| {},
@@ -1795,6 +1809,16 @@ mod tests {
     async fn service_with_a_query_makes_the_query_available() {
         let mut f = Fixture::start_streaming(Some(tokens("a1"))).await;
         f.next(|e| *e == Event::QueryAvailable(true)).await;
+    }
+
+    #[tokio::test]
+    async fn documentation_of_the_service_goes_to_the_application() {
+        let mut f = Fixture::start_streaming(Some(tokens("a1"))).await;
+        let docs = url::Url::parse("https://example.com/docs").unwrap();
+        f.next(|e| *e == Event::Documentation(Some(docs.clone()))).await;
+
+        let mut f = Fixture::start(Some(tokens("a1"))).await;
+        f.next(|e| *e == Event::Documentation(None)).await;
     }
 
     #[tokio::test]

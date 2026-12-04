@@ -26,12 +26,16 @@ use tracing_subscriber::{EnvFilter, Registry, fmt, reload};
 
 const TRAY_ID: &str = "custos";
 
-/// The menu items that change, the last state of the agent, and the agent.
+/// The menu and the items that change, the last state of the agent, and the agent.
 struct Tray {
+    menu: Menu<Wry>,
     status: MenuItem<Wry>,
     pause: MenuItem<Wry>,
     sign: MenuItem<Wry>,
     ask: MenuItem<Wry>,
+    /// In the menu only while the service has a page of documentation, which it opens.
+    docs: MenuItem<Wry>,
+    docs_url: Mutex<Option<tauri::Url>>,
     /// The channel to the agent, and the configuration that it runs with. `None` until the
     /// configuration is valid.
     agent: Mutex<Option<(mpsc::UnboundedSender<Command>, config::Config)>>,
@@ -168,16 +172,25 @@ fn setup(app: &AppHandle, loaded: Result<config::Config, config::ConfigError>) -
         tracing::warn!("cannot register the custos:// scheme: {e}");
     }
 
+    let version = MenuItem::with_id(
+        app,
+        "version",
+        concat!("Custos ", env!("CARGO_PKG_VERSION")),
+        false,
+        None::<&str>,
+    )?;
     let status = MenuItem::with_id(app, "status", "Starting", false, None::<&str>)?;
     let pause = MenuItem::with_id(app, "pause", "Pause", false, None::<&str>)?;
     let sign = MenuItem::with_id(app, "sign", "Sign in", false, None::<&str>)?;
     // Enabled while the overlay is open, because the question is typed at its prompt.
     let ask = MenuItem::with_id(app, "ask", "Ask a question", false, None::<&str>)?;
+    let docs = MenuItem::with_id(app, "docs", "Open the documentation", true, None::<&str>)?;
     let config_item = MenuItem::with_id(app, "config", "Open configuration", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
     let menu = Menu::with_items(
         app,
         &[
+            &version,
             &status,
             &PredefinedMenuItem::separator(app)?,
             &pause,
@@ -198,10 +211,13 @@ fn setup(app: &AppHandle, loaded: Result<config::Config, config::ConfigError>) -
         .build(app)?;
 
     app.manage(Tray {
+        menu,
         status,
         pause,
         sign,
         ask,
+        docs,
+        docs_url: Mutex::new(None),
         agent: Mutex::new(None),
         state: Mutex::new(None),
         game_running: AtomicBool::new(false),
@@ -276,6 +292,10 @@ fn apply(app: &AppHandle, config: config::Config) {
         old => {
             if let Some((commands, _)) = old {
                 let _ = commands.send(Command::Shutdown);
+            }
+            // The documentation belongs to the old service. The new agent shows its own.
+            if let Err(e) = set_documentation(app, None) {
+                tracing::warn!("cannot update the tray menu: {e}");
             }
             start_agent(app, config.clone())
         }
@@ -401,16 +421,35 @@ fn on_agent_event(app: &AppHandle, event: Event) -> tauri::Result<()> {
                 }
             })?;
         }
-        Event::OpenUrl(url) => {
-            if let Err(e) = app.opener().open_url(url.as_str(), None::<&str>) {
-                notify(
-                    app,
-                    "Custos",
-                    &format!("Cannot open the browser: {e}. Open this link: {url}"),
-                );
-            }
-        }
+        Event::OpenUrl(url) => open_url(app, &url),
+        Event::Documentation(url) => set_documentation(app, url)?,
     }
+    Ok(())
+}
+
+/// Opens the URL in the browser. If that fails, a notification shows the URL.
+fn open_url(app: &AppHandle, url: &tauri::Url) {
+    if let Err(e) = app.opener().open_url(url.as_str(), None::<&str>) {
+        notify(
+            app,
+            "Custos",
+            &format!("Cannot open the browser: {e}. Open this link: {url}"),
+        );
+    }
+}
+
+/// Shows the item of the documentation in the menu, above the item of the configuration, while the
+/// service has a page of documentation. A tray menu cannot hide an item, so Custos removes it.
+fn set_documentation(app: &AppHandle, url: Option<tauri::Url>) -> tauri::Result<()> {
+    let tray = app.state::<Tray>();
+    let shown = tray.menu.get("docs").is_some();
+    if url.is_some() && !shown {
+        let position = tray.menu.items()?.iter().position(|item| item.id() == "config");
+        tray.menu.insert(&tray.docs, position.unwrap_or(0))?;
+    } else if url.is_none() && shown {
+        tray.menu.remove(&tray.docs)?;
+    }
+    *tray.docs_url.lock().expect("the documentation lock is not poisoned") = url;
     Ok(())
 }
 
@@ -424,6 +463,16 @@ fn on_menu_event(app: &AppHandle, event: &tauri::menu::MenuEvent) {
         "sign" if state == Some(State::SignedOut) => tray.send(Command::SignIn),
         "sign" => tray.send(Command::SignOut),
         "ask" => ask::start(),
+        "docs" => {
+            let url = tray
+                .docs_url
+                .lock()
+                .expect("the documentation lock is not poisoned")
+                .clone();
+            if let Some(url) = url {
+                open_url(app, &url);
+            }
+        }
         "config" => match config::default_path() {
             Ok(path) => {
                 if let Err(e) = app.opener().open_path(path.to_string_lossy(), None::<&str>) {
