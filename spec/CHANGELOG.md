@@ -20,3 +20,4 @@ First version. It has no minor or patch versions.
 - Stream message of the kind `reminder`: a message of a user, for example a reminder at a time that the user set before.
 - Query response `403` for a user with a timeout, with the problem type `urn:custos:problem:member-timeout`.
 - Stream message of the kind `alert`: a message that needs the attention of the user, for example a stockpile entry below its minimum.
+- Optional discovery member `redirect_uri`: a page of the service that is the redirect URI of the login. The page sends the browser on to `custos://oauth2callback`, and tells the user that the login is complete.

@@ -21,6 +21,8 @@ pub struct Discovery {
     pub upload_min_interval_seconds: u64,
     pub openid_configuration: Url,
     pub client_id: String,
+    /// A page of the service that is the redirect URI of the login. Use [`crate::auth::begin`].
+    pub redirect_uri: Option<Url>,
     pub scopes: Vec<String>,
     /// The stream of spec/05-stream.md. Use [`Discovery::stream_endpoint`].
     #[serde(rename = "stream_endpoint")]
@@ -131,6 +133,7 @@ impl Discovery {
         require_allowed(
             [&self.upload_endpoint, &self.openid_configuration]
                 .into_iter()
+                .chain(&self.redirect_uri)
                 .chain(self.stream_endpoint())
                 .chain(self.query_endpoint()),
         )?;
@@ -396,6 +399,16 @@ pub(crate) mod tests {
     #[tokio::test]
     async fn insecure_endpoint_in_the_openid_configuration_is_refused() {
         let server = mock_service(|_| {}, |o| o["token_endpoint"] = "http://id.example.com/token".into()).await;
+        assert!(matches!(fetch_from(&server).await, Err(DiscoveryError::Insecure(_))));
+    }
+
+    #[tokio::test]
+    async fn insecure_redirect_uri_is_refused() {
+        let server = mock_service(
+            |d| d["redirect_uri"] = "http://example.com/oauth2callback".into(),
+            |_| {},
+        )
+        .await;
         assert!(matches!(fetch_from(&server).await, Err(DiscoveryError::Insecure(_))));
     }
 

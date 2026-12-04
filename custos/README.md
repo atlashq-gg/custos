@@ -147,7 +147,7 @@ In each library, the save folder is `steamapps/compatdata/505460/pfx/drive_c/use
 
 ## Login
 
-**Sign in** opens the login page of the service in the browser. After the login, the browser opens `custos://oauth2callback`, and the desktop gives the link to Custos. The browser can ask before it opens Custos.
+**Sign in** opens the login page of the service in the browser. After the login, the browser opens `custos://oauth2callback`, and the desktop gives the link to Custos. The browser can ask before it opens Custos. If the discovery document of the service has a `redirect_uri`, the browser first shows that page of the service. The page tells you that Custos completes the login and that you can close the page, and it opens `custos://oauth2callback`. Custos then shows `Signed in`.
 
 Custos keeps the tokens in the Secret Service on Linux, and in the Credential Manager on Windows. It keeps one entry for each service URL. **Sign out** deletes them. An entry holds at most 2,560 bytes. If the tokens are larger, Custos keeps only the refresh token, and gets a new access token before the next upload.
 

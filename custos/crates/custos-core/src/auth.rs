@@ -1,5 +1,6 @@
-//! The login of spec/02-authentication.md: Authorization Code with PKCE and the redirect URI
-//! [`REDIRECT_URI`], which the operating system gives to Custos as a deep link.
+//! The login of spec/02-authentication.md: Authorization Code with PKCE. The redirect URI is the page
+//! of the service, or else [`REDIRECT_URI`]. The operating system gives [`REDIRECT_URI`] to Custos as a
+//! deep link.
 
 use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -73,6 +74,8 @@ pub fn expires_soon(expires_at: u64, now: u64) -> bool {
 pub struct PendingLogin {
     state: String,
     verifier: String,
+    /// The redirect URI of the authorize URL, which the token request repeats.
+    redirect_uri: String,
     pub authorize_url: Url,
 }
 
@@ -82,13 +85,20 @@ pub fn begin(service: &Service) -> PendingLogin {
     let verifier = random_token();
     let state = random_token();
     let challenge = URL_SAFE_NO_PAD.encode(Sha256::digest(verifier.as_bytes()));
+    // The page of the service sends the browser on to REDIRECT_URI (spec/02-authentication.md).
+    let redirect_uri = service
+        .discovery
+        .redirect_uri
+        .as_ref()
+        .map_or(REDIRECT_URI, Url::as_str)
+        .to_owned();
 
     let mut authorize_url = service.authorization_server.authorization_endpoint.clone();
     authorize_url
         .query_pairs_mut()
         .append_pair("response_type", "code")
         .append_pair("client_id", &service.discovery.client_id)
-        .append_pair("redirect_uri", REDIRECT_URI)
+        .append_pair("redirect_uri", &redirect_uri)
         .append_pair("scope", &service.discovery.scopes.join(" "))
         .append_pair("state", &state)
         .append_pair("code_challenge", &challenge)
@@ -97,6 +107,7 @@ pub fn begin(service: &Service) -> PendingLogin {
     PendingLogin {
         state,
         verifier,
+        redirect_uri,
         authorize_url,
     }
 }
@@ -140,7 +151,7 @@ pub async fn exchange_code(
         &[
             ("grant_type", "authorization_code"),
             ("client_id", &service.discovery.client_id),
-            ("redirect_uri", REDIRECT_URI),
+            ("redirect_uri", &pending.redirect_uri),
             ("code", code),
             ("code_verifier", &pending.verifier),
         ],
@@ -388,6 +399,30 @@ mod tests {
         assert_eq!(param(url, "state"), pending.state);
     }
 
+    #[tokio::test]
+    async fn redirect_uri_of_the_service_is_in_the_authorize_url_and_the_token_request() {
+        let server = MockServer::start().await;
+        let mut d = discovery(&server.uri());
+        let page = "https://example.com/oauth2callback";
+        d.discovery.redirect_uri = Some(Url::parse(page).unwrap());
+        let pending = begin(&d);
+        Mock::given(method("POST"))
+            .and(path("/token"))
+            .and(body_string_contains(
+                "redirect_uri=https%3A%2F%2Fexample.com%2Foauth2callback",
+            ))
+            .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({ "access_token": "a1" })))
+            .expect(1)
+            .mount(&server)
+            .await;
+
+        exchange_code(&reqwest::Client::new(), &d, &pending, "abc")
+            .await
+            .unwrap();
+
+        assert_eq!(param(&pending.authorize_url, "redirect_uri"), page);
+    }
+
     #[test]
     fn callback_with_and_without_a_slash_gives_the_code() {
         let pending = begin(&discovery("https://id.example.com"));
@@ -431,6 +466,7 @@ mod tests {
             .and(path("/token"))
             .and(body_string_contains("grant_type=authorization_code"))
             .and(body_string_contains(format!("code_verifier={}", pending.verifier)))
+            .and(body_string_contains("redirect_uri=custos%3A%2F%2Foauth2callback"))
             .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
                 "access_token": "a1", "refresh_token": "r1", "expires_in": 300, "token_type": "Bearer"
             })))
