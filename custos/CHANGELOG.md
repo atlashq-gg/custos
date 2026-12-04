@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- New tray item **Open the documentation**: it opens the page of the service for players (`service_documentation` of the discovery document) in the browser. The item is in the menu only when the service has this page (#214).
+- The first line of the tray menu shows the version of Custos, for example `Custos 0.4.0`.
+
 ## 0.4.0-alpha.3
 
 A pre-release, with the colors of the overlay on Windows again, a log file of the application, and a page in the browser at the end of the login.
