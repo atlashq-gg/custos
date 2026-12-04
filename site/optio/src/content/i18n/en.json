@@ -31,9 +31,9 @@
 	"sources.commands.description": "What it does",
 	"sources.commands.optional": "optional",
 	"sources.releases.optio": "Optio",
-	"sources.releases.server": "Server",
+	"sources.releases.server": "Custos Server",
 	"sources.configure.optio": "Optio settings",
-	"sources.configure.server": "Server settings",
+	"sources.configure.server": "Custos Server settings",
 	"sources.configure.mcp": "MCP endpoint",
 	"sources.configure.secrets": "Secrets"
 }

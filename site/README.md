@@ -35,7 +35,7 @@ The sidebar in `astro.config.mjs` lists each page of the site map. Each top-leve
 
 ### Pages from the repository
 
-The changelogs, the specification, the schemas, the settings file of Custos, the Discord commands, and the configuration of Optio and Server come from the files of the repository. These pages have no file in `src/content/docs/`. `src/sources.ts` of each site gives the title, the lead, and the parts of each page. The loader in `sources/` reads the files at each build, so a change of a file changes its page at the next build. In the development server, the page changes at once.
+The changelogs, the specification, the schemas, the settings file of Custos, the Discord commands, and the configuration of Optio and Custos Server come from the files of the repository. These pages have no file in `src/content/docs/`. `src/sources.ts` of each site gives the title, the lead, and the parts of each page. The loader in `sources/` reads the files at each build, so a change of a file changes its page at the next build. In the development server, the page changes at once.
 
 | Part | Source |
 |---|---|
@@ -94,7 +94,7 @@ The Custos site also has `<Directory />` (`custos/src/components/Directory.astro
 ## Writing rules
 
 - Apply simple technical English: short sentences, one instruction in each sentence, the active voice. Address the reader as "you".
-- Names: "Custos" or "the Custos app". "Optio", "ask Optio". On a page for players, admins, or leaders, write "the stockpile records", not "Server", and "your regiment's Discord server", not "guild". The name Server shows only on operator and developer pages.
+- Names: "Custos" or "the Custos app". "Optio", "ask Optio". On a page for players, admins, or leaders, write "the stockpile records", not "Custos Server", and "your regiment's Discord server", not "guild". The name Custos Server shows only on operator and developer pages.
 - A page holds no version number, date, or count.
 - A fact that is not known is a text in brackets: `[COST OF THE HOSTED SERVICE]`. Example addresses use `example.com`.
 - A link to the other site names that site: "Ask Optio, on the Optio site". It goes to the paired page, not to the home page of the other site.
@@ -128,7 +128,7 @@ The Optio site shares its host with the Optio service. The reverse proxy sends t
 | `/health/*` | Optio |
 | All other paths | The site |
 
-An example for Caddy. It serves the two sites, and the public routes of the services that [deploy/README.md](../deploy/README.md) gives. The files of the sites are in `/srv/custos-site` and `/srv/optio-site`. Optio is at `optio:8080`, and the Server is at `server:8080`.
+An example for Caddy. It serves the two sites, and the public routes of the services that [deploy/README.md](../deploy/README.md) gives. The files of the sites are in `/srv/custos-site` and `/srv/optio-site`. Optio is at `optio:8080`, and Custos Server is at `server:8080`.
 
 ```caddy
 (site_404) {
@@ -172,7 +172,7 @@ records.example.com {
 
 - `flush_interval -1` sends each event of the stream `/api/v1/stream` at once. Caddy does not limit the time of a response, so the stream runs until Optio closes it.
 - Caddy keeps the `Host` header, and sends `X-Forwarded-For` and `X-Forwarded-Proto`.
-- The host of the records gives no route to the other paths of the Server.
+- The host of the records gives no route to the other paths of Custos Server.
 
 The site loads no script and no font from a third party.
 

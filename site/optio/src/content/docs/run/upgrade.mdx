@@ -10,23 +10,23 @@ import { ArrowLink, Links } from 'site-theme/components';
 Each release has upgrade notes. Read the notes of each release since the version that you run. Notes that ask for a change before the upgrade come first.
 
 <Links>
-	<ArrowLink href="/releases/">Release notes of Optio and the Server</ArrowLink>
+	<ArrowLink href="/releases/">Release notes of Optio and Custos Server</ArrowLink>
 </Links>
 
-A change of the Keycloak setup comes with a release. The notes of the release, in the changelog of Optio or of the Server, have a line that starts with `Keycloak:`, and it names the changed step of the Keycloak setup.
+A change of the Keycloak setup comes with a release. The notes of the release, in the changelog of Optio or of Custos Server, have a line that starts with `Keycloak:`, and it names the changed step of the Keycloak setup.
 
 ## Order
 
 Do these steps in this order:
 
-1. Back up the databases of the Server and of Optio. Each service applies new migrations when it starts.
+1. Back up the databases of Custos Server and of Optio. Each service applies new migrations when it starts.
 2. Do the changes that the notes ask for before the upgrade. For example, update `nats/nats.conf`, and do each changed step of the Keycloak setup.
 3. Update the image tag of Optio, and start it.
-4. Update the image tag of the Server, and start it.
+4. Update the image tag of Custos Server, and start it.
 5. Check the system: `/health/ready` of each service, the line `The stream OPTIO of the events is ready` in the log of Optio, and one question in Custos.
 6. If a step of the Keycloak setup changed, do that step again, and then do the checks of the Keycloak setup.
 
-Optio goes before the Server, because the Server can send an event kind that an older Optio does not know. An older Optio counts such an event and does not send it. If the notes name another order, use the order of the notes.
+Optio goes before Custos Server, because Custos Server can send an event kind that an older Optio does not know. An older Optio counts such an event and does not send it. If the notes name another order, use the order of the notes.
 
 Each service applies its migrations when it starts, before it accepts requests. No separate migration step exists.
 
