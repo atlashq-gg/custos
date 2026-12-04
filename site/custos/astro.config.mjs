@@ -19,12 +19,12 @@ export default defineConfig({
 			credits: false,
 			sidebar: [
 				{
-					label: 'About Custos',
+					label: 'About',
 					items: [
-						{ label: 'Features', link: '/features/' },
-						{ label: 'Download', link: '/download/' },
-						{ label: 'FAQ', link: '/faq/' },
-						{ label: 'Release notes', link: '/releases/' },
+						{ label: 'Features', link: '/about/features/' },
+						{ label: 'Download', link: '/about/download/' },
+						{ label: 'FAQ', link: '/about/faq/' },
+						{ label: 'Release notes', link: '/about/releases/' },
 					],
 				},
 				{
@@ -108,15 +108,15 @@ export default defineConfig({
 						{ key: 'nav.regiments', link: '/regiments/choose/' },
 						{ key: 'nav.developers', link: '/developers/' },
 					],
-					action: { key: 'nav.download', link: '/download/' },
+					action: { key: 'nav.download', link: '/about/download/' },
 					otherSite: 'https://optio.atlashq.gg/',
 					footer: [
-						{ key: 'footer.features', link: '/features/' },
-						{ key: 'footer.download', link: '/download/' },
+						{ key: 'footer.features', link: '/about/features/' },
+						{ key: 'footer.download', link: '/about/download/' },
 						{ key: 'footer.guides', link: '/guides/install/' },
-						{ key: 'footer.faq', link: '/faq/' },
+						{ key: 'footer.faq', link: '/about/faq/' },
 						{ key: 'footer.services', link: '/services/directory/' },
-						{ key: 'footer.releases', link: '/releases/' },
+						{ key: 'footer.releases', link: '/about/releases/' },
 						{ key: 'footer.privacy', link: '/guides/privacy/' },
 						{ key: 'footer.security', link: '/project/security/' },
 						{ key: 'footer.licences', link: '/project/legal/' },

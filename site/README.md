@@ -60,7 +60,7 @@ The changelogs, the specification, the schemas, the settings file of Custos, the
 | `description` | The lead below the H1, in the `mute` color, and the description for search engines. `lead: false` shows no lead. |
 | `needs: [events]`, `needs: [questions]` | The feature badge: the page needs a service that shows events, or that answers questions. |
 | `status: experimental`, `unstable`, or `untested` | The status mark, on the home page of the fact. |
-| `template: splash` | One column with no side menu: home, tour, download, and error pages. |
+| `template: splash` | One column with no side menu: home, tour, and error pages. |
 | `hero` | Starlight hero: `title`, `tagline` (the lead), `actions`. An action with `variant: primary` is the one primary action of the page. `variant: minimal` is a link with an arrow. |
 | `heroNotes` | Short lines below the actions. A line can hold a link in HTML. |
 | `heroFigure` | The figure next to the hero text: `overlay` (lines of the overlay) and `caption`. With no `overlay`, the `caption` is the text of a screenshot placeholder. |

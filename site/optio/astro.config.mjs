@@ -91,7 +91,7 @@ export default defineConfig({
 						{ key: 'nav.manage', link: '/manage/' },
 						{ key: 'nav.run', link: '/run/' },
 					],
-					action: { key: 'nav.getCustos', link: 'https://custos.atlashq.gg/download/' },
+					action: { key: 'nav.getCustos', link: 'https://custos.atlashq.gg/about/download/' },
 					otherSite: 'https://custos.atlashq.gg/',
 					footer: [
 						{ key: 'footer.features', link: '/features/' },
