@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- On Windows, the overlay shows the colors of the configuration again. Before, all its text was black, because the content security policy of the page refused the style sheet with the colors. The page now gets the colors as CSS properties (#246).
+
 ## 0.4.0-alpha.2
 
 A pre-release, with the history of the prompt: it keeps the earlier questions with their answers, and it scrolls also with a small line limit.

@@ -1,8 +1,9 @@
 /* The look of the overlay: the text of an old terminal, with a glow, and no background. The colors
-   come from the configuration (style() in layout.rs of custos-core), after this file. The GTK window
-   on Linux and the page on Windows (overlay.html) use this file. On Linux, the name of the window
-   limits the style to the overlay. Use only properties that GTK knows, because GTK refuses a file with
-   an unknown property. The layout of the page is in overlay-layout.css. */
+   come from the configuration (layout.rs of custos-core): on Linux from style(), after this file, and
+   on Windows from overlay-layout.css. The GTK window on Linux and the page on Windows (overlay.html)
+   use this file. On Linux, the name of the window limits the style to the overlay. Use only properties
+   that GTK knows, because GTK refuses a file with an unknown property. The layout of the page is in
+   overlay-layout.css. */
 #custos-overlay { background-color: transparent; }
 #custos-overlay label {
     font-family: "JetBrains Mono", "Cascadia Mono", "Fira Code", "Source Code Pro", "Hack",
