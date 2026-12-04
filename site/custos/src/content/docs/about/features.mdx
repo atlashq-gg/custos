@@ -6,7 +6,7 @@ description: What Custos does on your PC, from the first upload to the questions
 import { ArrowLink, Links, LinkRow, LinkRows, Placeholder, Section } from 'site-theme/components';
 
 <Section title="Send the map data" id="upload">
-	Custos watches the map data file of Foxhole. When the file changes, it sends the file to your service. You do not do anything.
+	Custos watches the map data save file of Foxhole. When the file changes — e.g. after you refresh a map pin — it automatically uploads the file to a service of your choice.
 
 	<Links>
 		<ArrowLink href="/guides/uploads/">What Custos sends, and when</ArrowLink>
@@ -14,7 +14,7 @@ import { ArrowLink, Links, LinkRow, LinkRows, Placeholder, Section } from 'site-
 </Section>
 
 <Section title="See the results above the game" id="overlay">
-	Custos shows the messages of your service as green lines in a corner of the screen. The lines take no mouse input, so the game keeps it.
+	Custos shows the messages of your service as lines of text in a corner of the screen without disturbing the game. 
 
 	<Links>
 		<ArrowLink href="/guides/overlay/">The overlay</ArrowLink>
@@ -22,7 +22,9 @@ import { ArrowLink, Links, LinkRow, LinkRows, Placeholder, Section } from 'site-
 </Section>
 
 <Section title="Read the events" id="events">
-	The service can send events, for example a change of a stockpile. Custos shows each event as a line in the overlay. When the overlay is not open, Custos shows a desktop notification. Custos also shows its own errors this way, for example a service that is not available.
+	The service can send events, for example a change of a stockpile or when a maintenance tunnel is low. 
+
+	Custos shows each event as a line in the overlay. When the overlay is not open, Custos shows a desktop notification. Custos also shows its own errors this way, for example when a service is not available.
 
 	<Links>
 		<ArrowLink href="/guides/messages/">Messages on your screen</ArrowLink>
@@ -30,7 +32,7 @@ import { ArrowLink, Links, LinkRow, LinkRows, Placeholder, Section } from 'site-
 </Section>
 
 <Section title="Ask a question" id="questions">
-	Push a key, type a question in plain language, and read the answer in the overlay. Before the service changes data, you accept or refuse the change with <kbd>Y</kbd> or <kbd>N</kbd>.
+	Push a key, type a question in plain language, and receive the answer in the overlay. The service can also ask you to accept or refuse a proposed change with <kbd>Y</kbd> or <kbd>N</kbd>.
 
 	<Links>
 		<ArrowLink href="/guides/ask/">Ask a question</ArrowLink>
@@ -38,9 +40,7 @@ import { ArrowLink, Links, LinkRow, LinkRows, Placeholder, Section } from 'site-
 </Section>
 
 <Section title="Control it from the tray" id="tray">
-	The tray menu shows the state of Custos. It has items to sign in and out, to pause and resume, to ask a question, and to open the settings file. Custos waits in the tray while Foxhole does not run.
-
-	<Placeholder text='[SCREENSHOT PLACEHOLDER: The tray menu, open, with the status line "Watching the save file".]' />
+	The tray menu shows the state of Custos. It has items to sign in and out, to pause and resume, to ask a question, and to open the settings file. Custos waits in the tray while Foxhole does not run, or exits automatically after you are finished playing Foxhole.
 
 	<Links>
 		<ArrowLink href="/guides/sign-in/">Sign in and out</ArrowLink>
@@ -49,7 +49,9 @@ import { ArrowLink, Links, LinkRow, LinkRows, Placeholder, Section } from 'site-
 </Section>
 
 :::note[Events and questions]
-Events and questions need a service that offers them. A service can offer neither. The sections "Read the events" and "Ask a question" apply only if your service offers them. Optio offers both. The documentation of your service lists its features.
+Events and questions need a service that offers them. A service could offer neither. Optio offers both. The documentation of your service lists its features.
+
+<ArrowLink href="https://optio.atlashq.gg/regiments/get-optio/">Get Optio</ArrowLink>
 :::
 
 ## Related pages
