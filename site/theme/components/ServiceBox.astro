@@ -15,7 +15,6 @@ const t = Astro.locals.t as (key: string) => string;
 
 <aside class="service-box not-content" aria-label={t('theme.serviceBox.label')}>
 	<div class="first"><span><slot /></span><ArrowLink href={href}>{link}</ArrowLink></div>
-	<div class="other">{t('theme.serviceBox.other')}</div>
 </aside>
 
 <style>

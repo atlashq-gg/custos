@@ -54,7 +54,7 @@ export default defineConfig({
 					label: 'For regiments',
 					items: [
 						{ label: 'Choose a service', link: '/regiments/choose/' },
-						{ label: 'Your own service, in plain words', link: '/regiments/own-service/' },
+						{ label: 'Integrate Custos into your service', link: '/regiments/own-service/' },
 					],
 				},
 				{

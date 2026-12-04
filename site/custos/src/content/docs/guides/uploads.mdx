@@ -1,24 +1,24 @@
 ---
 title: What Custos sends, and when
-description: Custos sends the map data file of Foxhole to your service after the file changes. It sends nothing else from your PC.
+description: Custos sends Foxhole map data to the backend whenever it detects the `MapData.sav` file changes. It sends nothing else from your PC.
 ---
 
 import { ArrowLink, Links, Overlay, ServiceBox } from 'site-theme/components';
 
-<ServiceBox href="https://optio.atlashq.gg/players/privacy/" link="Who can see what, on the Optio site">Optio: what the service stores, and who can read it, is on the Optio site.</ServiceBox>
+<ServiceBox href="https://optio.atlashq.gg/players/privacy/" link="Who can see what in Optio?">The processing and availability of data uploaded by Custos is decided by the backend service. Review your service providers' documentation for details.</ServiceBox>
 
 ## What Custos sends
 
-Custos sends the map data file of Foxhole. It sends the full file, and only after the file changed. Each request also holds your access token and the name and version of Custos.
+Custos sends the map data file of Foxhole. It contains all of the data you see on map pins that have been pinned to the screen (<kbd>CTRL+A</kbd>). It sends the whole file, after it detects the file has changed. Each request also holds your access token and the name and current version of Custos.
 
-With a question, Custos also sends the text of the question, and the time zone and the language of your PC. The service uses them for times in the answer.
+With a question, Custos also sends the text of the question, your time zone, and the preferred language of your PC. The service uses them for showing times in your local time in the answer.
 
-<ArrowLink href="/guides/privacy/">The full list of data that Custos sends: Privacy</ArrowLink>
+<ArrowLink href="/guides/privacy/">Privacy Statement</ArrowLink>
 
 ## What Custos never sends
 
-- The name of the file. It holds your Steam ID.
-- Any other save file. Custos reads the save files only.
+- The name of the file.
+- Any other file. Custos only reads the Foxhole save files and its own configuration.
 - The message log of Custos. It stays on your PC.
 - Usage data, crash reports, or analytics. Custos has no telemetry.
 
@@ -26,12 +26,12 @@ Custos sends data only to the service in `service_url`, and only while Foxhole r
 
 ## When Custos sends
 
-Custos does nothing while Foxhole does not run. When the game runs, Custos follows these steps:
+Custos is idle while Foxhole is not running, except watch the list of running processes to see when you start Foxhole. When the game runs, Custos follows these steps:
 
 1. **Start delay.** The map data file is old when the game starts, so Custos ignores its changes for a short time. The overlay shows a countdown.
 2. **Watching.** After the start delay, the overlay shows that Custos watches the map for changes.
-3. **Settle time.** When the file changes, Custos waits until the file does not change for a short time. Each change starts this time again, so a set of map refreshes goes in one upload.
-4. **Interval.** Custos sends the file at the next interval. The interval is the larger of your setting and the minimum of the service. If the service answers that you send too often, Custos waits longer.
+3. **Settle time.** When the file changes, Custos waits until the file does not change for a short time. Each change starts this time again, so a set of map refreshes goes in one upload. This ensures when you are refreshing multiple pins they can all be included in the same upload.
+4. **Interval.** Custos sends the file at the next interval. The interval is the larger of your setting and the minimum of the service. If the backend answers that you send too often, Custos will automatically wait longer.
 5. **Result.** The overlay shows `Uploaded` and the size of the file.
 
 <Overlay
@@ -42,7 +42,7 @@ Custos does nothing while Foxhole does not run. When the game runs, Custos follo
 	]}
 />
 
-Custos does not send a file that the service already accepted, or a file that the service refused.
+Custos does not send a file that the service already accepted, or a file the service refused before.
 
 The three times are the keys `upload_start_delay_seconds`, `upload_delay_seconds`, and `upload_interval_seconds`.
 

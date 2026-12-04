@@ -6,7 +6,7 @@ needs: [events]
 
 import { ArrowLink, Links, Overlay, ServiceBox, Badge } from 'site-theme/components';
 
-<ServiceBox href="https://optio.atlashq.gg/players/messages/" link="Messages you see, on the Optio site">Optio: the texts of the events and their meaning are on the Optio site.</ServiceBox>
+<ServiceBox href="https://optio.atlashq.gg/players/messages/" link="Messages you see in Optio">The processing of data uploaded by Custos, and an resulting streamed messages are handled and decided by the backend service. Review your service providers' documentation for details.</ServiceBox>
 
 ## Messages of Custos
 
@@ -25,7 +25,7 @@ Custos makes these messages. They show with or without a service.
 | `The events of … are not available` | Custos cannot open the stream of events. Custos tries again with longer waits, to 60 seconds at most. The message goes when the stream opens. |
 | `… sends no events to this user` | The service refused the events for your account. Custos tries again after your next sign in. |
 
-<ArrowLink href="/guides/problems/">What to do for each error: Fix a problem</ArrowLink>
+<ArrowLink href="/guides/problems/">Fix a problem</ArrowLink>
 
 ## Messages of your service <Badge kind="needs" value="events" />
 
@@ -50,7 +50,7 @@ Custos shows a message of an unknown kind as an event. Custos shows the text as 
 	label="An event of a service with two changes of a stockpile"
 />
 
-The text of each event comes from your service. Custos does not change it. For Optio, see the page in the box above.
+The text of each event comes from your service. Custos does not change it.
 
 ## How long a line stays
 
@@ -60,11 +60,9 @@ The text of each event comes from your service. Custos does not change it. For O
 | An error, a reminder, and an alert | 60 seconds |
 | An answer to a question | 180 seconds, or the time that you set with `answer_seconds` |
 
-A message can replace an older message. The new text types again, and its lifetime starts again. A message can also remove an older message. A completed login removes the line that asks for the login. An accepted upload removes the error lines of the upload and of the service.
+Custos will show messages filling from the bottom in order until they either expire, are explicitly removed, or they reach the message limit causing the oldest message to be removed.
 
-Custos shows the same error at most one time in 15 minutes.
-
-The overlay shows only the newest lines that fit its limits. A hidden line comes back when a newer message goes, if the lifetime of the line is not over. The history keeps each message after its lifetime.
+Custos will only display the same error at most once per 15 minutes.
 
 When the game starts, the overlay shows the problems that are still current, for example a necessary sign in.
 

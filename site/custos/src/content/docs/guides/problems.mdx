@@ -1,19 +1,19 @@
 ---
 title: Fix a problem
-description: Find the text that you see, learn the cause, and learn who fixes it. Some problems are yours, some belong to the service, and some belong to Custos.
+description: Find the text that you see, learn the cause, and learn who fixes it. Some problems are yours, some belong to the backend, and some belong to Custos.
 ---
 
 import { ArrowLink, Badge, Links, ServiceBox } from 'site-theme/components';
 
-<ServiceBox href="https://optio.atlashq.gg/players/limits/" link="How much you can ask, on the Optio site">Optio: quota messages and limits are on the Optio site.</ServiceBox>
+<ServiceBox href="https://optio.atlashq.gg/players/limits/" link="How much you can ask Optio?">Custos does not enforce any restrictions or limits on features. Custos reads the configuration of the backend service to learn which features it supports, and will inform the user about access restrictions. Authorization and distribution of information is determined entirely by the backend service.</ServiceBox>
 
 ## Who fixes it
 
 | Who | When |
 |---|---|
 | You | The problem is on your computer: a file, a setting, a sign in, or the desktop. |
-| The service | The text names the service, or it comes from the service. Ask your regiment or the operator of the service. For Optio, ask your regiment first. |
-| Custos | The text shows a fault of the app. Report it in the [Discord](https://discord.gg/atlashq) or in a GitHub issue. |
+| The backend service | The text names the service, or it comes from the service. Ask your regiment or the operator of the service. If you use Optio, ask your regiment first. |
+| Custos | The text shows a fault of the app. Report it in the [Discord](https://discord.gg/atlashq) or in a [GitHub issue](https://github.com/atlashq-gg/custos/issues). |
 
 ## Find your problem
 
@@ -26,12 +26,12 @@ Custos writes each text as it is in the tables. A `…` is a name, a path, or a 
 | `Sign in to send stockpile data. Use the Custos menu in the tray.` | Custos has no valid token. | Use **Sign in** in the tray menu. | You |
 | `the login link belongs to a different login. Start the login again.` | The browser returned from an older login. | Use **Sign in** again, and finish the new login. | You |
 | `No login is in progress. Use Sign in in the Custos menu.` | The browser opened Custos with no login that Custos started. | Use **Sign in** in the tray menu. | You |
-| `the service refused the login: …` | The login page of the service gave an error. | Read the cause. Ask your regiment or the operator. | The service |
-| `the token endpoint refused the request: …` | The service refused the login code. | Use **Sign in** again. If it repeats, ask the operator. | The service |
-| `cannot reach the token endpoint: …` | The login system of the service is not available. | Try again later. | The service |
+| `the service refused the login: …` | The login page of the service gave an error. | Read the cause. Ask your regiment or the operator. | The backend service |
+| `the token endpoint refused the request: …` | The service refused the login code. | Use **Sign in** again. If it repeats, ask the operator. | The backend service |
+| `cannot reach the token endpoint: …` | The login system of the service is not available. | Try again later. | The backend service |
 | `cannot use the credential store: …` | The Secret Service (Linux) or the Credential Manager (Windows) does not work. | Start and unlock GNOME Keyring or KWallet. Then sign in again. | You |
 | The browser does not return to Custos. | The browser did not open the link `custos://oauth2callback`. | Allow the browser to open Custos. If a development build runs, see the log for `cannot register the custos:// scheme`. | You |
-| `Cannot get a new access token from …: …. Custos tries again later.` | The login system of the service is not available. Custos tries again. | Wait. If it lasts, ask the operator. | The service |
+| `Cannot get a new access token from …: …. Custos tries again later.` | The login system of the service is not available. Custos tries again. | Wait. If it lasts, ask the operator. | The backend service |
 
 If the service refuses your refresh token, Custos signs you out, and you must sign in again.
 
@@ -48,14 +48,14 @@ If the service refuses your refresh token, Custos signs you out, and you must si
 
 | You see | Cause | What to do | Who fixes it |
 |---|---|---|---|
-| `The service at … is not available: …. Custos tries again in 1 minute.` | Custos cannot get the discovery document of the service. | Check your connection and the `service_url` in the settings file. If both are correct, ask the operator. The message goes when the service is available. | The service, or you |
-| `Cannot reach …: …. Custos tries again later.` | The connection to the service failed. | Check your connection. Wait. | You, or the service |
-| `The service refused the file (…).` | The service did not accept the map data file. The text gives its reason. | Ask the operator. Custos does not send this file again. | The service |
-| `The service failed (…). Custos tries again later.` | The service has an error. | Wait. If it lasts, ask the operator. | The service |
-| `The map data file is larger than the limit of …` | The file is larger than the service accepts. | Ask the operator. | The service |
+| `The service at … is not available: …. Custos tries again in 1 minute.` | Custos cannot get the discovery document of the service. | Check your connection and the `service_url` in the settings file. If both are correct, ask the operator. The message goes when the service is available. | The backend service, or you |
+| `Cannot reach …: …. Custos tries again later.` | The connection to the service failed. | Check your connection. Wait. | You, or the backend service |
+| `The service refused the file (…).` | The service did not accept the map data file. The text gives its reason. | Ask the operator. Custos does not send this file again. | The backend service |
+| `The service failed (…). Custos tries again later.` | The service has an error. | Wait. If it lasts, ask the operator. | The backend service |
+| `The map data file is larger than the limit of …` | The file is larger than the service accepts. | Ask the operator. | The backend service |
 | No `Uploaded` message after a map change. | Custos waits for the start delay, for the quiet time, and for the interval. A `429` response makes Custos wait longer. | Wait. The page about uploads gives the times. | None |
-| `the service supports the contract versions …, but Custos supports only …` | The service and Custos have no common contract version. This text shows after `The service at … is not available:`. | Update Custos. If it repeats, ask the operator. | The service, or you |
-| `the service names an insecure URL: …`, `the authorization server does not support PKCE with S256`, `the service does not list the feature …`, or `the service lists the feature …, but the discovery document does not have …` | The service does not obey the specification. These texts show after `The service at … is not available:`. | Ask the operator. | The service |
+| `the service supports the contract versions …, but Custos supports only …` | The service and Custos have no common contract version. This text shows after `The service at … is not available:`. | Update Custos. If it repeats, ask the operator. | The backend service, or you |
+| `the service names an insecure URL: …`, `the authorization server does not support PKCE with S256`, `the service does not list the feature …`, or `the service lists the feature …, but the discovery document does not have …` | The service does not obey the specification. These texts show after `The service at … is not available:`. | Ask the operator. | The backend service |
 
 <ArrowLink href="/guides/uploads/">What Custos sends, and when</ArrowLink>
 
@@ -63,24 +63,24 @@ If the service refuses your refresh token, Custos signs you out, and you must si
 
 | You see | Cause | What to do | Who fixes it |
 |---|---|---|---|
-| `The events of … are not available: …. Custos tries again.` | Custos cannot open the stream two times in a row. | Wait. If it lasts, ask the operator. | The service |
+| `The events of … are not available: …. Custos tries again.` | Custos cannot open the stream two times in a row. | Wait. If it lasts, ask the operator. | The backend service |
 | `… sends no events to this user` | The service refuses the events for your account. | Ask your regiment to check your roles. Then sign in again. | The service, and your regiment |
 
 ### Questions <Badge kind="needs" value="questions" />
 
 | You see | Cause | What to do | Who fixes it |
 |---|---|---|---|
-| No key line in the overlay, and the key does nothing. | The service has no questions, the service refused you, or the desktop does not give the key. | Check the next rows. Use **Ask a question** in the tray menu. | See the rows |
-| `… has no query now.` or `… answers no questions.` | The service has no questions. | Use a service that answers questions. | The service |
-| `… refused the question (403).` followed by a text of the service | You may not ask. Custos removes the key line until your next sign in. | Ask your regiment for the right role. | The service, and your regiment |
-| `Cannot reach …: …. Try again.` | The connection to the service failed while Custos sent the question. | Check your connection. Ask again. | You, or the service |
+| No key line in the overlay, and the key does nothing. | The service has no questions, the service refused you, or the desktop does not give the key. | Check the next rows. Use **Ask a question** in the tray menu. | See below |
+| `… has no query now.` or `… answers no questions.` | The service has no questions. | Use a service that answers questions. | The backend service |
+| `… refused the question (403).` followed by a text of the backend service | You may not ask. Custos removes the key line until your next sign in. | Ask your regiment for the correct permission. | The backend service, and your regiment |
+| `Cannot reach …: …. Try again.` | The connection to the service failed while Custos sent the question. | Check your connection. Ask again. | You, or the backend service |
 | `Sign in to ask a question.` | Custos has no valid token. | Sign in. | You |
-| `The service is not available. Custos cannot send the question.` | Custos does not have the service. | Wait for the service. | The service, or you |
+| `The service is not available. Custos cannot send the question.` | Custos does not have the service. | Wait for the service. | The backend service, or you |
 | A text of the service, then `Try again in … s.` | You asked too often, or you reached a limit. The text gives the wait. | Wait for the time in the text. | None |
-| `No contact with …` | The service sent nothing before the deadline of the state. | Ask again. If it repeats, ask the operator. | The service |
+| `No contact with …` | The service sent nothing before the deadline of the state. | Ask again. If it repeats, ask the operator. | The backend service |
 | `The question expired.` | You did not decide before the countdown ended. | Ask again. | You |
-| `… stopped while it worked on the question.` | The service stopped. | Ask again. | The service |
-| `The result of the change is not known.` | The service did not tell the result. | Check the data before you ask again. | The service |
+| `… stopped while it worked on the question.` | The service stopped. | Ask again. | The backend service |
+| `The result of the change is not known.` | The service did not tell the result. | Check the data before you ask again. | The backend service |
 | `cannot register the application ID with the portal` in the log | A build with no launcher entry. | Install Custos with `install.sh`. | You |
 
 <ArrowLink href="/guides/ask/">Ask a question</ArrowLink>
@@ -114,7 +114,7 @@ Custos also writes each message of the stream to `messages.jsonl`. The file is i
 
 ## Ask a person
 
-If the tables do not help, ask in the [Discord](https://discord.gg/atlashq). Say which text you see, and which service you use. Do not share your tokens.
+If the tables do not help, ask in the [Discord](https://discord.gg/atlashq). Provide screenshots and say which service you use so we can help identify the problem.
 
 ## Related pages
 

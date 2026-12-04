@@ -19,18 +19,17 @@ Make sure that your PC can run Custos before you install it.
 		### Windows
 
 		1. Download the installer `Custos_<version>_x64-setup.exe` from the [Download](/download/) page.
-		2. Start the installer. It is not signed, so Windows shows "Windows protected your PC". Select **More info**, then **Run anyway**. If Smart App Control is on, Windows blocks the installer.
-		3. The installer installs Custos for the current user. It needs no administrator rights. If the PC has no WebView2 runtime, the installer downloads it.
-		4. Start Custos from the Start menu. At the first start, Custos writes the settings file `%APPDATA%\custos\config.toml`.
-		5. Use **Sign in** in the tray menu.
+		1. Start the installer. It is not signed, so Windows shows "Windows protected your PC". Select **More info**, then **Run anyway**. If Smart App Control is on, Windows blocks the installer.
+		1. The installer installs Custos for the current user. It needs no administrator rights. If the PC has no WebView2 runtime, the installer downloads it.
+		1. Start Custos from the Start menu. At the first start, Custos writes the settings file `%APPDATA%\custos\config.toml`.
+		1. Use **Sign in** in the tray menu.
 	</Panel>
 	<Panel as="section">
 		### Linux
 
-		1. Download `install.sh` from the [Download](/download/) page.
-		2. Run `sh install.sh`. The script downloads the AppImage of the same release, and makes sure that its SHA-256 digest is correct. It installs the file as `~/.local/bin/custos`, and adds Custos to the launcher. It needs no root rights.
-		3. Start Custos from the launcher. At the first start, Custos writes the settings file `~/.config/custos/config.toml`.
-		4. Use **Sign in** in the tray menu.
+		1. Run `curl -fsSL sh https://github.com/atlashq-gg/custos/releases/latest/download/install.sh | sh`. The script downloads the AppImage of the same release, and makes sure that its SHA-256 digest is correct. It installs the file as `~/.local/bin/custos`, and adds Custos to the launcher. It needs no root rights.
+		1. Start Custos from the launcher. At the first start, Custos writes the settings file `~/.config/custos/config.toml`.
+		1. Use **Sign in** in the tray menu.
 
 		The script needs `curl` or `wget`, and a PC with an x86_64 processor. If you run it more than one time, it replaces the installed file.
 	</Panel>
@@ -61,15 +60,14 @@ Custos has no automatic update. Update it by hand.
 **Windows:**
 
 1. Download the installer of the new release from the [Download](/download/) page.
-2. Quit Custos. If Custos runs, the installer asks you to close it.
-3. Start the installer. Windows shows the same warning as at the first install.
-4. The installer shows that Custos is already installed. Select **Uninstall before installing**, then **Next**.
+1. Quit Custos. If Custos runs, the installer asks you to close it.
+1. Start the installer. Windows shows the same warning as at the first install.
+1. The installer shows that Custos is already installed. Select **Uninstall before installing**, then **Next**.
 
 **Linux:**
 
-1. Download the `install.sh` of the new release from the [Download](/download/) page.
-2. Run `sh install.sh`. It replaces the installed file.
-3. If Custos runs, quit it and start it again. A Custos that runs continues with the old file.
+1. Download or run the install script again as described [above](#install).
+1. If Custos is running, quit it and start it again. A Custos that runs continues with the old file.
 
 On the two systems, your settings file and tokens stay.
 
@@ -84,20 +82,20 @@ The release notes list what changes in each release.
 **Windows:**
 
 1. Use **Sign out** in the tray menu, to delete the tokens.
-2. Quit Custos.
-3. Open the list of installed apps in the Windows settings. Select **Custos**, then **Uninstall**.
+1. Quit Custos.
+1. Open the list of installed apps in the Windows settings. Select **Custos**, then **Uninstall**.
 
 The uninstaller removes the program and the Start menu entry. Its option **Delete the application data** deletes the data of the app window only. The uninstaller keeps the settings file in `%APPDATA%\custos` and the message log in `%LOCALAPPDATA%\custos`. Delete these folders by hand if you do not need them.
 
 **Linux:**
 
 1. Use **Sign out** in the tray menu, to delete the tokens.
-2. Quit Custos.
-3. Run `sh install.sh --uninstall`.
+1. Quit Custos.
+1. Run `sh install.sh --uninstall`.
 
 The script removes the file, the launcher entry, and the icons. It keeps the settings file in `~/.config/custos`. Delete that folder by hand if you do not need it.
 
-<ArrowLink href="/guides/privacy/">The data that Custos stores on your PC: Privacy</ArrowLink>
+<ArrowLink href="/guides/privacy/">Privacy Statement</ArrowLink>
 
 ## Optional: check the download
 
