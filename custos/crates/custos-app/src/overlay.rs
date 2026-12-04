@@ -942,7 +942,7 @@ mod platform {
                 "alignRight": self.settings.align == Align::Right,
                 "rate": lines::TYPING_RATE,
                 "period": lines::CURSOR_PERIOD.as_secs_f64(),
-                "style": layout::style(self.settings),
+                "colors": layout::colors(self.settings),
                 "rows": rows,
             });
             // JSON is valid JavaScript.

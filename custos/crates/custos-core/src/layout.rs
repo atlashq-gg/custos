@@ -64,16 +64,16 @@ pub fn area(monitor: Rect, settings: Overlay, scale: f64) -> Rect {
     }
 }
 
-/// The colors of the configuration as CSS, after `dist/overlay.css`: the color of each kind of line,
-/// with a glow of the same color, and a dark shadow that keeps the text readable on a light scene.
-/// GTK on Linux and the page on Windows read it, so it uses only properties that GTK knows.
+/// The colors of the configuration as CSS for GTK on Linux, after `dist/overlay.css`: the color of
+/// each kind of line, with a glow of the same color, and a dark shadow that keeps the text readable on
+/// a light scene. It uses only properties that GTK knows.
 #[must_use]
 pub fn style(settings: Overlay) -> String {
     let rule = |selector: &str, color: Color| {
-        let Color { red, green, blue } = color;
         format!(
-            "#custos-overlay label{selector} {{ color: {color}; text-shadow: 0 0 4px rgba({red}, {green}, {blue}, 0.7), \
-             1px 1px 2px rgba(0, 0, 0, 0.9); }}\n"
+            "#custos-overlay label{selector} {{ color: {color}; text-shadow: 0 0 4px {}, 1px 1px 2px rgba(0, 0, 0, \
+             0.9); }}\n",
+            glow(color)
         )
     };
     [
@@ -82,6 +82,26 @@ pub fn style(settings: Overlay) -> String {
         rule(".custos-input", settings.input_color),
     ]
     .concat()
+}
+
+/// The colors of the configuration as CSS custom properties for the page on Windows, which sets them
+/// on its body (`dist/overlay.js`). The rules of `dist/overlay-layout.css` use them as [`style`] does.
+/// The content security policy of the page refuses a style sheet from a script, but not a property.
+#[must_use]
+pub fn colors(settings: Overlay) -> [(&'static str, String); 6] {
+    [
+        ("--text-color", settings.text_color.to_string()),
+        ("--text-glow", glow(settings.text_color)),
+        ("--error-color", settings.error_color.to_string()),
+        ("--error-glow", glow(settings.error_color)),
+        ("--input-color", settings.input_color.to_string()),
+        ("--input-glow", glow(settings.input_color)),
+    ]
+}
+
+/// The glow around the text: the color, partly transparent.
+fn glow(Color { red, green, blue }: Color) -> String {
+    format!("rgba({red}, {green}, {blue}, 0.7)")
 }
 
 #[expect(clippy::cast_possible_truncation, reason = "a margin is small")]
@@ -119,6 +139,20 @@ mod tests {
         assert!(style.contains("#custos-overlay label { color: #00ff41; text-shadow: 0 0 4px rgba(0, 255, 65, 0.7)"));
         assert!(style.contains("label.custos-error { color: #010203; text-shadow: 0 0 4px rgba(1, 2, 3, 0.7)"));
         assert!(style.contains("label.custos-input { color: #ffb000;"));
+    }
+
+    #[test]
+    fn colors_are_properties_with_their_glow() {
+        let settings = Overlay {
+            input_color: Color::rgb(1, 2, 3),
+            ..Overlay::default()
+        };
+        let colors = colors(settings);
+        assert!(colors.contains(&("--text-color", "#00ff41".to_owned())));
+        assert!(colors.contains(&("--text-glow", "rgba(0, 255, 65, 0.7)".to_owned())));
+        assert!(colors.contains(&("--error-color", "#ff4141".to_owned())));
+        assert!(colors.contains(&("--input-color", "#010203".to_owned())));
+        assert!(colors.contains(&("--input-glow", "rgba(1, 2, 3, 0.7)".to_owned())));
     }
 
     #[test]
