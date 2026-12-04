@@ -8,6 +8,7 @@ import siteTheme from 'site-theme';
 export default defineConfig({
 	site: 'https://custos.atlashq.gg',
 	trailingSlash: 'always',
+	redirects: { '/about/': '/about/features/' },
 	integrations: [
 		starlight({
 			title: 'Custos',
