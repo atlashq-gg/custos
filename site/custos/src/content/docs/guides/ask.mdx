@@ -1,12 +1,12 @@
 ---
 title: Ask a question
-description: You can ask your service a question in plain language. Push a key, type the question at the prompt of the overlay, and read the answer in the overlay. Before the service changes data, you must accept the change.
+description: You can ask your service a question in plain language. Push a key, type the question at the prompt of the overlay, and read the answer in the overlay.
 needs: [questions]
 ---
 
 import { ArrowLink, Grid, Links, Overlay, Placeholder, ServiceBox, Badge } from 'site-theme/components';
 
-<ServiceBox href="https://optio.atlashq.gg/players/ask/" link="Ask Optio, on the Optio site">Optio: what you can ask is on the Optio site.</ServiceBox>
+<ServiceBox href="https://optio.atlashq.gg/players/ask/" link="Ask Optio">Custos uploads text to the backend service for processing. How the service responds is entirely the resposibility of the service.</ServiceBox>
 
 ## Open the input line
 
@@ -29,8 +29,6 @@ On Linux, the key needs a desktop with the `GlobalShortcuts` portal. Sway does n
 
 On KDE Plasma and Sway, the input can make the game leave fullscreen while you type.
 
-<Badge kind="status" value="untested" /> Nobody tested the input with the game yet.
-
 <ArrowLink href="/guides/requirements/">Does it run on my PC?</ArrowLink>
 
 </details>
@@ -52,16 +50,16 @@ While you type:
 
 | Input | Result |
 |---|---|
-| <kbd>Enter</kbd> | Sends the question. A new question replaces the open question. |
+| `Enter` | Sends the question. A new question replaces the open question. |
 | `/new <question>` | Sends the question with no context from the earlier questions. |
 | `/stop` | Stops the open question. |
-| <kbd>Backspace</kbd> | Removes the last character. |
-| <kbd>Y</kbd>, with an empty line | Accepts the change that the service asks about. |
-| <kbd>N</kbd>, with an empty line | Refuses the change. |
+| `Backspace` | Removes the last character. |
+| `Y`, with an empty line | Accepts the change that the service asks about. |
+| `N`, with an empty line | Refuses the change. |
 | `/help` | Shows the commands. |
-| <kbd>PageUp</kbd> | Shows the older lines, one page up. |
-| <kbd>PageDown</kbd> | Shows the newer lines, one page down. |
-| <kbd>Escape</kbd> | Cancels. The game gets the keyboard back. |
+| `PageUp` | Shows the older lines, one page up. |
+| `PageDown` | Shows the newer lines, one page down. |
+| `Escape` | Cancels. The game gets the keyboard back. |
 
 ## States of a question
 
@@ -75,10 +73,14 @@ The overlay shows the question and its state in its own area. The lines of the e
 
 Each state has a deadline. If the service sends nothing before it, the overlay shows `No contact with the service`.
 
-<Grid>
-	<Placeholder text="[SCREENSHOT PLACEHOLDER: The input line with a typed question, then the answer in the overlay.]" />
-	<Placeholder text="[SCREENSHOT PLACEHOLDER: A Y or N question with its countdown.]" />
-</Grid>
+<Overlay
+	lines={[
+		'Example here',
+		{ text: 'Rifle crates +20 (40)', more: true },
+		{ text: '[Ctrl+Alt+K] for input. See /help.', tone: 'input' },
+	]}
+	label="Show an example of a question prompt"
+/>
 
 ## Limits of the input
 
@@ -86,8 +88,6 @@ A question has 1 to 500 characters. The input also stops in these conditions:
 
 - Another window takes the keyboard. Examples are Alt+Tab, a mouse click that goes through the overlay to the game, and a push-to-talk key of Discord. The window that took the keyboard keeps it.
 - You push no key for 60 seconds. The game gets the keyboard back.
-
-In these conditions, Custos keeps the typed text. The next push of the key opens the prompt with it. <kbd>Enter</kbd> and <kbd>Escape</kbd> remove the text.
 
 ## Related pages
 

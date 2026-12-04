@@ -23,7 +23,7 @@ export const sources: SourceOptions = {
 		{
 			id: 'releases',
 			title: 'Release notes',
-			description: 'The changes in each version of Optio and of Server.',
+			description: 'The changes in each version of Optio and of Custos Server.',
 			body: ({ file, t }) => [
 				`## ${t('sources.releases.optio')}`,
 				file('optio/CHANGELOG.md', { depth: 3 }),
@@ -34,7 +34,7 @@ export const sources: SourceOptions = {
 		{
 			id: 'run/configure',
 			title: 'Configure',
-			description: 'The settings and the secrets of Optio and Server.',
+			description: 'The settings and the secrets of Optio and Custos Server.',
 			body: ({ marked, section, t }) => [
 				`## ${t('sources.configure.optio')}`,
 				section('optio/README.md', 'Configuration', { depth: 3 }),

@@ -1,9 +1,10 @@
 ---
-title: "Start here: with your regiment's service"
+title: "With another backend"
 description: This path takes you to the first result with a service other than Optio. You set its address in the settings file of Custos.
 ---
 
 import { Steps } from '@astrojs/starlight/components';
+import DownloadWindows from '../../../components/DownloadWindows.astro';
 import {
 	ArrowLink,
 	Badge,
@@ -29,18 +30,22 @@ import {
 
    <Grid>
    	<Panel>
-   		### Linux
+   		### Windows
 
-   		1. Download `install.sh` from the [Download](/download/) page.
-   		2. Run `sh install.sh`. It needs no root rights.
-   		3. Start Custos from the launcher.
+   		<DownloadWindows />
+
+   		1. Start the installer that the button downloads. It is not signed, so Windows shows "Windows protected your PC". Select **More info**, then **Run anyway**. If Smart App Control is on, Windows blocks the installer.
+   		3. Start Custos from the Start menu.
    	</Panel>
    	<Panel>
-   		### Windows <Badge kind="status" value="experimental" />
+   		### Linux
 
-   		1. Download the installer from the [Download](/download/) page.
-   		2. Start the installer. It is not signed, so Windows shows "Windows protected your PC". Select **More info**, then **Run anyway**. If Smart App Control is on, Windows blocks the installer.
-   		3. Start Custos from the Start menu.
+   		```bash
+   		curl -fsSL https://github.com/atlashq-gg/custos/releases/latest/download/install.sh | sh
+   		```
+
+   		1. Run the command. It needs no root rights.
+   		1. Start Custos from the launcher.
    	</Panel>
    </Grid>
 
@@ -51,11 +56,11 @@ import {
 
 3. ## Open the settings file
 
-   Use **Open configuration** in the tray menu. At the first start, Custos writes the file with the default values. The file is `~/.config/custos/config.toml` on Linux, and `%APPDATA%\custos\config.toml` on Windows.
+   Use **Open configuration** in the tray menu using Notepad or a similar text editor. First time you run the application, Custos creates the file with default values. The file is `%APPDATA%\custos\config.toml` on Windows, and `~/.config/custos/config.toml` on Linux.
 
 4. ## Set the address
 
-   Set `service_url` to the address of your service. Save the file. Custos applies the change at once. The tokens belong to the service, so Custos asks for a new sign-in.
+   Set `service_url` to the address of your service. Save the file. Custos applies the change immediately without needing to restart. If Custos and the service are configured correctly Custos will ask you to sign in.
 
    ```toml
    service_url = "https://example.com"
@@ -63,15 +68,13 @@ import {
 
    The address must use HTTPS. Custos accepts HTTP only for `localhost`.
 
-   <Placeholder text="[SCREENSHOT PLACEHOLDER: The settings file in an editor, with the line of the service address marked.]" />
-
    <Links>
    	<ArrowLink href="/guides/settings/">Settings file</ArrowLink>
    </Links>
 
 5. ## Sign in
 
-   Use **Sign in** in the tray menu. It opens the login page of your service in the browser. This page can look different from the page of Optio. After the login, the browser goes back to Custos. The overlay then shows `Signed in`.
+   Use the **Sign in** option in the tray menu. It will open the login page of your backend in your browser. The browser might ask for permission before it redirects to Custos. Once you have logged in you can close your browser.
 
    <Links>
    	<ArrowLink href="/guides/sign-in/">Sign in and out</ArrowLink>
@@ -79,7 +82,7 @@ import {
 
 6. ## Check the service
 
-   Start the game. After the first upload, the overlay shows `Uploaded` and the size of the file. If your service sends events, each event shows the name of the service as its title in a desktop notification. If you see `Sign in to send stockpile data` or `The service at … is not available`, see the problems page.
+   Start the game. After the first upload, the overlay shows `Uploaded` and the size of the file. If your service sends events, check their documentation to see which events should be sent and when. If you see `Sign in to send stockpile data` or `The service at … is not available`, see the problems page.
 
    <Links>
    	<ArrowLink href="/guides/uploads/">What Custos sends, and when</ArrowLink>
@@ -89,25 +92,9 @@ import {
 </Steps>
 
 :::note
-A service can offer events, questions, or neither. A page of this site that needs a feature shows a badge. If your service does not offer the feature, the page does not apply.
+A service can offer events, questions, or neither. Some functions of Custos require support from the backend to work. If your service does not offer the feature, the function does not apply.
 :::
 
-## Go back to the default service
+## Go back to Optio
 
 Set `service_url` to `https://optio.atlashq.gg`, or remove the line. The tokens belong to the service, so use **Sign in** again.
-
-## Use it with your regiment
-
-<LinkRows>
-	<LinkRow href="/services/directory/" title="Documentation of your service">
-		Find the pages for your service in the directory.
-	</LinkRow>
-</LinkRows>
-
-## Other start path
-
-<LinkRows>
-	<LinkRow href="/start/default-service/" title="Start here: with the default service (Optio)" defaultService>
-		Your regiment uses Optio.
-	</LinkRow>
-</LinkRows>

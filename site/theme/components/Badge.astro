@@ -1,8 +1,8 @@
 ---
-// A badge: the label "Default service", a feature badge, a status mark, or the WIP mark.
+// A badge: a feature badge, a status mark, or the WIP mark.
 // Each badge has a word, so that the color never carries the meaning alone.
 interface Props {
-	kind: 'default' | 'needs' | 'status' | 'wip';
+	kind: 'needs' | 'status' | 'wip';
 	/** The feature for `needs`, the status for `status`. */
 	value?: 'events' | 'questions' | 'experimental' | 'unstable' | 'untested';
 }
@@ -10,7 +10,6 @@ interface Props {
 const { kind, value } = Astro.props;
 const t = Astro.locals.t as (key: string) => string;
 const text = {
-	default: () => t('theme.defaultService'),
 	needs: () => t(`theme.needs.${value}`),
 	status: () => t(`theme.status.${value}`),
 	wip: () => t('theme.wip'),
@@ -31,10 +30,6 @@ const text = {
 		line-height: 1.4;
 		font-weight: 700;
 		white-space: nowrap;
-	}
-	.default {
-		background: var(--green);
-		color: var(--on-green);
 	}
 	.needs {
 		background: var(--lion);

@@ -4,17 +4,16 @@ description: The stockpile report that writes itself.
 template: splash
 hero:
   title: The stockpile report that writes itself.
-  tagline: Custos sends the map data of Foxhole to the service of your regiment while you play. It shows the answers above the game.
+  tagline: Custos records Foxhole map data while you play.
   actions:
     - text: Download Custos
-      link: /download/
+      link: /about/download/
       variant: primary
     - text: Start here
-      link: /start/default-service/
+      link: /start/optio/
       variant: minimal
 heroNotes:
-  - For Linux, and for Windows (experimental).
-  - Reads save files only. No code in the game. Open source. For the two factions. <a href="/guides/safety/">Is Custos safe?</a>
+  - For Windows and Linux. For both factions. Open source. <a href="/guides/safety/">Is Custos safe?</a>
 heroFigure:
   overlay:
     - Uploaded 120kB
@@ -22,38 +21,36 @@ heroFigure:
     - { text: Rifle crates +20 (40), more: true }
     - { text: Basic Materials -400 (0), more: true }
     - { text: '[Ctrl+Alt+K] for input. See /help.', tone: input }
-  caption: '[SCREENSHOT PLACEHOLDER: The game with the overlay in a corner. Three or four green lines of stockpile events.]'
+  # caption: '[SCREENSHOT PLACEHOLDER: The game with the overlay in a corner. Three or four green lines of stockpile events.]'
 ---
 
 import { Section, Results, Result, ArrowLink, Links, LinkRows, LinkRow } from 'site-theme/components';
 
 <Section title="While you play" id="while-you-play">
   <Results numbered>
-    <Result title="It reports for you">Custos sends the map data file after it changes.</Result>
-    <Result title="You see your stock">Stock changes from your service show as lines above the game.</Result>
-    <Result title="You can ask">Push <kbd>Ctrl+Alt+K</kbd>, type a question, and read the answer.</Result>
+    <Result title="Update map pins to report">Custos reports every time you refresh a map pin in-game.</Result>
+    <Result title="Stream changes">Changes shown as text over the game screen to you and your regiment.</Result>
+    <Result title="Ask questions">Push <kbd>Ctrl+Alt+K</kbd> to type a question in plain language, and read the answer.</Result>
   </Results>
 
-  Steps 2 and 3 need a service that offers events and questions.
-
   <Links>
-    <ArrowLink href="/features/">All features</ArrowLink>
+    <ArrowLink href="/about/features/">All features</ArrowLink>
   </Links>
 </Section>
 
 <Section title="Where next?" id="where-next">
   <LinkRows>
-    <LinkRow href="https://optio.atlashq.gg/players/access/" title="My regiment uses Optio" action="Get access, on the Optio site" defaultService>
-      Optio serves supported regiments only. For news on more regiments: Discord [DISCORD LINK].
+    <LinkRow href="https://optio.atlashq.gg/players/access/" title="We use Optio" action="Get access">
+      Optio is the default backend for Custos. Currently in closed testing.
     </LinkRow>
-    <LinkRow href="/services/directory/" title="My regiment has its own service" action="Directory of services">
-      You need one address from your regiment.
+    <LinkRow href="/services/directory/" title="We use a different logistics tool" action="Directory of services">
+      Other services can receive uploads from Custos.
     </LinkRow>
     <LinkRow href="/regiments/choose/" title="I lead a regiment" action="Choose a service">
-      Compare three ways to give your regiment a service.
+      See how you could use Custos for your regiment.
     </LinkRow>
     <LinkRow href="/developers/" title="I write software" action="Developers">
-      Build a service to the specification, or work on Custos.
+      Implement the specification to integrate Custos into your existing software, or work on Custos itself.
     </LinkRow>
   </LinkRows>
 </Section>

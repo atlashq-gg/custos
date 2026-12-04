@@ -8,6 +8,7 @@ import siteTheme from 'site-theme';
 export default defineConfig({
 	site: 'https://custos.atlashq.gg',
 	trailingSlash: 'always',
+	redirects: { '/about/': '/about/features/' },
 	integrations: [
 		starlight({
 			title: 'Custos',
@@ -19,19 +20,19 @@ export default defineConfig({
 			credits: false,
 			sidebar: [
 				{
-					label: 'About Custos',
+					label: 'About',
 					items: [
-						{ label: 'Features', link: '/features/' },
-						{ label: 'Download', link: '/download/' },
-						{ label: 'FAQ', link: '/faq/' },
-						{ label: 'Release notes', link: '/releases/' },
+						{ label: 'Features', link: '/about/features/' },
+						{ label: 'Download', link: '/about/download/' },
+						{ label: 'FAQ', link: '/about/faq/' },
+						{ label: 'Release notes', link: '/about/releases/' },
 					],
 				},
 				{
 					label: 'Start here',
 					items: [
-						{ label: 'With the default service (Optio)', link: '/start/default-service/' },
-						{ label: "With your regiment's service", link: '/start/your-service/' },
+						{ label: 'With Optio', link: '/start/optio/' },
+						{ label: "With another backend", link: '/start/your-service/' },
 					],
 				},
 				{
@@ -54,7 +55,7 @@ export default defineConfig({
 					label: 'For regiments',
 					items: [
 						{ label: 'Choose a service', link: '/regiments/choose/' },
-						{ label: 'Your own service, in plain words', link: '/regiments/own-service/' },
+						{ label: 'Integrate Custos into your service', link: '/regiments/own-service/' },
 					],
 				},
 				{
@@ -103,26 +104,27 @@ export default defineConfig({
 			plugins: [
 				siteTheme({
 					nav: [
-						{ key: 'nav.start', link: '/start/default-service/' },
+						{ key: 'nav.start', link: '/start/optio/' },
 						{ key: 'nav.guides', link: '/guides/install/' },
 						{ key: 'nav.regiments', link: '/regiments/choose/' },
-						{ key: 'nav.developers', link: '/developers/' },
+            { key: 'nav.developers', link: '/developers/' },
+						{ key: 'nav.about', link: '/about/' },
 					],
-					action: { key: 'nav.download', link: '/download/' },
+					action: { key: 'nav.download', link: '/about/download/' },
 					otherSite: 'https://optio.atlashq.gg/',
 					footer: [
-						{ key: 'footer.features', link: '/features/' },
-						{ key: 'footer.download', link: '/download/' },
+						{ key: 'footer.features', link: '/about/features/' },
+						{ key: 'footer.download', link: '/about/download/' },
 						{ key: 'footer.guides', link: '/guides/install/' },
-						{ key: 'footer.faq', link: '/faq/' },
+						{ key: 'footer.faq', link: '/about/faq/' },
 						{ key: 'footer.services', link: '/services/directory/' },
-						{ key: 'footer.releases', link: '/releases/' },
+						{ key: 'footer.releases', link: '/about/releases/' },
 						{ key: 'footer.privacy', link: '/guides/privacy/' },
 						{ key: 'footer.security', link: '/project/security/' },
 						{ key: 'footer.licences', link: '/project/legal/' },
 						{ key: 'footer.contribute', link: '/project/contribute/' },
 						{ key: 'footer.github', link: 'https://github.com/atlashq-gg/custos' },
-						{ key: 'footer.discord', link: '#discord-link' },
+						{ key: 'footer.discord', link: 'https://discord.gg/atlashq' },
 					],
 				}),
 			],

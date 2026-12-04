@@ -4,13 +4,12 @@ import Badge from '../components/Badge.astro';
 
 const { data } = Astro.locals.starlightRoute.entry;
 const needs = data.needs ?? [];
-const hasBadges = data.defaultService || needs.length > 0 || data.status;
+const hasBadges = needs.length > 0 || data.status;
 ---
 
 <h1 id="_top">{data.title}</h1>
 {hasBadges && (
 	<div class="badges">
-		{data.defaultService && <Badge kind="default" />}
 		{needs.map((feature) => <Badge kind="needs" value={feature} />)}
 		{data.status && <Badge kind="status" value={data.status} />}
 	</div>

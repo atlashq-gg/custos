@@ -44,7 +44,7 @@ const chapters: { slug: string; file: string; description: string; status?: 'uns
 
 const pages: SourcePage[] = [
 	{
-		id: 'releases',
+		id: 'about/releases',
 		title: 'Release notes',
 		description: 'The changes in each version of the Custos app and of the specification.',
 		body: ({ file, t }) => [
@@ -96,7 +96,7 @@ export const sources: SourceOptions = {
 	pages,
 	strings,
 	routes: {
-		'custos/CHANGELOG.md': `/releases/#${slug(strings['sources.releases.custos'])}`,
+		'custos/CHANGELOG.md': `/about/releases/#${slug(strings['sources.releases.custos'])}`,
 		'custos/README.md#configuration': '/guides/settings/',
 		'spec/README.md': `/${SPECIFICATION}/`,
 		...Object.fromEntries(

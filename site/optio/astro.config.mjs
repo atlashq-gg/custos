@@ -91,7 +91,7 @@ export default defineConfig({
 						{ key: 'nav.manage', link: '/manage/' },
 						{ key: 'nav.run', link: '/run/' },
 					],
-					action: { key: 'nav.getCustos', link: 'https://custos.atlashq.gg/download/' },
+					action: { key: 'nav.getCustos', link: 'https://custos.atlashq.gg/about/download/' },
 					otherSite: 'https://custos.atlashq.gg/',
 					footer: [
 						{ key: 'footer.features', link: '/features/' },
@@ -106,7 +106,7 @@ export default defineConfig({
 						{ key: 'footer.licences', link: 'https://custos.atlashq.gg/project/legal/' },
 						{ key: 'footer.contribute', link: 'https://custos.atlashq.gg/project/contribute/' },
 						{ key: 'footer.github', link: 'https://github.com/atlashq-gg/custos' },
-						{ key: 'footer.discord', link: '#discord-link' },
+						{ key: 'footer.discord', link: 'https://discord.gg/atlashq' },
 					],
 				}),
 			],

@@ -7,7 +7,7 @@ import { ArrowLink, Links } from 'site-theme/components';
 
 ## Limit
 
-One regiment for each realm. Keycloak has no authenticator that lets a user choose a Discord server. The scope `custos-guild` gives each token of the realm the same Discord server, in the claim `active_guild`. Outside development, Optio and the Server refuse a token with no `active_guild`.
+One regiment for each realm. Keycloak has no authenticator that lets a user choose a Discord server. The scope `custos-guild` gives each token of the realm the same Discord server, in the claim `active_guild`. Outside development, Optio and Custos Server refuse a token with no `active_guild`.
 
 For a second regiment, run a second realm, and a second system. Remove the scope `custos-guild` only when a login can set the claim for each user.
 
@@ -40,7 +40,7 @@ Do these steps for each user of Custos:
 
 Keycloak shows the token of a client for a user with no login. In **Clients**, open the client, then the tab **Client scopes**, then the sub-tab **Evaluate**. Select the user, and enter the scopes.
 
-- For the client `optio` with `custos:read`, the access token must have `discord_id`, `active_guild`, and the audience of the Server.
+- For the client `optio` with `custos:read`, the access token must have `discord_id`, `active_guild`, and the audience of Custos Server.
 - For the client of Custos with `custos:client`, the access token must have the audience `optio`. Keycloak registers the client of Custos at the first sign-in of Custos.
 
 Then sign in with Custos as the user, and ask a question. The log of Optio must show no refused token exchange.

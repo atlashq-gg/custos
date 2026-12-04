@@ -3,7 +3,6 @@
 	"theme.sections": "Sections",
 	"theme.footerNav": "Footer",
 	"theme.wip": "WIP",
-	"theme.defaultService": "Default service",
 	"theme.needs.events": "Needs a service that shows events",
 	"theme.needs.questions": "Needs a service that answers questions",
 	"theme.status.experimental": "Experimental",

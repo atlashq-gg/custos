@@ -2,7 +2,7 @@
 // The cards of the directory: one card for each file in src/content/directory/. The default
 // service comes first, then the other services by name.
 import { getCollection } from 'astro:content';
-import { ArrowLink, Badge } from 'site-theme/components';
+import { ArrowLink } from 'site-theme/components';
 
 const t = Astro.locals.t as (key: string) => string;
 const entries = (await getCollection('directory')).sort(
@@ -14,7 +14,7 @@ const isUrl = (value: string) => value.startsWith('https://');
 <div class="cards not-content">
 	{entries.map(({ data }) => (
 		<article class="card">
-			<div class="title"><h3>{data.name}</h3>{data.default && <Badge kind="default" />}</div>
+			<div class="title"><h3>{data.name}</h3></div>
 			<p>{data.summary}</p>
 			<dl>
 				<dt>{t('directory.operator')}</dt><dd>{data.operator}</dd>

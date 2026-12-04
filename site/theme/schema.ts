@@ -14,8 +14,6 @@ const overlayLine = z.union([
 
 /** Frontmatter fields that the theme adds to each page. */
 export const pageSchema = z.object({
-	/** Shows the label "Default service": the page is about Optio on the Custos site. */
-	defaultService: z.boolean().default(false),
 	/** Shows a feature badge for each feature that the page needs from a service. */
 	needs: z.array(z.enum(['events', 'questions'])).default([]),
 	/** Shows the status mark of the fact that the page is the home of. */
