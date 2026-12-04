@@ -1,28 +1,23 @@
 ---
 title: Reference implementation
-description: Optio and Server are the reference implementation of the specification. Their source is in the repository of the project.
+description: Optio and Custos Server are the reference implementation of the specification. Their source is in the repository of the project.
 ---
 
 import { ArrowLink, Links } from 'site-theme/components';
 
-Optio is the service that the Custos app calls. It implements the specification. Server holds the stockpile records behind Optio.
-
-<Links>
-	<ArrowLink href="https://github.com/atlashq-gg/custos/tree/main/optio">optio/, on GitHub</ArrowLink>
-	<ArrowLink href="https://github.com/atlashq-gg/custos/tree/main/server">server/, on GitHub</ArrowLink>
-</Links>
+Optio is the service that the Custos app calls. It implements the specification. Custos Server holds the stockpile records and processes the uploaded map data.
 
 ## The AGPL licence
 
-`optio/` and `server/` are under the GNU Affero General Public License, version 3 or later (AGPL-3.0-or-later). The specification and the Custos app are under the MIT licence.
+`optio/` and `server/` are licensed under the GNU Affero General Public License, version 3 or later (AGPL-3.0-or-later). The specification and the Custos app are licensed under the MIT licence.
 
 :::caution
-If you copy code from `optio/` or `server/` into your service, your service must also be under the AGPL. If users reach your service over a network, you must give them its source code. Read the licence text before you copy.
+If you copy code from `optio/` or `server/` into your service, your service must also be licensed under the AGPL. If users reach your service over a network, you must give them its source code. Read the licence text before you copy.
 :::
 
-The catalog of the game in `server/` is not under the AGPL. It is under CC BY-NC-SA 4.0, and the NonCommercial term applies to each package that holds it. Read `server/catalog/LICENSE.md` before you copy it.
+The catalog of Foxhole in `server/` is not licensed under AGPL. It is under CC BY-NC-SA 4.0, and the NonCommercial term applies to each package that holds it. Read `server/catalog/LICENSE.md` before you copy it.
 
-If you write your own implementation from the specification, you do not need the AGPL. The specification is under the MIT licence.
+If you write your own implementation from the specification, it is not required to be AGPL licensed. The specification is licensed under the MIT licence.
 
 <ArrowLink href="/project/legal/">Licences and legal</ArrowLink>
 

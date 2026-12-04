@@ -1,6 +1,6 @@
 ---
 title: Test with Custos
-description: Run Custos against a service on your own computer. You need no game. You use a test folder in place of the save folder.
+description: Run Custos against a service on your own computer. You can test without Foxhole.
 ---
 
 import { ArrowLink, Links } from 'site-theme/components';
@@ -9,17 +9,21 @@ import { ArrowLink, Links } from 'site-theme/components';
 
 You need a service on your computer. The repository holds a full system for tests: Optio, Server, the login, and the event broker. The README of Custos gives the steps and the addresses of the local resources. The login of this system has a test user.
 
-<ArrowLink href="https://github.com/atlashq-gg/custos/blob/main/custos/README.md#development">Development, in the README of Custos, on GitHub</ArrowLink>
+<ArrowLink href="https://github.com/atlashq-gg/custos/blob/main/custos/README.md#development">Local Development Instructions on Github</ArrowLink>
 
 If you test your own service, run it on a `localhost` address.
 
 ## Set the service address
 
-Custos reads the address of your service from `service_url` in its settings file. Custos accepts a plain `http://` address for `localhost` only. Any other address must use `https://`.
+Custos reads the address of your service from `service_url` in its settings file.
 
 ```toml
 service_url = "http://localhost:5090"
 ```
+
+:::note
+Release versions of Custos _will_ allow an `http://` address for the service but **only** for `localhost`. If you are testing with the service running on another machine then you must somehow proxy the request, e.g. using `ssh -L` or similar.
+:::
 
 Custos applies the change at once. A new `service_url` starts the engine again, because the tokens belong to the service.
 
@@ -63,10 +67,10 @@ When the file is larger than 5 MiB, it becomes `messages.1.jsonl`, and a new fil
 
 ## Build Custos from the source
 
-If you need a build with your own changes, use the instructions in the README of the Custos project.
+If you need a build with your own changes, use the instructions in the README file of the Custos project.
 
 <Links>
-	<ArrowLink href="https://github.com/atlashq-gg/custos/blob/main/custos/README.md">README of Custos, on GitHub</ArrowLink>
+	<ArrowLink href="https://github.com/atlashq-gg/custos/blob/main/custos/README.md">Build Instructions on Github</ArrowLink>
 </Links>
 
 ## Related pages
