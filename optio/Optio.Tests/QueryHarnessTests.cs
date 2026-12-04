@@ -40,6 +40,7 @@ public sealed class QueryHarnessTests
             Assert.That(_status, Is.EqualTo(new[] { "Custos: Find items" }));
             Assert.That(result.Messages, Has.Count.EqualTo(4));
             Assert.That(_model.Requests.All(r => !r.Answer), Is.True);
+            Assert.That(_model.Requests.First().System.Shared, Does.Not.Contain("times"));
         }
     }
 
@@ -63,6 +64,10 @@ public sealed class QueryHarnessTests
             Assert.That(call.Arguments, Is.Empty);
             Assert.That(output.CallId, Is.EqualTo(call.Id));
             Assert.That(output.Content, Does.Contain("\"local\":\"2026-11-29T15:03:05+01:00\""));
+            Assert.That(
+                _model.Requests.Single().System.Shared,
+                Does.EndWith("write the text of its call at the start of the question.")
+            );
             Assert.That(_status, Is.Empty);
             Assert.That(result.Messages, Has.Count.EqualTo(4));
         }

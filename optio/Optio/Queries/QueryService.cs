@@ -14,7 +14,8 @@ internal sealed record QueryRequest(
     string Reference,
     string Text,
     bool NewConversation,
-    string? TimeZone = null
+    string? TimeZone = null,
+    string? Locale = null
 );
 
 /// <summary>The outcome of a request: a status, and the state document or a problem. A problem
@@ -169,7 +170,8 @@ internal sealed partial class QueryService(
                 null,
                 _owner,
                 now,
-                TimeZone: request.TimeZone
+                TimeZone: request.TimeZone,
+                Locale: request.Locale
             );
             var (_, revision) = await store.GetAsync(client.Key, cancellationToken);
             if (await store.TryPutAsync(query, revision, cancellationToken) is null)
@@ -184,7 +186,7 @@ internal sealed partial class QueryService(
             StartPart(
                 client,
                 query,
-                new ToolUser(accessToken, client.Guild, client.User, query.TimeZone),
+                new ToolUser(accessToken, client.Guild, client.User, query.TimeZone, query.Locale),
                 end,
                 null
             );
@@ -280,7 +282,13 @@ internal sealed partial class QueryService(
         CancelTimer(client.Key);
         if (changed.State == QueryStates.Applying)
         {
-            var user = new ToolUser(accessToken, client.Guild, client.User, changed.TimeZone);
+            var user = new ToolUser(
+                accessToken,
+                client.Guild,
+                client.User,
+                changed.TimeZone,
+                changed.Locale
+            );
             StartApply(client, changed, before!.Pending!, user, PartEnd(now, tokenExpiry));
             return new QueryOutcome(StatusCodes.Status200OK, changed);
         }

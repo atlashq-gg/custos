@@ -81,10 +81,15 @@ internal sealed class FakeTools : IToolSource
 
     public ConcurrentQueue<(ToolUser User, WriteCall Call)> Writes { get; } = new();
 
+    public ConcurrentQueue<ToolUser> Users { get; } = new();
+
     public bool Serves(string service) => service == "custos";
 
-    public Task<IToolSession> OpenAsync(ToolUser user, CancellationToken cancellationToken) =>
-        Task.FromResult<IToolSession>(new Session(this));
+    public Task<IToolSession> OpenAsync(ToolUser user, CancellationToken cancellationToken)
+    {
+        Users.Enqueue(user);
+        return Task.FromResult<IToolSession>(new Session(this));
+    }
 
     public async Task<ToolResult> CallWriteAsync(
         ToolUser user,

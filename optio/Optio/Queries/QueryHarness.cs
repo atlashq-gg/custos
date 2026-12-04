@@ -122,7 +122,8 @@ internal sealed class QueryHarness(
                 session.Services,
                 query.Guild,
                 prompts,
-                scheduled: approved is not null
+                scheduled: approved is not null,
+                times: session.Tools.Any(t => t.Name == CurrentTime.ModelName)
             );
             var offered = approved is null
                 ? session.Tools
@@ -394,14 +395,16 @@ internal sealed class QueryHarness(
     /// the order of the role IDs. These texts come last and in their own blocks, so that the
     /// system prompt can state that its rules come first. A <paramref name="scheduled"/> query
     /// also tells the model that the user is not present, and that only a message tool sends a
-    /// message.
+    /// message. With <paramref name="times"/>, the shared part tells the model to write each time
+    /// as the text of <see cref="CurrentTime"/> (#249).
     /// </summary>
     internal static SystemPrompt SystemPrompt(
         OptioOptions options,
         IReadOnlyList<ServiceCard> services,
         ulong guild,
         MemberPrompts prompts,
-        bool scheduled = false
+        bool scheduled = false,
+        bool times = false
     )
     {
         var shared = new StringBuilder(options.SystemPrompt?.Trim());
@@ -423,6 +426,15 @@ internal sealed class QueryHarness(
         if (!string.IsNullOrWhiteSpace(options.OperatorText))
             shared.Append("\n\n").Append(options.OperatorText.Trim());
         shared.Append("\n\nWrite the answer as plain text with no markup.");
+        if (times)
+        {
+            shared.Append(
+                " The tools give times in UTC. Do not convert or format a time yourself: give "
+                    + $"each time of the answer to {CurrentTime.ModelName} in times, and write "
+                    + "its text. For the time now, write the text of its call at the start of the "
+                    + "question."
+            );
+        }
 
         var member = new StringBuilder(
             string.Create(

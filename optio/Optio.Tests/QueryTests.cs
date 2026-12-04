@@ -94,7 +94,7 @@ public sealed class QueryTests
     }
 
     [Test]
-    public async Task Query_with_a_time_zone_and_a_locale_gets_202()
+    public async Task Query_with_a_time_zone_and_a_locale_gets_202_and_gives_both_to_the_tools()
     {
         _factory.Model.Turns.Enqueue(FakeModel.Answer("It is noon."));
         var body = JsonSerializer.SerializeToElement(
@@ -108,9 +108,16 @@ public sealed class QueryTests
         );
 
         var response = await Client().PostAsJsonAsync(QueryPath, body);
+        await _factory.Model.Called.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        var user = _factory.Tools.Users.Single();
 
         SpecSchemas.AssertQuery(body);
-        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Accepted));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Accepted));
+            Assert.That(user.TimeZone, Is.EqualTo("America/Argentina/Buenos_Aires"));
+            Assert.That(user.Locale, Is.EqualTo("nb-NO"));
+        }
     }
 
     [Test]

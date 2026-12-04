@@ -1,12 +1,14 @@
 namespace Optio.Harness;
 
 /// <summary>The user of the tools: the access token of Custos, the guild, the user, and the time
-/// zone of the query request when it has one.</summary>
+/// zone and the locale of the query request when it has them. A scheduled query has no
+/// locale.</summary>
 internal sealed record ToolUser(
     string AccessToken,
     ulong Guild,
     ulong User,
-    string? TimeZone = null
+    string? TimeZone = null,
+    string? Locale = null
 );
 
 /// <summary>A service for the prompt: its name, its title for the user, its card, and whether

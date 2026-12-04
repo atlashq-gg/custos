@@ -76,7 +76,13 @@ internal static partial class QueryEndpoint
             )
             : await queries.SubmitAsync(
                 client,
-                new QueryRequest(body.Reference, body.Text!, body.NewConversation, body.TimeZone),
+                new QueryRequest(
+                    body.Reference,
+                    body.Text!,
+                    body.NewConversation,
+                    body.TimeZone,
+                    body.Locale
+                ),
                 token,
                 Expiry(user),
                 cancellationToken
@@ -127,7 +133,7 @@ internal static partial class QueryEndpoint
             if (hasAction)
             {
                 return action.GetString() is { } a && Actions.Contains(a)
-                    ? new Body(referenceText, null, a, false, null)
+                    ? new Body(referenceText, null, a, false)
                     : null;
             }
 
@@ -147,7 +153,8 @@ internal static partial class QueryEndpoint
                     t,
                     null,
                     newConversation,
-                    root.TryGetProperty("time_zone", out var zone) ? zone.GetString() : null
+                    Member(root, "time_zone"),
+                    Member(root, "locale")
                 )
                 : null;
         }
@@ -163,12 +170,16 @@ internal static partial class QueryEndpoint
         !root.TryGetProperty(name, out var value)
         || value.GetString() is { } s && s.Length <= max && pattern.IsMatch(s);
 
+    private static string? Member(JsonElement root, string name) =>
+        root.TryGetProperty(name, out var value) ? value.GetString() : null;
+
     internal sealed record Body(
         string Reference,
         string? Text,
         string? Action,
         bool NewConversation,
-        string? TimeZone
+        string? TimeZone = null,
+        string? Locale = null
     );
 
     /// <summary>The expiry of the token in the claim <c>exp</c>.</summary>
