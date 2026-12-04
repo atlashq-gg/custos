@@ -27,7 +27,7 @@ export const directoryEntry = z.object({
 	/** What the service stores and who reads it. */
 	privacy_url: z.url(),
 	/** The last Custos version that the operator tested. */
-	custos_tested: z.union([z.string().regex(/^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/), placeholder]),
+	custos_tested: z.string(),
 	/** `optio` tells the player that the pages of the Optio site apply. */
 	based_on: z.enum(['optio', 'own']),
 	/** The date of the pull request. */
@@ -36,6 +36,6 @@ export const directoryEntry = z.object({
 	license: z.string().optional(),
 	languages: z.array(z.string()).optional(),
 	shards: z.array(z.string()).optional(),
-	/** Marks the default service of the app. Only the entry of Optio sets it. */
+	/** Lists the entry first. Only the entry of Optio sets it. */
 	default: z.boolean().default(false),
 });

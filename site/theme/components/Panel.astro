@@ -22,6 +22,19 @@ const { as: Tag = 'div' } = Astro.props;
 	.panel > :global(*) {
 		margin: 0;
 	}
+	/* A code block fills the panel. Long lines wrap, and the block grows to 32rem before it scrolls. */
+	.panel > :global(.expressive-code) {
+		align-self: stretch;
+		min-width: 0;
+	}
+	.panel :global(.expressive-code pre) {
+		max-height: 32rem;
+		overflow-y: auto;
+	}
+	.panel :global(.expressive-code .ec-line .code) {
+		white-space: pre-wrap;
+		overflow-wrap: anywhere;
+	}
 	.panel :global(h2),
 	.panel :global(h3) {
 		margin: 0 !important;

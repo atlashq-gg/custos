@@ -1,7 +1,6 @@
 ---
-// The service box of a Custos guide on a paired topic. The first line names the default service
+// The service box of a Custos guide on a paired topic. The first line names Optio
 // and links to the paired page on the Optio site. The slot holds the text of the first line.
-import Badge from './Badge.astro';
 import ArrowLink from './ArrowLink.astro';
 
 interface Props {
@@ -15,8 +14,7 @@ const t = Astro.locals.t as (key: string) => string;
 ---
 
 <aside class="service-box not-content" aria-label={t('theme.serviceBox.label')}>
-	<div class="first"><Badge kind="default" /><span><slot /></span><ArrowLink href={href}>{link}</ArrowLink></div>
-	<div class="other">{t('theme.serviceBox.other')}</div>
+	<div class="first"><span><slot /></span><ArrowLink href={href}>{link}</ArrowLink></div>
 </aside>
 
 <style>
