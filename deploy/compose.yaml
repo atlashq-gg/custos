@@ -11,7 +11,7 @@ services:
       - events-data:/data
 
   server:
-    image: ghcr.io/atlashq-gg/custos-server:0.3.0
+    image: ghcr.io/atlashq-gg/custos-server:0.4.0
     restart: unless-stopped
     environment:
       ConnectionStrings__custos: >-
@@ -30,7 +30,7 @@ services:
       - postgres
 
   optio:
-    image: ghcr.io/atlashq-gg/custos-optio:0.1.0
+    image: ghcr.io/atlashq-gg/custos-optio:0.2.0
     restart: unless-stopped
     environment:
       ConnectionStrings__events: nats://optio:${OPTIO_BROKER_PASSWORD}@events:4222
