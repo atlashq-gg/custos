@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.4.0-alpha.3
+
+A pre-release, with the colors of the overlay on Windows again, a log file of the application, and a page in the browser at the end of the login.
 
 - On Windows, the overlay shows the colors of the configuration again. Before, all its text was black, because the content security policy of the page refused the style sheet with the colors. The page now gets the colors as CSS properties (#246).
 - Custos writes its application log also to a file, by default `custos.log` in its local data folder. At 5 MiB, the file becomes `custos.1.log`, and a new file starts. A release build on Windows has no console, so before, its log was lost (#248).
