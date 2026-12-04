@@ -13,10 +13,8 @@ import { LinkButton } from '@astrojs/starlight/components';
 
     <LinkButton href="https://github.com/atlashq-gg/custos/releases/latest" variant="primary">Download for Windows</LinkButton>
 
-    [FILE NAME, SIZE, AND VERSION FROM THE RELEASE DATA]
-
-    1. Download the installer.
-    2. Start the installer. It is not signed, so Windows shows "Windows protected your PC".
+    1. Download the installer, listed under `Assets` as `Custos_X.Y.Z_x64-setup.exe`.
+    2. Start the installer. It is not signed, so Windows will show _Windows protected your PC_.
     3. Start Custos from the Start menu.
 
     If Smart App Control is on, Windows blocks the installer.
@@ -24,9 +22,9 @@ import { LinkButton } from '@astrojs/starlight/components';
   <Panel as="section">
     ## Linux
 
-    <LinkButton href="https://github.com/atlashq-gg/custos/releases/latest/download/install.sh" variant="secondary">Download for Linux</LinkButton>
-
-    [FILE NAME, SIZE, AND VERSION FROM THE RELEASE DATA]
+    ```bash
+    curl -fsSL sh https://github.com/atlashq-gg/custos/releases/latest/download/install.sh | sh
+    ```
 
     1. Download `install.sh`.
     2. Run `sh install.sh`. It needs no root rights.
@@ -43,13 +41,13 @@ import { LinkButton } from '@astrojs/starlight/components';
 
 ## Is it safe?
 
-Custos reads save files only. It puts no code in the game. It is open source. It is for the two factions.
+Custos reads save files only. It puts no code in the game. It is open source and for both factions.
 
 <ArrowLink href="/guides/safety/">Is Custos safe?</ArrowLink>
 
 ## Make sure that a file is genuine
 
-CI attests each file. To make sure that the CI of the repository built a file, run this command. The command needs a GitHub login.
+CI attests each file. To make sure that the CI of the repository built a file, run this command. The command requires the Github CLI and authentication.
 
 ```sh
 gh attestation verify <file> --repo atlashq-gg/custos
