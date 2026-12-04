@@ -119,6 +119,14 @@ hint = true
 # or F1 to F12. They must be different. Defaults: "PageUp" and "PageDown".
 scroll_up = "PageUp"
 scroll_down = "PageDown"
+
+# Optional. The log of the application (see Application log).
+[log]
+# Optional. The file. Custos reads this key only when it starts. Default: custos.log in the local data folder.
+# file = "/home/user/.local/share/custos/custos.log"
+# The level: "error", "warn", "info", "debug", "trace", or a filter such as "info,custos=debug".
+# RUST_LOG replaces it. Default: "info".
+level = "info"
 ```
 
 The file that Custos writes at the first start has each value in a comment. Its example paths are the paths of the user: on Linux below `$HOME`, and on Windows below `%LOCALAPPDATA%`. On Windows, the file has no `steam_root`, and the default `save_dir` is `%LOCALAPPDATA%\Foxhole\Saved\SaveGames`. Write a Windows path in single quotes, so that TOML reads the backslashes as text:
@@ -246,6 +254,12 @@ Custos writes each message of the stream to a log file, also the messages of a q
 ```
 
 When the file becomes larger than 5 MiB, it becomes `messages.1.jsonl`, in place of the older file, and a new file starts. Thus the log uses at most 10 MiB. The log stays on the computer. Custos sends it to no service. If Custos cannot write the file, it writes a warning to its own log and continues.
+
+## Application log
+
+Custos writes its own log to the standard output and to a file. A release build on Windows has no console, so there the file is the only log. The file is `file` in `[log]`, by default `~/.local/share/custos/custos.log` on Linux, and `%LOCALAPPDATA%\custos\custos.log` on Windows. As the message log, the file becomes `custos.1.log` at 5 MiB, and a new file starts.
+
+`level` in `[log]` sets which lines go to the log, in the syntax of the environment variable `RUST_LOG`, for example `"debug"` or `"info,custos=debug"`. Custos applies a new `level` at once. A new `file` applies at the next start. When `RUST_LOG` is set, it replaces `level` for both outputs.
 
 ## Build
 

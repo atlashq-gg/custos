@@ -3,6 +3,8 @@
 ## Unreleased
 
 - On Windows, the overlay shows the colors of the configuration again. Before, all its text was black, because the content security policy of the page refused the style sheet with the colors. The page now gets the colors as CSS properties (#246).
+- Custos writes its application log also to a file, by default `custos.log` in its local data folder. At 5 MiB, the file becomes `custos.1.log`, and a new file starts. A release build on Windows has no console, so before, its log was lost (#248).
+- New table `[log]` with the keys `file` (the log file) and `level` (default `"info"`, in the syntax of `RUST_LOG`). `RUST_LOG` replaces `level` for the standard output and the file. The default level was `info,custos=debug` before. Set `level = "info,custos=debug"` for the log of before (#248).
 
 ## 0.4.0-alpha.2
 

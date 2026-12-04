@@ -14,6 +14,7 @@ pub mod locate;
 pub mod message_log;
 pub mod process;
 pub mod query;
+pub mod rotating_file;
 pub mod schedule;
 #[cfg(target_os = "linux")]
 pub mod screen;
