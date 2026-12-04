@@ -8,11 +8,12 @@
 mod ask;
 mod overlay;
 
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Mutex, OnceLock};
 
 use custos_core::agent::{Agent, Command, Event, Settings, State};
 use custos_core::config;
+use custos_core::rotating_file::RotatingFile;
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::TrayIconBuilder;
 use tauri::{AppHandle, Manager, RunEvent, Wry};
@@ -20,6 +21,8 @@ use tauri_plugin_deep_link::DeepLinkExt;
 use tauri_plugin_notification::NotificationExt;
 use tauri_plugin_opener::OpenerExt;
 use tokio::sync::mpsc;
+use tracing_subscriber::prelude::*;
+use tracing_subscriber::{EnvFilter, Registry, fmt, reload};
 
 const TRAY_ID: &str = "custos";
 
@@ -60,13 +63,17 @@ impl Tray {
 }
 
 fn main() {
-    tracing_subscriber::fmt()
-        .with_env_filter(
-            tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "info,custos=debug".into()),
-        )
-        .init();
-
-    let loaded = config::default_path().and_then(|path| config::load(&path));
+    // The log starts with the `[log]` table of the configuration, so it starts after the load.
+    let mut new_file = None;
+    let loaded = config::default_path().and_then(|path| {
+        new_file = (!path.exists()).then(|| path.clone());
+        config::load(&path)
+    });
+    let default_log = config::Log::default();
+    start_log(loaded.as_ref().map_or(&default_log, |config| &config.log));
+    if let (Some(path), Ok(_)) = (new_file, &loaded) {
+        tracing::info!("Custos wrote the configuration file {}", path.display());
+    }
     #[cfg(target_os = "linux")]
     if let Ok(config) = &loaded {
         restart_with_x11(config.overlay.enabled);
@@ -98,6 +105,32 @@ fn main() {
             app.state::<Tray>().send(Command::Shutdown);
         }
     });
+}
+
+/// The filter of the log, which a new `level` in `[log]` replaces. Not set when `RUST_LOG` gives the
+/// filter.
+static LOG_FILTER: OnceLock<reload::Handle<EnvFilter, Registry>> = OnceLock::new();
+
+/// Starts the log of the application on the standard output and in the file of `[log]`. `RUST_LOG`
+/// replaces `level` for both.
+fn start_log(log: &config::Log) {
+    let from_env = EnvFilter::try_from_default_env().ok();
+    let env_set = from_env.is_some();
+    let (filter, handle) = reload::Layer::new(from_env.unwrap_or_else(|| EnvFilter::new(&log.level)));
+    // A release build on Windows has no console, so the file is the only log there.
+    let file = log.path().map(|path| {
+        fmt::layer()
+            .with_ansi(false)
+            .with_writer(Mutex::new(RotatingFile::new(path)))
+    });
+    tracing_subscriber::registry()
+        .with(filter)
+        .with(fmt::layer())
+        .with(file)
+        .init();
+    if !env_set {
+        let _ = LOG_FILTER.set(handle);
+    }
 }
 
 /// On GNOME on Wayland, starts Custos again with the X11 backend of GDK, so that the overlay can be an
@@ -229,6 +262,12 @@ fn apply(app: &AppHandle, config: config::Config) {
         return;
     }
     let overlay_changed = old.as_ref().is_some_and(|(_, old)| old.overlay != config.overlay);
+    if let Some(filter) = LOG_FILTER.get()
+        && old.as_ref().is_some_and(|(_, old)| old.log.level != config.log.level)
+        && let Err(e) = filter.reload(EnvFilter::new(&config.log.level))
+    {
+        tracing::warn!("cannot change the level of the log: {e}");
+    }
     let commands = match old {
         Some((commands, old)) if old.service_url == config.service_url => {
             let _ = commands.send(Command::Reconfigure(Box::new(config.clone())));

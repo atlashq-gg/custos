@@ -42,9 +42,10 @@ pub fn template() -> String {
 
 # Quit Custos when Foxhole stops. Custos quits only after it saw Foxhole run.
 # quit_with_game = false
-{platform}{rest}"#,
+{platform}{rest}{log}"#,
         platform = platform_template(),
         rest = REST_OF_TEMPLATE,
+        log = log_template(),
     )
 }
 
@@ -79,6 +80,26 @@ fn platform_template() -> String {
 # save_dir = {}
 ",
         toml_path(&save_dir)
+    )
+}
+
+/// The lines of the template about the log of the application, with the default file of this user.
+fn log_template() -> String {
+    let file = Log::default()
+        .path()
+        .map(|path| format!("# file = {}", toml_path(&path)))
+        .unwrap_or_default();
+    format!(
+        r#"
+# The log of the application, on the standard output and in a file. The environment variable
+# RUST_LOG replaces the level.
+# [log]
+# The file. At 5 MiB it becomes the older file, for example custos.1.log, and a new file starts.
+# Custos reads this key only when it starts.
+{file}
+# The level: "error", "warn", "info", "debug", "trace", or a filter such as "info,custos=debug".
+# level = "{DEFAULT_LOG_LEVEL}"
+"#
     )
 }
 
@@ -150,6 +171,47 @@ pub struct Config {
     pub overlay: Overlay,
     #[serde(default)]
     pub query: Query,
+    #[serde(default)]
+    pub log: Log,
+}
+
+/// The level of the log of the application when the file sets none.
+pub const DEFAULT_LOG_LEVEL: &str = "info";
+
+/// The `[log]` table: the log of the application.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Log {
+    /// The log file. `None` is `custos.log` in the [`data_dir`].
+    pub file: Option<PathBuf>,
+    /// The filter of the log, in the syntax of `RUST_LOG`, for example `info,custos=debug`.
+    pub level: String,
+}
+
+impl Default for Log {
+    fn default() -> Self {
+        Self {
+            file: None,
+            level: DEFAULT_LOG_LEVEL.into(),
+        }
+    }
+}
+
+impl Log {
+    /// The log file. `None` when `file` is not set and the data folder is not known.
+    #[must_use]
+    pub fn path(&self) -> Option<PathBuf> {
+        self.file
+            .clone()
+            .or_else(|| data_dir().map(|dir| dir.join("custos.log")))
+    }
+}
+
+/// The local data folder of Custos, for its log files: `$XDG_DATA_HOME/custos` on Linux, and
+/// `%LOCALAPPDATA%\custos` on Windows. `None` when the folder is not known.
+#[must_use]
+pub fn data_dir() -> Option<PathBuf> {
+    dirs::data_local_dir().map(|dir| dir.join("custos"))
 }
 
 /// The `[query]` table.
@@ -361,6 +423,8 @@ pub enum ConfigError {
     ScrollKey(&'static str, String),
     #[error("query.scroll_up and query.scroll_down must be different keys: {0:?}")]
     SameScrollKeys(String),
+    #[error("log.level is not a valid filter: {0:?}: {1}")]
+    LogLevel(String, String),
     #[error("cannot find the configuration folder of this user")]
     NoConfigDir,
 }
@@ -376,7 +440,8 @@ pub fn default_path() -> Result<PathBuf, ConfigError> {
 /// several steps.
 const SETTLE: Duration = Duration::from_millis(500);
 
-/// Reads the configuration. If the file does not exist, writes the [`template`] and reads it.
+/// Reads the configuration. If the file does not exist, writes the [`template`] and reads it. The
+/// caller logs the new file, because the log starts with the configuration.
 pub fn load(path: &Path) -> Result<Config, ConfigError> {
     match read(path) {
         Err(ConfigError::Io { source, .. }) if source.kind() == std::io::ErrorKind::NotFound => {
@@ -384,7 +449,6 @@ pub fn load(path: &Path) -> Result<Config, ConfigError> {
                 path: path.into(),
                 source,
             })?;
-            tracing::info!("Custos wrote the configuration file {}", path.display());
             read(path)
         }
         result => result,
@@ -476,6 +540,10 @@ fn parse(text: &str) -> Result<Config, ParseError> {
         return Err(ParseError::Rule(ConfigError::SameScrollKeys(
             config.query.scroll_up.clone(),
         )));
+    }
+
+    if let Err(e) = tracing_subscriber::EnvFilter::try_new(&config.log.level) {
+        return Err(ParseError::Rule(ConfigError::LogLevel(config.log.level, e.to_string())));
     }
 
     Ok(config)
@@ -657,7 +725,9 @@ mod tests {
                 config.upload_start_delay_seconds,
                 config.quit_with_game,
                 config.overlay,
-                config.query
+                config.query,
+                config.log.path(),
+                config.log.level
             ),
             (
                 defaults.service_url,
@@ -666,9 +736,32 @@ mod tests {
                 defaults.upload_start_delay_seconds,
                 defaults.quit_with_game,
                 defaults.overlay,
-                defaults.query
+                defaults.query,
+                defaults.log.path(),
+                defaults.log.level
             )
         );
+    }
+
+    #[test]
+    fn log_has_a_file_in_the_data_folder_and_a_level() {
+        let Ok(config) = parse("") else { panic!() };
+        assert_eq!(config.log.level, "info");
+        assert_eq!(config.log.path(), data_dir().map(|dir| dir.join("custos.log")));
+
+        let Ok(config) = parse("[log]\nfile = \"/tmp/custos/app.log\"\nlevel = \"info,custos=debug\"") else {
+            panic!()
+        };
+        assert_eq!(config.log.path(), Some(PathBuf::from("/tmp/custos/app.log")));
+        assert_eq!(config.log.level, "info,custos=debug");
+    }
+
+    #[test]
+    fn log_level_must_be_a_filter() {
+        assert!(matches!(
+            parse("[log]\nlevel = \"custos=loud\""),
+            Err(ParseError::Rule(ConfigError::LogLevel(level, _))) if level == "custos=loud"
+        ));
     }
 
     #[test]
