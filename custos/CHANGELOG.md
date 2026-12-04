@@ -1,29 +1,16 @@
 # Changelog
 
-## Unreleased
+## 0.4.0
 
-- New tray item **Open the documentation**: it opens the page of the service for players (`service_documentation` of the discovery document) in the browser. The item is in the menu only when the service has this page (#214).
-- The first line of the tray menu shows the version of Custos, for example `Custos 0.4.0`.
+The history of the overlay, the alignment and the offset of the overlay, a log file of the application, the documentation of the service in the tray, a page in the browser at the end of the login, the time zone and the locale of a question, the message kinds `reminder` and `alert`, and the colors of the overlay on Windows again.
 
-## 0.4.0-alpha.3
+### Upgrade
 
-A pre-release, with the colors of the overlay on Windows again, a log file of the application, and a page in the browser at the end of the login.
+- In a right corner, the lines of the overlay now justify left by default. Set `align = "right"` in `[overlay]` for the look of before, with the short lines at the right edge (#119).
+- The default level of the application log is now `info`. It was `info,custos=debug`. Set `level = "info,custos=debug"` in `[log]` for the log of before (#248).
+- A build from source needs Rust 1.95 or later.
 
-- On Windows, the overlay shows the colors of the configuration again. Before, all its text was black, because the content security policy of the page refused the style sheet with the colors. The page now gets the colors as CSS properties (#246).
-- Custos writes its application log also to a file, by default `custos.log` in its local data folder. At 5 MiB, the file becomes `custos.1.log`, and a new file starts. A release build on Windows has no console, so before, its log was lost (#248).
-- New table `[log]` with the keys `file` (the log file) and `level` (default `"info"`, in the syntax of `RUST_LOG`). `RUST_LOG` replaces `level` for the standard output and the file. The default level was `info,custos=debug` before. Set `level = "info,custos=debug"` for the log of before (#248).
-- When the discovery document has a `redirect_uri`, the login uses that page of the service as its redirect URI. After the login, the browser shows that the login is complete, and the page opens Custos. Before, the browser stayed on the last page of the login (#247).
-
-## 0.4.0-alpha.2
-
-A pre-release, with the history of the prompt: it keeps the earlier questions with their answers, and it scrolls also with a small line limit.
-
-- With a small `lines` in `[overlay]`, for example 3, PageUp and PageDown did not scroll the lines at the prompt, and no marker showed that older lines were hidden. Now the keys scroll by one line when the room is too small for the markers.
-- The history of the overlay also keeps the questions that closed, each with its full answer, in order with the messages. `messages` in `[overlay]` limits both. Before, the prompt showed only the last question, so PageUp did not reach the earlier questions.
-
-## 0.4.0-alpha.1
-
-A pre-release, with the history of the overlay, the alignment and the offset of the overlay, the time zone and the locale of a question, the message kinds `reminder` and `alert`, the option to quit with the game, and the new major versions of three dependencies.
+### Changes
 
 - New key `quit_with_game` (default `false`). With `true`, Custos quits when Foxhole stops. Custos quits only after it saw Foxhole run, so a start of Custos before the game does not stop it (#193).
 - When the service refuses a question with `403`, because the user may not ask, the overlay no longer shows the line with the key. The line comes back at the next sign-in or sign-out (#127).
@@ -31,12 +18,17 @@ A pre-release, with the history of the overlay, the alignment and the offset of 
 - A message of the kind `reminder` stays 60 seconds in the overlay, as an error does, but in the color of the text (#147).
 - A message of the kind `alert`, for example a stockpile entry below its minimum, stays 60 seconds in the overlay, as a reminder does, in the color of the text (#178).
 - New key `horizontal_offset` in `[overlay]`: the distance of the overlay from the left or right edge, in percent of the monitor width, from 0 to 85 (default 0). The overlay always stays on the monitor (#119).
-- New key `align` in `[overlay]`: `"left"` (default) or `"right"`. The lines, the lines of a message that wraps, and the prompt justify to that side. The anchor sets only the corner. In a right corner, the lines now justify left by default. Set `align = "right"` for the look of before, with the short lines at the right edge (#119).
-- While you type a question, the overlay shows the last `messages` messages, also after their lifetime, with the last question and its full answer. PageUp and PageDown scroll the lines by pages. Set other keys with `scroll_up` and `scroll_down` in `[query]`. The messages of the overlay do not show while you type, because the history has them (#192).
+- New key `align` in `[overlay]`: `"left"` (default) or `"right"`. The lines, the lines of a message that wraps, and the prompt justify to that side. The anchor sets only the corner (#119).
+- While you type a question, the overlay shows the history: the last `messages` messages, also after their lifetime, and the questions that closed, each with its full answer, in order. PageUp and PageDown scroll the lines by pages, or by one line when the room is too small for the markers. Set other keys with `scroll_up` and `scroll_down` in `[query]`. The messages of the overlay do not show while you type, because the history has them (#192).
 - Custos writes each message of the stream, also the messages of a question, to `messages.jsonl` in its local data folder: one JSON object on each line. At 5 MiB, the file becomes `messages.1.jsonl`, and a new file starts (#192).
+- Custos writes its application log also to a file, by default `custos.log` in its local data folder. At 5 MiB, the file becomes `custos.1.log`, and a new file starts. A release build on Windows has no console, so before, its log was lost (#248).
+- New table `[log]` with the keys `file` (the log file) and `level` (default `"info"`, in the syntax of `RUST_LOG`). `RUST_LOG` replaces `level` for the standard output and the file (#248).
+- When the discovery document has a `redirect_uri`, the login uses that page of the service as its redirect URI. After the login, the browser shows that the login is complete, and the page opens Custos. Before, the browser stayed on the last page of the login (#247).
+- New tray item **Open the documentation**: it opens the page of the service for players (`service_documentation` of the discovery document) in the browser. The item is in the menu only when the service has this page (#214).
+- The first line of the tray menu shows the version of Custos, for example `Custos 0.4.0`.
+- On Windows, the overlay shows the colors of the configuration again. Before, all its text was black, because the content security policy of the page refused the style sheet with the colors (#246).
 - On Linux, the cursor of the prompt is again on the line of `>` when the overlay does not show the line with the key, for example with `hint = false` in `[query]`. Before, the prompt wrapped, and the cursor was half a line lower.
-- A build from source needs Rust 1.95 or later. The dependencies have their newest compatible versions, among them Tauri 2.12.
-- Custos uses the new major versions of three dependencies: `notify` 9 (the watch of the map data file), `ashpd` 0.14 (the global shortcut on Linux), and `sysinfo` 0.40 (the process list on Windows).
+- The dependencies have their newest compatible versions, among them Tauri 2.12. Custos uses the new major versions of three dependencies: `notify` 9 (the watch of the map data file), `ashpd` 0.14 (the global shortcut on Linux), and `sysinfo` 0.40 (the process list on Windows).
 
 ## 0.3.1
 
