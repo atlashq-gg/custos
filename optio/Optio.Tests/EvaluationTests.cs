@@ -183,6 +183,60 @@ public sealed class EvaluationTests
         }
     }
 
+    /// <summary>
+    /// A whole live query with the real model, a time in UTC in the result of Custos, and the zone
+    /// and the locale of a player in New York (#249). The answer has the local time in the format
+    /// of the locale, as <see cref="CurrentTime"/> gives it.
+    /// </summary>
+    [Test]
+    public async Task Answer_gives_a_time_of_a_tool_in_the_zone_and_the_format_of_the_user()
+    {
+        var options = await OptionsAsync(null);
+        var custos = new FakeTools
+        {
+            Result = """{"name":"Red River Refinery","last_upload":"2026-12-02T19:45:00Z"}""",
+        };
+        var harness = new QueryHarness(
+            new AnthropicModelClient(Options.Create(options)),
+            QueryHarnessTests.Sources(custos, options, new CurrentTime(TimeProvider.System)),
+            Options.Create(options),
+            TimeProvider.System,
+            QueryHarnessTests.Recorder()
+        );
+        var now = DateTimeOffset.UtcNow;
+
+        var result = await harness.RunAsync(
+            new QueryRecord(
+                "evaluation",
+                "client",
+                Guild,
+                FakeMembers.Reader,
+                "When was the last upload of Red River Refinery?",
+                NewConversation: true,
+                QueryStates.Working,
+                null,
+                null,
+                null,
+                "owner",
+                now
+            ),
+            new ToolUser("", Guild, FakeMembers.Reader, "America/New_York", "en-US"),
+            [],
+            MemberPrompts.None,
+            now + options.PartBudget,
+            _ => Task.CompletedTask,
+            default
+        );
+
+        var answer = ((PartAnswer)result).Answer;
+        TestContext.Out.WriteLine($"Answer: {answer}");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(answer, Does.Contain("2:45 PM"));
+            Assert.That(answer, Does.Not.Contain("UTC").And.Not.Contain("19:45"));
+        }
+    }
+
     /// <summary>The options of the environment, with the example system prompt when the
     /// environment gives none, and the text of the operator of a set.</summary>
     private static async Task<OptioOptions> OptionsAsync(string? operatorText)
@@ -213,7 +267,8 @@ public sealed class EvaluationTests
             services,
             Guild,
             MemberPrompts.None,
-            scheduled: approved is not null
+            scheduled: approved is not null,
+            times: tools.Any(t => t.Name == CurrentTime.ModelName)
         );
         IReadOnlyList<ModelTool> offered = approved is null
             ? tools
