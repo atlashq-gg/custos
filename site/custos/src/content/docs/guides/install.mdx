@@ -29,7 +29,11 @@ Make sure that your PC can run Custos before you install it.
 	<Panel as="section">
 		### Linux
 
-		1. Run `curl -fsSL https://github.com/atlashq-gg/custos/releases/latest/download/install.sh | sh`. The script downloads the AppImage of the same release, and makes sure that its SHA-256 digest is correct. It installs the file as `~/.local/bin/custos`, and adds Custos to the launcher. It needs no root rights.
+		```bash
+		curl -fsSL https://github.com/atlashq-gg/custos/releases/latest/download/install.sh | sh
+		```
+
+		1. Run the command. The script downloads the AppImage of the same release, and makes sure that its SHA-256 digest is correct. It installs the file as `~/.local/bin/custos`, and adds Custos to the launcher. It needs no root rights.
 		1. Start Custos from the launcher. At the first start, Custos writes the settings file `~/.config/custos/config.toml`.
 		1. Use **Sign in** in the tray menu.
 
