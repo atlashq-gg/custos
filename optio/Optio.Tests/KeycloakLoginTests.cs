@@ -107,7 +107,7 @@ public sealed partial class KeycloakLoginTests
                 openid,
                 discovery.GetProperty("client_id").GetString()!,
                 scopes,
-                "custos://oauth2callback"
+                discovery.GetProperty("redirect_uri").GetString()!
             )
         )
             .GetProperty("access_token")
@@ -140,6 +140,28 @@ public sealed partial class KeycloakLoginTests
             Assert.That(claims.GetProperty("scope").GetString(), Is.EqualTo("custos:write"));
             Assert.That(claims.GetProperty("discord_id").GetString(), Is.EqualTo(DevDiscordId));
         }
+    }
+
+    [Test]
+    public async Task Older_custos_logs_in_with_the_redirect_uri_of_its_scheme()
+    {
+        using var http = new HttpClient(new CookieJar());
+        var discovery = await http.GetFromJsonAsync<JsonElement>(
+            $"http://localhost:{_port}/.well-known/custos-configuration"
+        );
+        var openid = await http.GetFromJsonAsync<JsonElement>(
+            discovery.GetProperty("openid_configuration").GetString()!
+        );
+
+        var token = await LoginAsync(
+            http,
+            openid,
+            discovery.GetProperty("client_id").GetString()!,
+            "openid custos:client",
+            ClientMetadata.RedirectUri
+        );
+
+        Assert.That(token.TryGetProperty("access_token", out _), Is.True);
     }
 
     [Test]

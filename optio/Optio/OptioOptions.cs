@@ -252,6 +252,9 @@ public sealed class OptioOptions : IValidatableObject
             ? Combine(PublicBaseUrl, Endpoints.ClientMetadata.Path)
             : CustosClientId;
 
+    /// <summary>The page that is the redirect URI of Custos (spec/02-authentication.md).</summary>
+    public string ResolvedRelayUri => Combine(PublicBaseUrl, Endpoints.ClientMetadata.RelayPath);
+
     public static string Combine(string baseUrl, string path) => baseUrl.TrimEnd('/') + path;
 }
 

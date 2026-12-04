@@ -281,7 +281,7 @@ In the files, replace `custos.example.com` and `https://records.example.com/mcp`
 
 | Host | Profile, **Trusted domains** | Policy, **Trusted domains** | Why |
 |---|---|---|---|
-| The host of Optio | Yes | Yes | The client ID of Custos. |
+| The host of Optio | Yes | Yes | The client ID of Custos, and its redirect URI `/oauth2callback` on Optio. |
 | `oauth2callback` | Yes | No | The redirect URI `custos://oauth2callback` of Custos. Keycloak reads its first segment as the host. |
 | `claude.ai` | Yes | Yes | The client ID of Claude Code. |
 | `localhost`, `127.0.0.1` | Yes | No | The redirect URIs of a harness on a computer, such as Claude Code. |

@@ -15,6 +15,7 @@ public sealed record DiscoveryDocument(
     int UploadMinIntervalSeconds,
     string OpenidConfiguration,
     string ClientId,
+    string RedirectUri,
     string[] Scopes,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         string? ServiceDocumentation,
@@ -46,6 +47,7 @@ internal static class Discovery
                     UploadMinIntervalSeconds: o.UploadMinIntervalSeconds,
                     OpenidConfiguration: o.ResolvedOpenIdConfiguration,
                     ClientId: o.ResolvedCustosClientId,
+                    RedirectUri: o.ResolvedRelayUri,
                     Scopes: o.Scopes,
                     ServiceDocumentation: o.ServiceDocumentation,
                     StreamEndpoint: stream

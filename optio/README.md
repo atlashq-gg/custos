@@ -19,7 +19,8 @@ Optio has the stream only with the parameter `optio-discord-token`, and the quer
 | Endpoint | Content |
 |---|---|
 | `GET /.well-known/custos-configuration` | The discovery document ([spec](../spec/01-discovery.md)). |
-| `GET /.well-known/custos-client` | The Client ID Metadata Document (CIMD) of Custos. Its URL is the client ID. |
+| `GET /.well-known/custos-client` | The Client ID Metadata Document (CIMD) of Custos. Its URL is the client ID. It lists `custos://oauth2callback` and `{PublicBaseUrl}/oauth2callback` as redirect URIs. |
+| `GET /oauth2callback` | The redirect URI of the login of Custos, which the discovery document names ([spec](../spec/02-authentication.md#redirect-uri)). The page tells the user that Custos completes the login, and sends the browser on to `custos://oauth2callback` with the same query. |
 | `POST /api/v1/uploads` | The upload ([spec](../spec/03-upload.md)), relayed to the upload API of the server. |
 | `GET /api/v1/stream` | The stream ([spec](../spec/05-stream.md)). Only when the stream is configured. |
 | `POST /api/v1/query` | The query ([spec](../spec/06-query.md)). Only when the query is configured. |

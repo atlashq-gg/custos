@@ -8,6 +8,7 @@
 
 ### Changes
 
+- The discovery document names the redirect URI `{PublicBaseUrl}/oauth2callback` ([#247](https://github.com/atlashq-gg/custos/issues/247)). After the login, the browser shows a page of Optio that tells the user that Custos completes the login, and the page sends the browser on to `custos://oauth2callback`. Before, the browser stayed on the last page of Keycloak. The Client ID Metadata Document lists both redirect URIs, so an older Custos still logs in. Keycloak needs no change: the host of Optio is a trusted domain already.
 - A scheduled query is silent by default ([#212](https://github.com/atlashq-gg/custos/issues/212)). Optio does not send the answer of the model. Only a call of a message tool sends a message, and the system prompt tells the model to send one only when the question asks for it. Before, each run sent its answer, also an answer such as "no message".
 - Each run of a scheduled query can call `optio_discord_dm_me` with no approval, so that the model can tell the owner of a problem.
 - `optio_schedule_create` refuses targets for a scheduled query. The run and the views ignore the targets of a scheduled query that an older version made.

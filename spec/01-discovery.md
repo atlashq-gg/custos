@@ -32,6 +32,7 @@ The schema is [schemas/discovery.schema.json](schemas/discovery.schema.json).
 | `upload_min_interval_seconds` | integer | yes | The shortest time between two uploads of one client. |
 | `openid_configuration` | string (URL) | yes | The URL of the metadata document of the authorization server ([Authorization server](#authorization-server)). |
 | `client_id` | string | yes | The client ID that Custos uses at the authorization server. |
+| `redirect_uri` | string (URL) | no | A page of the service that is the redirect URI of the login, in place of `custos://oauth2callback` ([02-authentication.md](02-authentication.md#redirect-uri)). |
 | `scopes` | array of strings | yes | The scopes that Custos requests. It can be empty. |
 | `stream_endpoint` | string (URL) | with `stream` | The endpoint of the stream ([05-stream.md](05-stream.md)). |
 | `query_endpoint` | string (URL) | with `query` | The endpoint of the query ([06-query.md](06-query.md)). |
@@ -81,6 +82,7 @@ Custos uses these members. It ignores all other members.
   "upload_min_interval_seconds": 60,
   "openid_configuration": "https://id.example.com/realms/custos/.well-known/openid-configuration",
   "client_id": "https://example.com/.well-known/custos-client",
+  "redirect_uri": "https://example.com/oauth2callback",
   "scopes": ["openid", "offline_access"],
   "stream_endpoint": "https://example.com/api/v1/stream"
 }
