@@ -4,6 +4,7 @@ description: This path takes you to the first result with a service other than O
 ---
 
 import { Steps } from '@astrojs/starlight/components';
+import DownloadWindows from '../../../components/DownloadWindows.astro';
 import {
 	ArrowLink,
 	Badge,
@@ -31,14 +32,15 @@ import {
    	<Panel>
    		### Windows
 
-   		1. Download the installer from the [Download](/download/) page.
-   		2. Start the installer. It is not signed, so Windows shows "Windows protected your PC". Select **More info**, then **Run anyway**. If Smart App Control is on, Windows blocks the installer.
+   		<DownloadWindows />
+
+   		1. Start the installer that the button downloads. It is not signed, so Windows shows "Windows protected your PC". Select **More info**, then **Run anyway**. If Smart App Control is on, Windows blocks the installer.
    		3. Start Custos from the Start menu.
    	</Panel>
    	<Panel>
    		### Linux
 
-   		1. Run `curl -fsSL sh https://github.com/atlashq-gg/custos/releases/latest/download/install.sh | sh`. It needs no root rights.
+   		1. Run `curl -fsSL https://github.com/atlashq-gg/custos/releases/latest/download/install.sh | sh`. It needs no root rights.
    		1. Start Custos from the launcher.
    	</Panel>
    </Grid>

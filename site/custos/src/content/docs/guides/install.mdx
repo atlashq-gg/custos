@@ -5,6 +5,7 @@ description: Install Custos on Windows or Linux, update it, and remove it. Custo
 
 import { Steps } from '@astrojs/starlight/components';
 import { ArrowLink, Grid, Links, Panel } from 'site-theme/components';
+import DownloadWindows from '../../../components/DownloadWindows.astro';
 
 Make sure that your PC can run Custos before you install it.
 
@@ -18,8 +19,9 @@ Make sure that your PC can run Custos before you install it.
 	<Panel as="section">
 		### Windows
 
-		1. Download the installer `Custos_<version>_x64-setup.exe` from the [Download](/download/) page.
-		1. Start the installer. It is not signed, so Windows shows "Windows protected your PC". Select **More info**, then **Run anyway**. If Smart App Control is on, Windows blocks the installer.
+		<DownloadWindows />
+
+		1. Start the installer `Custos_<version>_x64-setup.exe` that the button downloads. It is not signed, so Windows shows "Windows protected your PC". Select **More info**, then **Run anyway**. If Smart App Control is on, Windows blocks the installer.
 		1. The installer installs Custos for the current user. It needs no administrator rights. If the PC has no WebView2 runtime, the installer downloads it.
 		1. Start Custos from the Start menu. At the first start, Custos writes the settings file `%APPDATA%\custos\config.toml`.
 		1. Use **Sign in** in the tray menu.
@@ -27,7 +29,7 @@ Make sure that your PC can run Custos before you install it.
 	<Panel as="section">
 		### Linux
 
-		1. Run `curl -fsSL sh https://github.com/atlashq-gg/custos/releases/latest/download/install.sh | sh`. The script downloads the AppImage of the same release, and makes sure that its SHA-256 digest is correct. It installs the file as `~/.local/bin/custos`, and adds Custos to the launcher. It needs no root rights.
+		1. Run `curl -fsSL https://github.com/atlashq-gg/custos/releases/latest/download/install.sh | sh`. The script downloads the AppImage of the same release, and makes sure that its SHA-256 digest is correct. It installs the file as `~/.local/bin/custos`, and adds Custos to the launcher. It needs no root rights.
 		1. Start Custos from the launcher. At the first start, Custos writes the settings file `~/.config/custos/config.toml`.
 		1. Use **Sign in** in the tray menu.
 

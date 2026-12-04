@@ -22,6 +22,11 @@ const { as: Tag = 'div' } = Astro.props;
 	.panel > :global(*) {
 		margin: 0;
 	}
+	/* A code block fills the panel and scrolls, in place of growing past it. */
+	.panel > :global(.expressive-code) {
+		align-self: stretch;
+		min-width: 0;
+	}
 	.panel :global(h2),
 	.panel :global(h3) {
 		margin: 0 !important;

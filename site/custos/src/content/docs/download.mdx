@@ -5,17 +5,16 @@ template: splash
 ---
 
 import { Grid, Panel, Badge, Links, ArrowLink } from 'site-theme/components';
-import { LinkButton } from '@astrojs/starlight/components';
+import DownloadWindows from '../../components/DownloadWindows.astro';
 
 <Grid>
   <Panel as="section">
     ## Windows
 
-    <LinkButton href="https://github.com/atlashq-gg/custos/releases/latest" variant="primary">Download for Windows</LinkButton>
+    <DownloadWindows />
 
-    1. Download the installer, listed under `Assets` as `Custos_X.Y.Z_x64-setup.exe`.
-    2. Start the installer. It is not signed, so Windows will show _Windows protected your PC_.
-    3. Start Custos from the Start menu.
+    1. Start the installer that the button downloads, `Custos_X.Y.Z_x64-setup.exe`. It is not signed, so Windows shows _Windows protected your PC_.
+    2. Start Custos from the Start menu.
 
     If Smart App Control is on, Windows blocks the installer.
   </Panel>
@@ -23,12 +22,11 @@ import { LinkButton } from '@astrojs/starlight/components';
     ## Linux
 
     ```bash
-    curl -fsSL sh https://github.com/atlashq-gg/custos/releases/latest/download/install.sh | sh
+    curl -fsSL https://github.com/atlashq-gg/custos/releases/latest/download/install.sh | sh
     ```
 
-    1. Download `install.sh`.
-    2. Run `sh install.sh`. It needs no root rights.
-    3. Start Custos from the launcher.
+    1. Run the command. It needs no root rights.
+    2. Start Custos from the launcher.
   </Panel>
 </Grid>
 
