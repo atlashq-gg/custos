@@ -299,6 +299,7 @@ An event of the type `stockpile.changed` has these members in `data`, after `pol
 |---|---|
 | `message.text` | The text for a person. The first line holds the label and the stockpile. Then come at most `ChangeTextMaxChanges` changes, each with its signed difference and the new total in parentheses, for example `Rifle crates +20 (40)` or `Basic Materials -400 (0)`. An entry with a minimum also gives the minimum after the total, and `low!` when the total is below it: `Rifle crates +10 (50/40)` or `Rifle crates -10 (30/40, low!)`. Then comes `+N more`. A new stockpile gives one line, for example `Fort Barley Seaport, Main: new, 12 items`. At most `ChangeTextMaxLength` characters. When the text is too long, it has fewer change lines. |
 | `message.reference` | `stockpile:<stockpile ID>`, so that a new change of the stockpile replaces its message in Custos. |
+| `message.kind` | `event`. Each event type names its kind ([spec/05-stream.md](../spec/05-stream.md#kinds)): `alert` for a change that needs the attention of the user, else `event`. Custos shows an alert longer than an event. |
 | `guild_id` | The guild of the policy. |
 | `origin_guild` | The guild of the upload. |
 | `stockpile_id`, `stockpile_name` | The stockpile. The public stockpile has the name `Public`. |
@@ -330,10 +331,11 @@ Both types have the members of `stockpile.changed`, with these differences:
 |---|---|
 | `message.text` | The first line holds the label, the stockpile, and `below the minimum` or `restocked`. Each next line gives one entry with its total and its minimum, for example `Rifle crates (30/40, low!)` or `Rifle crates (45/40)`. The limits are `ChangeTextMaxChanges` and `ChangeTextMaxLength`, as for `stockpile.changed`. |
 | `message.reference` | `stockpile.low:<stockpile ID>`, for both types. Thus a `stockpile.restocked` event replaces the `stockpile.low` message of the stockpile in Custos, and a `stockpile.changed` event does not. |
+| `message.kind` | `alert` for `stockpile.low`, and `event` for `stockpile.restocked`. |
 | `low` | The entries below the minimum after the change. Each has `code_name`, `crated`, `name`, `total`, and `minimum`. |
 | `restocked` | The entries that went back to the minimum, with the same members. Empty for `stockpile.low`. |
 
-The targets are the same as for `stockpile.changed`. The kind of the message is `alert` ([spec/05-stream.md](../spec/05-stream.md#kinds)), so that Custos can show it in a different way from a `stockpile.changed` message.
+The targets are the same as for `stockpile.changed`.
 
 ### Structure tech
 
@@ -356,6 +358,7 @@ The tunnel workflow publishes `tunnel.config.changed` when a filter category or 
 |---|---|
 | `message.text` | The label and what changed, for example `Fort Barley Tunnel: configuration changed; range adjusted from 40m to 30.5m`. A change of the filters gives `configuration changed`, and a change of the range gives `range adjusted from <old>m to <new>m`. |
 | `message.reference` | `tunnel:<structure ID>`. |
+| `message.kind` | `alert`. |
 | `guild_id`, `origin_guild`, `structure_id`, `structure_label`, `war`, `observed_at` | As for `stockpile.changed`. |
 | `version` | The tunnel version of the structure, for example `tunnel.1`, or `null` when no version matched. |
 | `range_m`, `previous_range_m` | The new and the old range in metres. |
@@ -371,7 +374,7 @@ The pin changes only when a player views the field. Thus the event comes with th
 |---|---|
 | `message.text` | The label and the change, for example `Fort Barley Salvage Field: field spawned (174 nodes)`, `Fort Barley Salvage Field: field depleted`, or `Fort Barley Oil Field: storage full (150)`. |
 | `message.reference` | `field:<structure ID>`, for all three types. Thus a new event of the field replaces its message in Custos. |
-| `message.kind` | `alert` for `field.spawned` and `field.full`. `field.depleted` has no kind. |
+| `message.kind` | `alert` for `field.spawned` and `field.full`, and `event` for `field.depleted`. |
 | `guild_id`, `origin_guild`, `structure_id`, `structure_label`, `war`, `observed_at` | As for `stockpile.changed`. |
 | `nodes`, `previous_nodes` | The nodes after and before the change. |
 | `stored`, `previous_stored` | The total in the harvesters after and before the change. |

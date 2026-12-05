@@ -195,9 +195,10 @@ public sealed class EventTests
                     Message(received).GetProperty("reference").GetString(),
                     Is.EqualTo($"stockpile.low:{stockpile}")
                 );
-                Assert.That(Message(received).GetProperty("kind").GetString(), Is.EqualTo("alert"));
             }
-            Assert.That(Message(changed).TryGetProperty("kind", out _), Is.False);
+            Assert.That(Kind(low), Is.EqualTo(EventMessage.AlertKind));
+            Assert.That(Kind(restocked), Is.EqualTo(EventMessage.EventKind));
+            Assert.That(Kind(changed), Is.EqualTo(EventMessage.EventKind));
             Assert.That(
                 low.Subject,
                 Is.EqualTo(EventPublisher.Subject($"{Reader}", LevelText.LowType))
@@ -308,6 +309,9 @@ public sealed class EventTests
 
     private static JsonElement Message(Broker.Received received) =>
         received.Body.GetProperty("data").GetProperty("message");
+
+    private static string? Kind(Broker.Received received) =>
+        Message(received).GetProperty("kind").GetString();
 
     private static string?[] Strings(JsonElement array) =>
         [.. array.EnumerateArray().Select(e => e.GetString())];

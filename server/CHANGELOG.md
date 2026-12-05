@@ -5,6 +5,7 @@
 - Factories: the event `factory.queues.free` (kind `alert`) gives the free queue places of each category of a Mass Production Factory in each upload of its pin, also when the queues do not change ([Factory queues](README.md#factory-queues), [#261](https://github.com/atlashq-gg/custos/issues/261)).
 - Fields: `field.full` did not come when a manual input stopped the harvesters below their capacity, because a harvester finishes an order only when its output fits. The event now comes 150 below the capacity of a field, and 15 below it for an oil field ([Fields](README.md#fields), [#260](https://github.com/atlashq-gg/custos/issues/260)).
 - Tech: `tech.changed` has the message kind `alert`, so Custos keeps an unlocked tech item 60 seconds in the overlay ([Structure tech](README.md#structure-tech), [#264](https://github.com/atlashq-gg/custos/issues/264)).
+- Message kinds: `tunnel.config.changed` has the kind `alert`, and `stockpile.restocked` the kind `event` (before `alert`). Each event names its kind in `message.kind`: `stockpile.changed` and `field.depleted` now have `event`, which Optio used before as the default ([Events](README.md#events), [#266](https://github.com/atlashq-gg/custos/issues/266)).
 
 ## 0.4.0
 

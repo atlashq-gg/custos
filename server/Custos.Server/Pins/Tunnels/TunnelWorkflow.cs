@@ -292,7 +292,11 @@ internal sealed class TunnelWorkflow(
             upload.ReceivedAt,
             new TunnelChangedData(
                 reader.Policy,
-                new EventMessage($"{label}: {string.Join("; ", parts)}", $"tunnel:{c.StructureId}"),
+                new EventMessage(
+                    $"{label}: {string.Join("; ", parts)}",
+                    $"tunnel:{c.StructureId}",
+                    EventMessage.AlertKind
+                ),
                 reader.Id,
                 found.OriginId,
                 c.StructureId.ToString(),

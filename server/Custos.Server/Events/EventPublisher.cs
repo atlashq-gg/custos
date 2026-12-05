@@ -173,10 +173,16 @@ internal sealed record EventPolicy(string Guild, IReadOnlyList<string> Roles)
     public int Version => 1;
 }
 
-/// <summary>The message of an event. Without <paramref name="Kind"/>, the kind is
-/// <c>event</c>.</summary>
-internal sealed record EventMessage(string Text, string? Reference, string? Kind = null)
+/// <summary>The message of an event, with its kind (spec/05-stream.md).</summary>
+internal sealed record EventMessage(
+    string Text,
+    string? Reference,
+    string Kind = EventMessage.EventKind
+)
 {
+    /// <summary>The kind of a message about a change in the service.</summary>
+    public const string EventKind = "event";
+
     /// <summary>The kind of a message that needs the attention of the user.</summary>
     public const string AlertKind = "alert";
 }

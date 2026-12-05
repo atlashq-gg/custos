@@ -130,6 +130,10 @@ public sealed class TunnelWorkflowTests
                 data.GetProperty("message").GetProperty("reference").GetString(),
                 Does.StartWith("tunnel:")
             );
+            Assert.That(
+                data.GetProperty("message").GetProperty("kind").GetString(),
+                Is.EqualTo(EventMessage.AlertKind)
+            );
             Assert.That(data.GetProperty("range_m").GetDecimal(), Is.EqualTo(30.5m));
             Assert.That(data.GetProperty("previous_range_m").GetDecimal(), Is.EqualTo(100m));
             Assert.That(data.GetProperty("filters_on").GetArrayLength(), Is.EqualTo(2));
