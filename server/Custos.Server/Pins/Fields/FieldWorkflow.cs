@@ -69,9 +69,12 @@ internal sealed class FieldWorkflow(
     public const string FullType = "field.full";
     public const string OilField = "OilField";
 
-    /// <summary>The most that the harvesters of a field hold: 150 Oil for an oil field, and 7500
-    /// for another field (the Maintainer, issue #216). Full harvesters stop.</summary>
-    public static int Capacity(string codeName) => codeName == OilField ? 150 : 7500;
+    /// <summary>The total at which the harvesters of a field count as full. They hold at most 150
+    /// Oil at an oil field and 7500 at another field (the Maintainer, issue #216). A harvester
+    /// finishes an order only when its output fits, so a manual input of less than one order stops
+    /// it below the capacity. The threshold allows this three times: 15 below the capacity of an
+    /// oil field, and 150 below the capacity of another field (issue #260).</summary>
+    public static int FullAt(string codeName) => codeName == OilField ? 150 - 15 : 7500 - 150;
 
     private readonly List<FieldEvent> _changes = [];
     private Dictionary<Guid, Field> _current = [];
@@ -143,7 +146,7 @@ internal sealed class FieldWorkflow(
 
         // Full harvesters stop, so each upload that is not stale gives an event, also the first
         // sighting and an unchanged state.
-        if (observation != Observation.Stale && content.Stored >= Capacity(item.CodeName))
+        if (observation != Observation.Stale && content.Stored >= FullAt(item.CodeName))
             _changes.Add(
                 new FieldEvent(
                     FullType,

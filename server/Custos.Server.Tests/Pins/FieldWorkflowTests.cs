@@ -170,20 +170,20 @@ public sealed class FieldWorkflowTests
         }
     }
 
-    /// <summary>The sample of issue #216 has 7465 Metal at a salvage field.</summary>
-    [TestCase("OilField", "Oil", 100, 150)]
-    [TestCase("SalvageField", "Metal", 7465, 7500)]
-    public async Task Harvesters_that_reach_the_capacity_give_an_event(
+    /// <summary>The threshold is below the capacity of the field (issue #260).</summary>
+    [TestCase("OilField", "Oil", 134, 135)]
+    [TestCase("SalvageField", "Metal", 7349, 7350)]
+    public async Task Harvesters_that_reach_the_threshold_give_an_event(
         string codeName,
         string item,
         short before,
-        short capacity
+        short threshold
     )
     {
         using var factory = Factory(_broker.ConnectionString);
         await using var reader = await _broker.ReadAsync();
         await UploadAsync(factory, Field(T1, 0, codeName, [("Items", item, before)]));
-        await UploadAsync(factory, Field(T2, 0, codeName, [("Items", item, capacity)]));
+        await UploadAsync(factory, Field(T2, 0, codeName, [("Items", item, threshold)]));
 
         // The stockpile workflow also publishes the change of the oil in the harvesters.
         var full = await NextAsync(reader, FieldWorkflow.FullType);
@@ -194,20 +194,20 @@ public sealed class FieldWorkflowTests
             SpecSchemas.AssertEvent(full);
             Assert.That(
                 message.GetProperty("text").GetString(),
-                Does.EndWith($": storage full ({capacity})")
+                Does.EndWith($": storage full ({threshold})")
             );
             Assert.That(
                 message.GetProperty("kind").GetString(),
                 Is.EqualTo(EventMessage.AlertKind)
             );
-            Assert.That(FieldWorkflow.Capacity(codeName), Is.EqualTo(capacity));
-            Assert.That(data.GetProperty("stored").GetInt32(), Is.EqualTo(capacity));
+            Assert.That(FieldWorkflow.FullAt(codeName), Is.EqualTo(threshold));
+            Assert.That(data.GetProperty("stored").GetInt32(), Is.EqualTo(threshold));
             Assert.That(data.GetProperty("previous_stored").GetInt32(), Is.EqualTo(before));
             Assert.That(data.GetProperty("previous_seen_at").GetDateTimeOffset(), Is.EqualTo(T1));
         }
 
         // Full harvesters stop, so an unchanged state gives an event again.
-        await UploadAsync(factory, Field(T3, 0, codeName, [("Items", item, capacity)]));
+        await UploadAsync(factory, Field(T3, 0, codeName, [("Items", item, threshold)]));
         await NextAsync(reader, FieldWorkflow.FullType);
     }
 
