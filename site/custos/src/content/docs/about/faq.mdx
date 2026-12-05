@@ -1,0 +1,133 @@
+---
+title: FAQ
+description: Short answers to common questions about Custos.
+---
+
+import { ArrowLink } from 'site-theme/components';
+
+## For players
+
+<details class="faq">
+<summary>What does Custos do?</summary>
+
+Custos records Foxhole map data while you play. It sends the data to a backend service, and shows what the service sends back as text over the game. <ArrowLink href="/about/features/">Features</ArrowLink>
+
+</details>
+
+<details class="faq">
+<summary>Is Custos safe?</summary>
+
+Custos reads save files only. It puts no code in the game, it is open source, and it is for both factions. <ArrowLink href="/guides/safety/">Is Custos safe?</ArrowLink>
+
+</details>
+
+<details class="faq">
+<summary>What does Custos send?</summary>
+
+Custos sends the map data file of Foxhole to your backend when the file changes. When you ask a question, it also sends the text of the question. It sends no file name, no analytics, and nothing else from your PC. <ArrowLink href="/guides/uploads/">What Custos sends, and when</ArrowLink>
+
+</details>
+
+<details class="faq">
+<summary>Is Custos free?</summary>
+
+Yes. Custos is open source. Optio, hosted by this project, costs nothing apart from the model use. <ArrowLink href="/project/legal/">Licences and legal</ArrowLink>
+
+</details>
+
+<details class="faq">
+<summary>Can I use Optio now?</summary>
+
+Optio is in closed testing. If your regiment is not set up yet, apply on our [Discord](https://discord.gg/atlashq). <ArrowLink href="/start/optio/">Using Custos with Optio</ArrowLink>
+
+</details>
+
+<details class="faq">
+<summary>Which platforms does Custos support?</summary>
+
+Custos runs on Windows and on Linux. It has no version for other systems, for example macOS. <ArrowLink href="/guides/requirements/">Does it run on my PC?</ArrowLink>
+
+</details>
+
+<details class="faq">
+<summary>Does Custos run on Windows?</summary>
+
+Yes. Windows 10 and 11 are supported. <ArrowLink href="/guides/requirements/">Does it run on my PC?</ArrowLink>
+
+</details>
+
+<details class="faq">
+<summary>Why do I have no display hint for asking questions?</summary>
+
+Your backend must support questions, and your desktop must give Custos a key-binding. Without a key-binding, use **Ask a question** in the tray menu. <ArrowLink href="/guides/ask/">Ask a question</ArrowLink>
+
+</details>
+
+<details class="faq">
+<summary>Do the Custos commands in Discord control the app?</summary>
+
+No. The record commands in Discord work on the stockpile records of your regiment, and they do not control the app on your PC. <ArrowLink href="https://optio.atlashq.gg/commands/">Discord commands for Optio and Custos Server</ArrowLink>
+
+</details>
+
+## For players with another backend
+
+<details class="faq">
+<summary>Does Custos vouch for my regiment's backend?</summary>
+
+No. The directory lists backends, but each operator runs its own backend and sets its own rules. <ArrowLink href="/services/directory/">Directory of services</ArrowLink>
+
+</details>
+
+<details class="faq">
+<summary>How do I use a backend other than Optio?</summary>
+
+Set the address of the backend in the settings file of Custos, and sign in. <ArrowLink href="/start/your-service/">Custos with another backend</ArrowLink>
+
+</details>
+
+## For regiment leaders
+
+<details class="faq">
+<summary>Which backend can my regiment use?</summary>
+
+You can use Optio hosted by us, run Optio yourself, or integrate Custos into your own existing service. <ArrowLink href="/regiments/choose/">Choose a service</ArrowLink>
+
+</details>
+
+<details class="faq">
+<summary>Who can read the stockpiles of my regiment?</summary>
+
+The backend decides this. For Optio, one page lists who sees what. <ArrowLink href="https://optio.atlashq.gg/players/privacy/">Who can see what in Optio</ArrowLink>
+
+</details>
+
+<details class="faq">
+<summary>Can my regiment use its own logistics tools with Custos?</summary>
+
+Yes, if a developer implements the specification in your tools. The page gives the work, what Custos provides, and the skills that you need. <ArrowLink href="/regiments/own-service/">Integrate Custos into your service</ArrowLink>
+
+</details>
+
+<details class="faq">
+<summary>Can my regiment change Optio?</summary>
+
+Yes. Optio is open source, so you can run your own copy with your own changes. The AGPL licence obliges you to share your changes if players reach your copy over a network. <ArrowLink href="/project/legal/">Licences and legal</ArrowLink>
+
+</details>
+
+## For developers
+
+<details class="faq">
+<summary>Can I try Custos without Foxhole?</summary>
+
+Yes. You can run Custos against a backend on your own computer with a test folder in place of the Foxhole save folder. <ArrowLink href="/developers/test/">Test with Custos</ArrowLink>
+
+</details>
+
+<details class="faq">
+<summary>Is the specification stable?</summary>
+
+Not yet. The version is `v0`, so any part of the contract can change without notice. The project will release `v1` as soon as possible. <ArrowLink href="/developers/specification/">Specification</ArrowLink>
+
+</details>

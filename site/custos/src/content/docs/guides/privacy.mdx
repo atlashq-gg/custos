@@ -1,0 +1,73 @@
+---
+title: Privacy
+description: This page lists the files that Custos reads, the data that it sends, and the data that it stores on your computer. Other compliant services should publish similar information.
+---
+
+import { ArrowLink, Links } from 'site-theme/components';
+
+:::note
+This page is about Custos. What your service stores, and who reads it, is on the privacy page of that service. For Optio, see [Who can see what in Optio](https://optio.atlashq.gg/players/privacy/).
+:::
+
+## Files that Custos reads
+
+| File | Why |
+|---|---|
+| `UserData.sav` in the save folder of Foxhole | To find the name of the map data file. |
+| The map data file in the same folder | To send its contents to your backend service. |
+| The settings file `config.toml` | To read your settings. |
+
+Custos reads no other save file. It does not write to the save files. The name of the map data file holds your Steam ID but Custos removes this information before it sends anything.
+
+Custos also looks at the names of the running programs, to see if Foxhole is running, but does not send this information anywhere. It reads no process memory. See [Is Custos safe?](/guides/safety/).
+
+## Data that Custos sends
+
+Custos sends data only to the service that you set in the settings file. It sends data only while Foxhole runs. Custos sends:
+
+- The map data file, after it changed.
+- Your access token, in each request. The token proves that you signed in.
+- The name and current version of Custos, in each request.
+- With each question: the text of the question, the time zone of your computer (for example `Europe/Oslo`), and your preferred language (for example `nb-NO`). Custos does not send a value it cannot find.
+- Your decision, when the service asks if you will accept a change.
+
+Custos sends no file name and no other data. Custos does not send your Steam ID.
+
+<ArrowLink href="/guides/uploads/">What Custos sends, and when</ArrowLink>
+
+## Data that Custos stores on your computer
+
+| Data | Where | How long |
+|---|---|---|
+| The authentication tokens of each service | The Secret Service on Linux. The Credential Manager on Windows. One entry for each service address. | Until you sign out. |
+| The settings | `~/.config/custos/config.toml` on Linux. `%APPDATA%\custos\config.toml` on Windows. | Until you remove the file. |
+| The message log | `~/.local/share/custos/messages.jsonl` on Linux. `%LOCALAPPDATA%\custos\messages.jsonl` on Windows. It holds the messages of the stream, the questions, and the answers. | At 5 MiB, Custos starts a new file and replaces the older file. The log uses at most 10 MiB of disk space. |
+| The history of the overlay | In memory. | Until the overlay closes. |
+| The position of the stream | In memory. | Until Custos quits. |
+
+The message log stays on your computer. Custos sends it to no service.
+
+To delete the data of Custos, sign out, then remove the settings file and the message log. **Sign out** deletes the tokens. The command `sh install.sh --uninstall` removes the app and keeps the settings and the tokens. 
+
+<ArrowLink href="/guides/install/">Install, update, remove</ArrowLink>
+
+## No telemetry
+
+Custos sends no usage data, no crash report, and no analytics to the project nor a third party.
+
+## Your backend service
+
+Your service stores the data that Custos sends. This is also true for Optio. Each service has its own rules for what it stores, how long, and who reads it. The directory links to the privacy page of each service.
+
+<Links>
+	<ArrowLink href="https://optio.atlashq.gg/players/privacy/">Who can see what in Optio</ArrowLink>
+	<ArrowLink href="/services/directory/">Directory of services</ArrowLink>
+</Links>
+
+## Related pages
+
+<Links>
+	<ArrowLink href="/guides/safety/">Is Custos safe?</ArrowLink>
+	<ArrowLink href="/guides/uploads/">What Custos sends, and when</ArrowLink>
+	<ArrowLink href="/guides/sign-in/">Sign in and out</ArrowLink>
+</Links>

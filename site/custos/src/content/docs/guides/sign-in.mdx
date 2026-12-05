@@ -1,0 +1,51 @@
+---
+title: Sign in and out
+description: Custos signs in through the login page of your backend in the browser. It keeps the tokens in the secret storage of your PC.
+---
+
+import { ArrowLink, Links, Overlay, Placeholder, ServiceBox } from 'site-theme/components';
+
+<ServiceBox href="https://optio.atlashq.gg/players/access/" link="Get access">Custos does not handle authentication or access control, this is the responsibility of the backend service. Custos only starts the process.</ServiceBox>
+
+## Sign in
+
+1. Use **Sign in** in the tray menu. Custos opens the login page of your service in the browser.
+2. Log in on that page.
+3. The browser opens the link `custos://oauth2callback`, and the desktop gives the link to Custos. The browser might ask before it opens Custos, this is to complete the authentication process.
+4. The overlay shows `Signed in`.
+
+<Overlay lines={['Signed in']} />
+
+Until you sign in, Custos remains inactive. The overlay shows `Sign in to send stockpile data`.
+
+<Overlay lines={[{ text: 'Sign in to send stockpile data', tone: 'error' }]} />
+
+## If the browser does not open
+
+**The browser does not open.** Custos shows a desktop notification: `Cannot open the browser: …. Open this link: …`. Copy the link from the notification, and open it in a browser.
+
+**The login page opens, but the browser does not return to Custos.** The browser must open the link `custos://oauth2callback`. Allow the browser to open Custos when it asks. On Linux, Custos registers the link when it starts, so start Custos once, then use **Sign in** again.
+
+**An error shows after the login.** Use **Sign in** again, and finish the new login. Custos accepts only the link of the newest login.
+
+**The tray item is disabled.** The status line shows `Service not available`. Custos cannot get the discovery document of the service. Check `service_url` in the settings file, and try again later.
+
+<ArrowLink href="/guides/problems/">The error texts and their causes: Fix a problem</ArrowLink>
+
+## Where the tokens are
+
+Custos keeps authentication tokens in the Secret Service on Linux, and in the Credential Manager on Windows. It keeps one entry for each service address. A network error does not sign you out. Custos will automatically gets a new access token before the old one expires.
+
+## Sign out
+
+The tray item shows **Sign out** while you are signed in. Use it. Custos deletes the tokens of the current service. If the service has a revocation endpoint, Custos will also ask the service to revoke the refresh token and terminate the session. The tray item shows **Sign in** again.
+
+If you change `service_url` in the settings file, you sign in again, because the tokens belong to one service.
+
+## Related pages
+
+<Links>
+	<ArrowLink href="/start/optio/">Custos with Optio</ArrowLink>
+	<ArrowLink href="/start/your-service/">Custos with another backend service</ArrowLink>
+	<ArrowLink href="/guides/problems/">Fix a problem</ArrowLink>
+</Links>

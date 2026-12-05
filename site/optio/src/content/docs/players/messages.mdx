@@ -1,0 +1,96 @@
+---
+title: Messages you see
+description: The texts that Custos shows in the overlay while you play, and what each text means. Optio sends these messages.
+---
+
+import { ArrowLink, ClientBox, Links, Overlay, Placeholder } from 'site-theme/components';
+
+<ClientBox href="https://custos.atlashq.gg/guides/messages/" link="Messages on your screen, on the Custos site">Custos shows each message as a line in a corner of your game screen. How long a line stays, and its color, are on the Custos site.</ClientBox>
+
+You see a message while you are signed in and Custos is not paused. Custos shows it in the overlay while Foxhole runs, and as a desktop notification at other times. A stockpile message needs the role to read the stockpile records.
+
+<Placeholder text="[SCREENSHOT PLACEHOLDER: One overlay line of each type, with a label for each.]" />
+
+## Stockpile change
+
+Optio sends this message when a member sends map data that changes a stockpile. The first line names the depot and the stockpile. Each next line gives one item, the change, and the new total in brackets.
+
+<Overlay lines={['Fort Barley Seaport, Main', { text: 'Rifle crates -10 (30/40, low!)', more: true }, { text: 'Basic Materials -400 (0)', more: true }]} label="A stockpile change" />
+
+- `-10` or `+20` is the change. The number in brackets is the new total.
+- `30/40` is the total and the minimum that your regiment set. `low!` means that the total is below the minimum.
+- The most important change is first: items below the minimum, then items with a high priority, then items that go to 0, then the largest change.
+- `+N more` at the end means that more items changed.
+- A new stockpile gives one line, for example `Fort Barley Seaport, Main: new, 12 items`.
+
+A new message for the same stockpile replaces the old message.
+
+## Low stock
+
+Optio sends this message when an item goes below its minimum. It lists all low items of the stockpile, the new ones first.
+
+<Overlay lines={['Fort Barley Seaport, Main: below the minimum', { text: 'Rifle crates (30/40, low!)', more: true }]} label="A low-stock message" />
+
+## Restocked
+
+Optio sends this message when an item is back at its minimum. It lists these items, then the items that are still low. It replaces the low-stock message of that stockpile.
+
+<Overlay lines={['Fort Barley Seaport, Main: restocked', { text: 'Rifle crates (45/40)', more: true }]} label="A restocked message" />
+
+## Tech
+
+Optio sends this message when a tech item of a structure reaches 100 percent. It gives the name of the structure and the new items. A build that is not complete gives no message.
+
+<Overlay lines={['Fort Barley Bunker Base: tech unlocked: Advanced Bunker']} label="A tech message" />
+
+## Tunnel
+
+Optio sends this message when a member changes the filters or the range of a maintenance tunnel. The first time that Optio sees a tunnel, it sends no message.
+
+<Overlay lines={['Fort Barley Tunnel: configuration changed; range adjusted from 40m to 30.5m']} label="A tunnel message" />
+
+- `configuration changed` means that the filters changed.
+- `range adjusted from 40m to 30.5m` means that the range changed.
+
+## Reminder
+
+A reminder is a text that you, or another member, asked Optio to send at a time.
+
+<Overlay lines={['Reminder: Check the fuel depot']} label="A reminder for you" />
+
+| Text | Meaning |
+|---|---|
+| `Reminder: <text>` | A reminder that you made for yourself. |
+| `Reminder from <name>: <text>` | A reminder from another member. |
+| `Message from <name>: <text>` | A message that another member asked Optio to send to you. |
+
+[Reminders and scheduled questions](/players/reminders/) tells how to make a reminder.
+
+## Notice
+
+A notice is a short text from Optio about your use of Optio.
+
+| Text | Meaning |
+|---|---|
+| `Conversation 80% full.` | Your conversation with Optio is nearly at its size limit. Start a new conversation with `/new`. |
+| `Quota 80%. Resets in 10 min.` | You used 80 percent of your limit. The limit is free again in 10 minutes. |
+| `Guild quota 90%. Resets in 25 min.` | Your regiment used 90 percent of its shared limit. |
+
+The numbers in these examples change. [How much you can ask](/players/limits/) tells more.
+
+## Progress of a question
+
+While Optio works on a question, the overlay shows the current step. A step that looks in the stockpile records starts with `Custos:`, for example `Custos: Find items`. Here `Custos` is the name of the records, not the app. The line means that Optio is looking for items in the stockpile records of your regiment.
+
+<Overlay lines={['Custos: Find items']} label="A step of a question" />
+
+[Ask Optio](/players/ask/) tells more.
+
+## Related pages
+
+<Links>
+	<ArrowLink href="/players/ask/">Ask Optio</ArrowLink>
+	<ArrowLink href="/players/reminders/">Reminders and scheduled questions</ArrowLink>
+	<ArrowLink href="/players/targets/">Name depots and set stock targets</ArrowLink>
+	<ArrowLink href="https://custos.atlashq.gg/guides/messages/">Messages on your screen, on the Custos site</ArrowLink>
+</Links>

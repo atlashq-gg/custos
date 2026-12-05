@@ -1,0 +1,86 @@
+---
+title: The overlay
+description: The overlay shows the messages of Custos and streamed updates as text over Foxhole. It takes no mouse input. It takes the keyboard only while you type a question.
+---
+
+import { ArrowLink, Links, Overlay, Placeholder, Badge } from 'site-theme/components';
+
+## What it shows
+
+While Foxhole runs, Custos shows its messages as lines in a corner of the monitor that shows the game with the newest line is at the bottom. A line wraps when it is wider than 15% of the monitor width. On Linux, Custos shows the overlay on the monitor of the game. If it cannot find the game window, the desktop selects the monitor. On Windows, the overlay shows on the main monitor.
+
+<Overlay
+	lines={[
+		'Uploaded 120kB',
+		'Fort Barley Seaport, Main',
+		{ text: 'Rifle crates +20 (40)', more: true },
+		{ text: 'Cannot reach Optio: Connection refused. Custos tries again later.', tone: 'error' },
+		{ text: '[Ctrl+Alt+K] for input. See /help.', tone: 'input' },
+	]}
+	label="Four lines of the overlay: a green line, a green message of two lines, a red error line, and an amber input line"
+/>
+
+| Color | Meaning |
+|---|---|
+| Green | A message: an upload, an event of your service, or a reminder. |
+| Amber | The input: the key for a question, and the prompt while you type. |
+| Red | An error. |
+
+A message can have more than one line. The first line has the prompt `>`. Each next line starts under the text of the first line. Each new line types out after the line above it, as it would on a ticker tape.
+
+The overlay takes no mouse input. It takes the keyboard only while you type a question and returns control back to the game after you press <kbd>Enter</kbd>. The game keeps the mouse and the keyboard at all other times. When Foxhole stops, the overlay closes, and Custos shows desktop notifications instead.
+
+<ArrowLink href="/guides/messages/">Messages on your screen</ArrowLink>
+
+## Change the position
+
+Each change of the settings file applies immediately. You do not need to restart Custos. Set these keys in the section `[overlay]`:
+
+:::note
+Do not forget to remove the `#` from `[overlay]` as well.
+:::
+
+- `anchor`: the corner of the screen.
+- `offset` and `horizontal_offset`: the distance from the edges expressed as percent of the monitor.
+- `align`: the side to which the lines justify.
+- `messages` and `lines`: the most messages and total lines that the overlay shows.
+
+On the default settings, the lines are in the top left corner. They are below the notifications of the game, below where the actual in-game notifications would show.
+
+## Change the colors
+
+Set `text_color`, `error_color`, and `input_color` in the section `[overlay]`. Write each color as `#rrggbb`. The glow of a line has the color of its text.
+
+## Use desktop notifications
+
+Set `enabled = false` in the section `[overlay]`. Custos then shows each message as a desktop notification. You cannot ask a question without the overlay.
+
+<ArrowLink href="/guides/settings/">Settings file</ArrowLink>
+
+## Scroll the history
+
+The overlay keeps the last messages and questions, each with its full answer. The setting `messages` sets how many entries it keeps. An entry stays in the history after its lifetime ends. While you type a question, the overlay shows the history in place of the current lines. Push <kbd>PageUp</kbd> to see older lines. Push <kbd>PageDown</kbd> to see newer lines. You can set other keys with `scroll_up` and `scroll_down` in the section `[query]`. The history is in memory, so it is lost when the overlay closes.
+
+<ArrowLink href="/guides/ask/">Ask a question</ArrowLink>
+
+## Limits of each desktop
+
+| Desktop | Overlay |
+|---|---|
+| Windows | A transparent window above the other windows, on the main monitor. Foxhole must run in "Windowed Fullscreen" or in a windowed mode. |
+| KDE Plasma 6, Sway | A layer above the other windows. |
+| GNOME | Custos starts again as an X11 window of XWayland. This also moves the tray, the notifications, and the login link to X11. After you change `enabled` from `false` to `true`, restart Custos. |
+| Other Wayland desktops | If the desktop has no layer-shell protocol, Custos shows desktop notifications. |
+
+An overlay cannot show above a game in exclusive fullscreen.
+
+<ArrowLink href="/guides/requirements/">Does it run on my PC?</ArrowLink>
+
+## Related pages
+
+<Links>
+	<ArrowLink href="/guides/messages/">Messages on your screen</ArrowLink>
+	<ArrowLink href="/guides/ask/">Ask a question</ArrowLink>
+	<ArrowLink href="/guides/settings/">Settings file</ArrowLink>
+	<ArrowLink href="/guides/problems/">Fix a problem</ArrowLink>
+</Links>

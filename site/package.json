@@ -1,0 +1,22 @@
+{
+  "name": "atlas-sites",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "theme",
+    "sources",
+    "custos",
+    "optio"
+  ],
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "test": "npm test --workspace site-theme --workspace site-sources",
+    "check": "npm run check --workspaces --if-present",
+    "build": "npm run build --workspace custos-site --workspace optio-site",
+    "dev:custos": "npm run dev --workspace custos-site",
+    "dev:optio": "npm run dev --workspace optio-site"
+  }
+}

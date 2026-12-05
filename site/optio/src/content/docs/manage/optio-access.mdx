@@ -1,0 +1,48 @@
+---
+title: Access to Optio
+description: Choose which roles can ask Optio, and which roles are moderators.
+---
+
+import { Steps } from '@astrojs/starlight/components';
+import { ArrowLink, Links } from 'site-theme/components';
+
+## Who can ask Optio
+
+A member can ask Optio only when all of these are true:
+
+- The member is in your regiment's Discord server.
+- The member has a role in the list of query roles, or is an admin.
+- The member has no timeout, in Optio or in Discord.
+- The member is below each limit. See [Limits and usage](/manage/limits/).
+
+An empty list of query roles means that only admins can ask. A limit does not give access. [Who can do what](/manage/rights/) shows all rights.
+
+## Set the query roles
+
+<Steps>
+
+1. Send `/optioadmin access add role:@R`. Select the role in the option `role`. Optio adds the role to the list and shows the result.
+
+2. To remove a role, use the command `access remove`. [Discord commands](/commands/) shows it.
+
+3. Test with a member who is not an admin. [First setup](/manage/) shows how.
+
+</Steps>
+
+The list holds 25 roles at most. It is the part `Access.QueryRoleIds` of the Optio settings document. This document is not the records document. [First setup](/manage/#filled-settings-examples) shows both.
+
+## Set the moderator roles
+
+A moderator can time out a member and manage the schedules of members. [Moderation](/manage/moderation/) tells what a moderator can and cannot do. An admin is always a moderator. A member with a moderator role is not an admin, so the member cannot change settings.
+
+To add a role, use the command `moderators add`. To remove a role, use the command `moderators remove`. The list holds 25 roles at most. An empty list means that only admins are moderators. The list is the part `Access.ModeratorRoleIds` of the Optio settings document.
+
+## Related pages
+
+<Links>
+	<ArrowLink href="/manage/">First setup</ArrowLink>
+	<ArrowLink href="/manage/rights/">Who can do what</ArrowLink>
+	<ArrowLink href="/manage/limits/">Limits and usage</ArrowLink>
+	<ArrowLink href="/manage/moderation/">Moderation</ArrowLink>
+	<ArrowLink href="/commands/">Discord commands</ArrowLink>
+</Links>

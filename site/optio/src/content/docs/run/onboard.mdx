@@ -1,0 +1,62 @@
+---
+title: Onboard regiments and users
+description: Add a regiment and its users to a system that you run. These steps are for the operator.
+---
+
+import { ArrowLink, Links } from 'site-theme/components';
+
+## Limit
+
+One regiment for each realm. Keycloak has no authenticator that lets a user choose a Discord server. The scope `custos-guild` gives each token of the realm the same Discord server, in the claim `active_guild`. Outside development, Optio and Custos Server refuse a token with no `active_guild`.
+
+For a second regiment, run a second realm, and a second system. Remove the scope `custos-guild` only when a login can set the claim for each user.
+
+## Onboard the regiment
+
+1. In the realm, set the claim value of the scope `custos-guild` to the ID of the Discord server of the regiment.
+2. Add the bot of Optio and the records bot to that Discord server, with the scopes `bot` and `applications.commands`.
+3. Give the bot of Optio the permissions View Channel and Send Messages in each channel that the members use with Optio.
+4. Tell an administrator of the regiment to do the first setup. Until an administrator adds a role that can ask, only the administrators can ask Optio.
+5. Optionally, set the token pool of the regiment with the operator command.
+
+<Links>
+	<ArrowLink href="/manage/">First setup, for the regiment</ArrowLink>
+	<ArrowLink href="/run/operator/">Operator controls</ArrowLink>
+</Links>
+
+## Onboard a user
+
+Do these steps for each user of Custos:
+
+1. Set the attribute `discord_id` of the user to the Discord user ID. Only an administrator of the realm can set it, so a user cannot claim the account of another user.
+2. Make sure that the user has the realm role `offline_access`. A new realm gives this role to each user through its default roles. Without the role, Keycloak refuses the token request with `Offline tokens not allowed for the user or client`.
+3. Tell the user to follow the start page of Custos with your service.
+
+<Links>
+	<ArrowLink href="/run/tell-your-players/">Tell your players</ArrowLink>
+</Links>
+
+## Check
+
+Keycloak shows the token of a client for a user with no login. In **Clients**, open the client, then the tab **Client scopes**, then the sub-tab **Evaluate**. Select the user, and enter the scopes.
+
+- For the client `optio` with `custos:read`, the access token must have `discord_id`, `active_guild`, and the audience of Custos Server.
+- For the client of Custos with `custos:client`, the access token must have the audience `optio`. Keycloak registers the client of Custos at the first sign-in of Custos.
+
+Then sign in with Custos as the user, and ask a question. The log of Optio must show no refused token exchange.
+
+## Add another MCP service
+
+A new MCP service in `McpServices` needs the read scope and the write scope of that service in the realm, and a new grant from each user. See Extend.
+
+<Links>
+	<ArrowLink href="/run/extend/">Extend</ArrowLink>
+</Links>
+
+## Related pages
+
+<Links>
+	<ArrowLink href="/run/deploy/">Deploy the system</ArrowLink>
+	<ArrowLink href="/run/configure/">Configure</ArrowLink>
+	<ArrowLink href="/manage/rights/">Who can do what</ArrowLink>
+</Links>

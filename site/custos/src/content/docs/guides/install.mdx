@@ -1,0 +1,122 @@
+---
+title: Install, update, remove
+description: Install Custos on Windows or Linux, update it, and remove it. Custos has no automatic update.
+---
+
+import { Steps } from '@astrojs/starlight/components';
+import { ArrowLink, Grid, Links, Panel } from 'site-theme/components';
+import DownloadWindows from '../../../components/DownloadWindows.astro';
+
+Make sure that your PC can run Custos before you install it.
+
+<Links>
+	<ArrowLink href="/guides/requirements/">Does it run on my PC?</ArrowLink>
+</Links>
+
+## Install
+
+<Grid>
+	<Panel as="section">
+		### Windows
+
+		<DownloadWindows />
+
+		1. Start the installer `Custos_<version>_x64-setup.exe` that the button downloads. It is not signed, so Windows shows "Windows protected your PC". Select **More info**, then **Run anyway**. If Smart App Control is on, Windows blocks the installer.
+		1. The installer installs Custos for the current user. It needs no administrator rights. If the PC has no WebView2 runtime, the installer downloads it.
+		1. Start Custos from the Start menu. At the first start, Custos writes the settings file `%APPDATA%\custos\config.toml`.
+		1. Use **Sign in** in the tray menu.
+	</Panel>
+	<Panel as="section">
+		### Linux
+
+		```bash
+		curl -fsSL https://github.com/atlashq-gg/custos/releases/latest/download/install.sh | sh
+		```
+
+		1. Run the command. The script downloads the AppImage of the same release, and makes sure that its SHA-256 digest is correct. It installs the file as `~/.local/bin/custos`, and adds Custos to the launcher. It needs no root rights.
+		1. Start Custos from the launcher. At the first start, Custos writes the settings file `~/.config/custos/config.toml`.
+		1. Use **Sign in** in the tray menu.
+
+		The script needs `curl` or `wget`, and a PC with an x86_64 processor. If you run it more than one time, it replaces the installed file.
+	</Panel>
+</Grid>
+
+<details>
+<summary>Why does Windows warn me?</summary>
+
+The installer has no certificate, so Windows does not know its maker. The warning does not say that the file is unsafe. To make sure that the file is genuine, check it as described below.
+
+<ArrowLink href="/guides/safety/">Is Custos safe?</ArrowLink>
+
+</details>
+
+<details>
+<summary>Install an AppImage that you already have</summary>
+
+Run `sh install.sh <AppImage>`. The script installs that file and downloads nothing.
+
+You can also run the AppImage with no script. Make it executable with `chmod +x`, and start it. Custos then has no launcher entry. The key to ask a question needs the launcher entry, so use the script if you want the key.
+
+</details>
+
+## Update
+
+Custos has no automatic update. Update it by hand.
+
+**Windows:**
+
+1. Download the installer of the new release from the [Download](/about/download/) page.
+1. Quit Custos. If Custos runs, the installer asks you to close it.
+1. Start the installer. Windows shows the same warning as at the first install.
+1. The installer shows that Custos is already installed. Select **Uninstall before installing**, then **Next**.
+
+**Linux:**
+
+1. Download or run the install script again as described [above](#install).
+1. If Custos is running, quit it and start it again. A Custos that runs continues with the old file.
+
+On the two systems, your settings file and tokens stay.
+
+The release notes list what changes in each release.
+
+<Links>
+	<ArrowLink href="/about/releases/">Release notes</ArrowLink>
+</Links>
+
+## Remove
+
+**Windows:**
+
+1. Use **Sign out** in the tray menu, to delete the tokens.
+1. Quit Custos.
+1. Open the list of installed apps in the Windows settings. Select **Custos**, then **Uninstall**.
+
+The uninstaller removes the program and the Start menu entry. Its option **Delete the application data** deletes the data of the app window only. The uninstaller keeps the settings file in `%APPDATA%\custos` and the message log in `%LOCALAPPDATA%\custos`. Delete these folders by hand if you do not need them.
+
+**Linux:**
+
+1. Use **Sign out** in the tray menu, to delete the tokens.
+1. Quit Custos.
+1. Run `sh install.sh --uninstall`.
+
+The script removes the file, the launcher entry, and the icons. It keeps the settings file in `~/.config/custos`. Delete that folder by hand if you do not need it.
+
+<ArrowLink href="/guides/privacy/">Privacy Statement</ArrowLink>
+
+## Optional: check the download
+
+The CI of the repository attests each file of a release: `install.sh`, the AppImage, and the Windows installer. To make sure that the CI built a file, run this command on the file that you downloaded. The command needs the GitHub command line tool and a GitHub login.
+
+```sh
+gh attestation verify <file> --repo atlashq-gg/custos
+```
+
+On Linux, `install.sh` also checks the SHA-256 digest of the AppImage that it downloads. The digest is in the script of the same release.
+
+## Related pages
+
+<Links>
+	<ArrowLink href="/start/optio/">Start here</ArrowLink>
+	<ArrowLink href="/guides/sign-in/">Sign in and out</ArrowLink>
+	<ArrowLink href="/guides/settings/">Settings file</ArrowLink>
+</Links>

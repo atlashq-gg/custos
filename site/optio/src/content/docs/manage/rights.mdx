@@ -1,0 +1,49 @@
+---
+title: Who can do what
+description: The rights of a member, a role holder, a moderator, an admin, and the operator in your regiment. This page is the one list of rights.
+---
+
+import { ArrowLink, Links } from 'site-theme/components';
+
+## Who is who
+
+- **Member**: a person in your regiment's Discord server with no special role.
+- **Role holder**: a member with a role that an admin set for an action. The roles are the lists in [Access to the records](/manage/records-access/) and [Access to Optio](/manage/optio-access/).
+- **Moderator**: a member with a moderator role. An admin is always a moderator too.
+- **Admin**: the owner of your regiment's Discord server, or a member with the Administrator permission. An admin has all the access of the records and of Optio.
+- **Operator**: the person who runs Optio. The operator is not a role in your regiment. The operator sets the limits that cover more than your regiment.
+
+## Rights matrix
+
+| Action | Member | Role holder | Moderator | Admin | Operator |
+|---|---|---|---|---|---|
+| Send map data | Yes, if no role is set | Yes | As a member | Yes | Not a role |
+| Read the stockpile records | No | Yes | As a member | Yes | Not a role |
+| Show the leaderboard | No | Yes | As a member | Yes | Not a role |
+| Name a depot | No | Yes | As a member | Yes | Not a role |
+| Set stock targets and templates | No | Yes | As a member | Yes | Not a role |
+| Ask Optio | No | Yes | As a member | Yes | Not a role |
+| See your own use of Optio | No | Yes | As a member | Yes | Not a role |
+| Time out a member | No | No | Yes | Yes | Not a role |
+| List, search, and cancel the schedules of members | No | No | Yes | Yes | Not a role |
+| Change the settings of your regiment: roles, instructions, leaderboard | No | No | No | Yes | Not a role |
+| Set the limits of roles and members | No | No | No | Yes | Not a role |
+| Share the records with an ally | No | No | No | Yes | Not a role |
+| Set the token pool of your regiment | No | No | No | No | Yes |
+
+- "As a member" means that a moderator has the same rights as a member. To give a moderator an action, give the moderator role that action too.
+- A role that an admin sets for an action gives that action to each member with the role. A role can have one action and not another.
+- An empty list of roles gives the action to admins only. The exception is map data: an empty list gives it to each member.
+- A moderator cannot time out a bot, an admin, the owner, or another moderator. [Moderation](/manage/moderation/) tells what else a moderator cannot do.
+- A member in a timeout cannot ask Optio and cannot make a schedule. The member can still list and cancel the own schedules.
+- Discord shows the moderator commands to each member. Optio checks the role each time, so a member without the role gets a refusal. Discord shows the admin commands to admins only.
+
+## Related pages
+
+<Links>
+	<ArrowLink href="/manage/records-access/">Access to the records</ArrowLink>
+	<ArrowLink href="/manage/optio-access/">Access to Optio</ArrowLink>
+	<ArrowLink href="/manage/moderation/">Moderation</ArrowLink>
+	<ArrowLink href="/manage/limits/">Limits and usage</ArrowLink>
+	<ArrowLink href="/players/privacy/">Who can see what</ArrowLink>
+</Links>
