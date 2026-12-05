@@ -238,19 +238,6 @@ public sealed class FieldWorkflowTests
     private static Pinned Field(DateTimeOffset seen, short nodes, short stored) =>
         Field(seen, nodes, entries: stored == 0 ? [] : [("Items", "Metal", stored)]);
 
-    /// <summary>The body of the next event of the type. Other events come before it.</summary>
-    private static async Task<JsonElement> NextAsync(Broker.StreamReader reader, string type)
-    {
-        for (var i = 0; i < 10; i++)
-        {
-            var received = await reader.NextAsync();
-            if (received.Subject == EventPublisher.Subject($"{Guild}", type))
-                return received.Body;
-        }
-
-        throw new AssertionException($"No event of the type {type}.");
-    }
-
     private static async Task AssertNoSectionAsync(CustosFactory factory)
     {
         var root = await FindStructuresAsync(factory);

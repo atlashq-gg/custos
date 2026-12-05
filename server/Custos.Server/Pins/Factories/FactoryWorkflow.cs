@@ -1,3 +1,4 @@
+using Custos.Server.Events;
 using Custos.Server.MapData;
 using Custos.Server.Storage;
 using Custos.Server.Telemetry;
@@ -21,15 +22,47 @@ internal sealed record FactorySection(
 /// version.</summary>
 internal sealed record FactoryCategory(string Name, int Orders, int? Free);
 
+/// <summary>A sighting of the queues of a Mass Production Factory that gives an event.</summary>
+internal sealed record FactoryFree(
+    Guid StructureId,
+    FactoryVersion Version,
+    IReadOnlyList<short> Orders,
+    DateTimeOffset ObservedAt
+);
+
+/// <summary>The data of <see cref="FactoryWorkflow.FreeType"/>.</summary>
+internal sealed record FactoryFreeData(
+    EventPolicy Policy,
+    EventMessage Message,
+    string GuildId,
+    string OriginGuild,
+    string StructureId,
+    string StructureLabel,
+    int War,
+    string Version,
+    IReadOnlyList<FactoryCategory> Categories,
+    DateTimeOffset ObservedAt
+) : EventData(Policy, Message);
+
 /// <summary>
 /// The production queues of a Factory or a Mass Production Factory (issue #218): the count of
 /// orders in the queue of each category, in <c>Values</c>. It keeps the current queues and one
 /// history row for each change, with the version of the factory (<see cref="FactoryVersions"/>).
-/// Thus the history gives the use of a factory over time. It publishes no event.
+/// Thus the history gives the use of a factory over time. When the server has a broker, it
+/// publishes <see cref="FreeType"/> for each Mass Production Factory with a known version in each
+/// upload that is not stale, also the first sighting and an unchanged state (issue #261).
 /// </summary>
-internal sealed class FactoryWorkflow(CustosDbContext db, ServerMetrics metrics)
-    : PinWorkflow<FactoryContent>
+internal sealed class FactoryWorkflow(
+    CustosDbContext db,
+    ServerMetrics metrics,
+    EventAudience? audience = null,
+    EventPublisher? publisher = null
+) : PinWorkflow<FactoryContent>
 {
+    public const string FreeType = "factory.queues.free";
+    public const string MassProduction = "MassProduction";
+
+    private readonly List<FactoryFree> _free = [];
     private Dictionary<Guid, FactoryQueues> _current = [];
     private int _war;
 
@@ -81,8 +114,22 @@ internal sealed class FactoryWorkflow(CustosDbContext db, ServerMetrics metrics)
             metrics.UnknownVersion(Name);
         var hash = Observations.Hash($"{version?.Id}\n{string.Join(',', orders)}");
         var current = _current.GetValueOrDefault(structureId);
+        var observation = Observations.Compare(
+            current?.LastSeenAt,
+            current?.ContentHash,
+            seenAt,
+            hash
+        );
 
-        switch (Observations.Compare(current?.LastSeenAt, current?.ContentHash, seenAt, hash))
+        // Each refresh of the pin announces the free places, also an unchanged state.
+        if (
+            observation != Observation.Stale
+            && item.CodeName == MassProduction
+            && version is not null
+        )
+            _free.Add(new FactoryFree(structureId, version, orders, seenAt));
+
+        switch (observation)
         {
             case Observation.Stale:
                 return;
@@ -141,6 +188,22 @@ internal sealed class FactoryWorkflow(CustosDbContext db, ServerMetrics metrics)
         );
     }
 
+    public override Task PublishAsync(Upload upload, CancellationToken cancellationToken) =>
+        audience is null || publisher is null || _free.Count == 0
+            ? Task.CompletedTask
+            : audience.PublishAsync(
+                upload,
+                _free.Select(f => f.StructureId),
+                found =>
+                {
+                    foreach (var reader in found.Readers)
+                    foreach (var free in _free)
+                        Publish(upload, found, reader, free);
+                    return Task.CompletedTask;
+                },
+                cancellationToken
+            );
+
     public override async Task<IReadOnlyDictionary<Guid, object>> SectionsAsync(
         Guid warId,
         IReadOnlyCollection<(long GuildId, Guid StructureId)> structures,
@@ -162,23 +225,54 @@ internal sealed class FactoryWorkflow(CustosDbContext db, ServerMetrics metrics)
     }
 
     /// <summary>The categories in the version of the row, never in the newest version.</summary>
-    private static FactorySection ToSection(FactoryQueues row)
-    {
-        var version = FactoryVersions.Find(row.Version);
-        return new FactorySection(
+    private static FactorySection ToSection(FactoryQueues row) =>
+        new(
             row.Version,
             row.Orders.Sum(o => o),
-            [
-                .. row.Orders.Select(
-                    (orders, i) =>
-                        new FactoryCategory(
-                            FactoryVersion.CategoryName(version, i),
-                            orders,
-                            version is null ? null : Math.Max(0, version.QueueSize - orders)
-                        )
-                ),
-            ],
+            Categories(FactoryVersions.Find(row.Version), row.Orders),
             row.ObservedAt
+        );
+
+    private static List<FactoryCategory> Categories(
+        FactoryVersion? version,
+        IReadOnlyList<short> orders
+    ) =>
+        [
+            .. orders.Select(
+                (count, i) =>
+                    new FactoryCategory(
+                        FactoryVersion.CategoryName(version, i),
+                        count,
+                        version is null ? null : Math.Max(0, version.QueueSize - count)
+                    )
+            ),
+        ];
+
+    private void Publish(Upload upload, Audience found, EventReader reader, FactoryFree free)
+    {
+        var label = found.Label(reader, free.StructureId);
+        var categories = Categories(free.Version, free.Orders);
+        var open = categories.Where(c => c.Free > 0).Select(c => $"{c.Name} {c.Free}").ToList();
+        var text = open.Count == 0 ? "no free places" : $"free places: {string.Join(", ", open)}";
+        publisher!.Publish(
+            FreeType,
+            upload.ReceivedAt,
+            new FactoryFreeData(
+                reader.Policy,
+                new EventMessage(
+                    $"{label}: {text}",
+                    $"factory:{free.StructureId}",
+                    EventMessage.AlertKind
+                ),
+                reader.Id,
+                found.OriginId,
+                free.StructureId.ToString(),
+                label,
+                found.War,
+                free.Version.Id,
+                categories,
+                free.ObservedAt
+            )
         );
     }
 }
