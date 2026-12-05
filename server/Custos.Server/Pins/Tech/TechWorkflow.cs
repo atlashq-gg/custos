@@ -41,7 +41,8 @@ internal sealed record TechChangedData(
 /// base (issue #191), or a Safe House (issue #225): the progress of each tech item in
 /// <c>Values</c>. It keeps the current progress and one history row for each change, with the
 /// version of the tech (<see cref="TechVersions"/>). When the server has a broker, it publishes
-/// <see cref="Type"/> when an item reaches 100 %. A drop gives no event.
+/// <see cref="Type"/> (kind <c>alert</c>, issue #264) when an item reaches 100 %. A drop gives no
+/// event.
 /// </summary>
 internal sealed class TechWorkflow(
     CustosDbContext db,
@@ -249,7 +250,8 @@ internal sealed class TechWorkflow(
                 reader.Policy,
                 new EventMessage(
                     $"{label}: tech unlocked: {string.Join(", ", unlock.Items)}",
-                    $"tech:{unlock.StructureId}"
+                    $"tech:{unlock.StructureId}",
+                    EventMessage.AlertKind
                 ),
                 reader.Id,
                 found.OriginId,

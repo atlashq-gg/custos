@@ -337,12 +337,13 @@ The targets are the same as for `stockpile.changed`. The kind of the message is 
 
 ### Structure tech
 
-The tech workflow publishes `tech.changed` when a tech item of a structure reaches 100 %, for example the Advanced Bunker of a bunker base. Build progress below 100 % gives no event, and a drop gives no event. The first sighting of a structure gives no event. Only the progress of the same tech version compares. The policy and the guilds are as for `stockpile.changed`.
+The tech workflow publishes `tech.changed` when a tech item of a structure reaches 100 %, for example the Advanced Bunker of a bunker base. Each item compares with its progress at the last sighting, so a change from 0 % to 100 % between two uploads also gives the event. Build progress below 100 % gives no event, and a drop gives no event. The first sighting of a structure gives no event. Only the progress of the same tech version compares. The policy and the guilds are as for `stockpile.changed`.
 
 | Member | Content |
 |---|---|
 | `message.text` | The label and the unlocked items, for example `Fort Barley Bunker Base: tech unlocked: Advanced Bunker`. |
 | `message.reference` | `tech:<structure ID>`. |
+| `message.kind` | `alert`. |
 | `guild_id`, `origin_guild`, `structure_id`, `structure_label`, `war`, `observed_at` | As for `stockpile.changed`. |
 | `version` | The tech version of the structure, for example `fort_base.1`, or `null` when no version matched. |
 | `unlocked` | The names of the items that reached 100 %. |

@@ -190,10 +190,30 @@ public sealed class TechWorkflowTests
                 data.GetProperty("message").GetProperty("text").GetString(),
                 Does.EndWith(": tech unlocked: Advanced Bunker")
             );
+            Assert.That(
+                data.GetProperty("message").GetProperty("kind").GetString(),
+                Is.EqualTo(EventMessage.AlertKind)
+            );
         }
 
         await UploadAsync(factory, Base(T3.AddHours(1), Built));
         Assert.That(await reader.AnyWithinAsync(TimeSpan.FromSeconds(2)), Is.False);
+    }
+
+    [Test]
+    public async Task Item_that_goes_from_0_to_100_between_two_sightings_gives_an_event()
+    {
+        using var factory = Factory(_broker.ConnectionString);
+        await using var reader = await _broker.ReadAsync();
+        await UploadAsync(factory, Base(T1, Built));
+        await UploadAsync(factory, Base(T2, Advanced));
+
+        var data = (await NextAsync(reader, TechWorkflow.Type)).GetProperty("data");
+
+        Assert.That(
+            data.GetProperty("unlocked").EnumerateArray().Select(u => u.GetString()),
+            Is.EqualTo(new[] { "Advanced Bunker" })
+        );
     }
 
     private static Pinned Base(
