@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.4.1
+
+The events: the Mass Production Factory announces its free queue places, the full threshold of the fields is lower, and each event names its message kind. No migration.
 
 - Factories: the event `factory.queues.free` (kind `alert`) gives the free queue places of each category of a Mass Production Factory in each upload of its pin, also when the queues do not change ([Factory queues](README.md#factory-queues), [#261](https://github.com/atlashq-gg/custos/issues/261)).
 - Fields: `field.full` did not come when a manual input stopped the harvesters below their capacity, because a harvester finishes an order only when its output fits. The event now comes 150 below the capacity of a field, and 15 below it for an oil field ([Fields](README.md#fields), [#260](https://github.com/atlashq-gg/custos/issues/260)).
