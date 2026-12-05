@@ -151,7 +151,9 @@ internal sealed class StockpileEvents(
                         Message = new EventMessage(
                             level.Text,
                             $"stockpile.low:{diff.StockpileId}",
-                            EventMessage.AlertKind
+                            level.Type == LevelText.LowType
+                                ? EventMessage.AlertKind
+                                : EventMessage.EventKind
                         ),
                     },
                     level
