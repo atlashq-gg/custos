@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using Custos.Server.Events;
 using Custos.Server.MapData;
 using Custos.Server.Tests.Infrastructure;
 using static Custos.Server.Tests.Infrastructure.UploadRequests;
@@ -59,5 +60,18 @@ internal static class WorkflowUploads
         );
         Assert.That(result.IsError, Is.Not.True, Text(result));
         return JsonDocument.Parse(Text(result)).RootElement.Clone();
+    }
+
+    /// <summary>The body of the next event of the type. Other events come before it.</summary>
+    public static async Task<JsonElement> NextAsync(Broker.StreamReader reader, string type)
+    {
+        for (var i = 0; i < 10; i++)
+        {
+            var received = await reader.NextAsync();
+            if (received.Subject == EventPublisher.Subject($"{Guild}", type))
+                return received.Body;
+        }
+
+        throw new AssertionException($"No event of the type {type}.");
     }
 }

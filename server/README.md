@@ -391,6 +391,19 @@ The refinery workflow publishes `refinery.output.full` for each full output slot
 | `user_id` | The Discord user ID of the uploader, when the upload has one. |
 | `refined_code_name`, `refined`, `limit` | The refined material, the amount in the slot, and the limit of the slot. |
 
+### Factory queues
+
+The factory workflow publishes `factory.queues.free` for each Mass Production Factory in each upload that is not stale. This includes the first sighting and an unchanged state. A Factory, and a Mass Production Factory without a known version, give no event. The policy and the guilds are as for `stockpile.changed`.
+
+| Member | Content |
+|---|---|
+| `message.text` | The label and the free places of each category with free places, for example `Fort Barley Mass Production Factory: free places: Small Arms 23, Heavy Arms 24`, or `Fort Barley Mass Production Factory: no free places`. |
+| `message.reference` | `factory:<structure ID>`. Thus a new event of the factory replaces its message in Custos. |
+| `message.kind` | `alert`. |
+| `guild_id`, `origin_guild`, `structure_id`, `structure_label`, `war`, `observed_at` | As for `stockpile.changed`. |
+| `version` | The factory version of the structure, for example `mass_production.1`. |
+| `categories` | Each category with `name`, `orders`, and `free`, as in `details.factory` of `find_structures`. |
+
 ## Pin workflows
 
 A pin workflow reads one kind of data in the pins of an upload, stores it, publishes its events, and shows it in `find_structures`. The stockpiles are a workflow. The workflows are in [Custos.Server/Pins/](Custos.Server/Pins/). A workflow does not know the other workflows, and the upload pipeline does not know what a workflow reads.
@@ -460,7 +473,7 @@ The field workflow ([Pins/Fields/](Custos.Server/Pins/Fields/)) reads the resour
 
 ### Factories
 
-The factory workflow ([Pins/Factories/](Custos.Server/Pins/Factories/)) reads the production queues of a Factory (`Factory`) and a Mass Production Factory (`MassProduction`) (#218). The workflow publishes no event.
+The factory workflow ([Pins/Factories/](Custos.Server/Pins/Factories/)) reads the production queues of a Factory (`Factory`) and a Mass Production Factory (`MassProduction`) (#218). For a Mass Production Factory, it publishes `factory.queues.free` ([Factory queues](#factory-queues)).
 
 - `Values` holds the count of orders in the queue of each category. A factory version gives the categories and the queue size. [FactoryVersions.cs](Custos.Server/Pins/Factories/FactoryVersions.cs) holds the versions, with their sources in the game files. The rules are as for the [tech versions](#tech). Without a version, the categories show as `category 1`, `category 2`, and so on, with no free places.
 - `structure_factory_queues` keeps the current queues, and `structure_factory_queue_changes` each change.

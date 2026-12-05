@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Factories: the event `factory.queues.free` (kind `alert`) gives the free queue places of each category of a Mass Production Factory in each upload of its pin, also when the queues do not change ([Factory queues](README.md#factory-queues), [#261](https://github.com/atlashq-gg/custos/issues/261)).
+
 ## 0.4.0
 
 The pin workflows: the Server reads the data of more kinds of pins than the stockpiles, each in its own workflow, with its own tables and history, a section in `find_structures`, and events. It also has the stockpile targets, the level events of the stockpiles, and the leaderboard.

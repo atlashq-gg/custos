@@ -52,7 +52,7 @@ internal static class FactoryVersions
         ),
         new(
             "mass_production.1",
-            new HashSet<string>(StringComparer.Ordinal) { "MassProduction" },
+            new HashSet<string>(StringComparer.Ordinal) { FactoryWorkflow.MassProduction },
             0,
             [
                 "Small Arms",

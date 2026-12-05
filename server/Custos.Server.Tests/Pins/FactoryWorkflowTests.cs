@@ -1,3 +1,4 @@
+using Custos.Server.Events;
 using Custos.Server.Pins.Factories;
 using Custos.Server.Tests.Infrastructure;
 using Microsoft.EntityFrameworkCore;
@@ -5,12 +6,21 @@ using static Custos.Server.Tests.Pins.WorkflowUploads;
 
 namespace Custos.Server.Tests.Pins;
 
-/// <summary>The production queues of the factories (issue #218).</summary>
+/// <summary>The production queues of the factories (issues #218 and #261). The events need Docker
+/// for the broker.</summary>
 public sealed class FactoryWorkflowTests
 {
     private static readonly DateTimeOffset T1 = FakeWarApi.War142.StartedAt!.Value.AddDays(1);
     private static readonly DateTimeOffset T2 = T1.AddHours(1);
     private static readonly DateTimeOffset T3 = T2.AddHours(1);
+
+    private Broker _broker = null!;
+
+    [OneTimeSetUp]
+    public async Task StartAsync() => _broker = await Broker.StartAsync();
+
+    [OneTimeTearDown]
+    public async Task StopAsync() => await _broker.DisposeAsync();
 
     /// <summary>The samples of issue #218, which the Maintainer confirmed.</summary>
     [TestCase("Factory", new byte[] { 0, 0, 0, 1, 0, 0, 0 }, "factory.1", "Utility", 6)]
@@ -111,6 +121,84 @@ public sealed class FactoryWorkflowTests
             Assert.That(first.GetProperty("name").GetString(), Is.EqualTo("category 1"));
             Assert.That(first.TryGetProperty("free", out _), Is.False);
         }
+    }
+
+    [Test]
+    public async Task Each_refresh_of_a_mass_production_factory_announces_the_free_places()
+    {
+        using var factory = Factory(_broker.ConnectionString);
+        await using var reader = await _broker.ReadAsync();
+        byte[] values = [2, 1, 1, 1, 0, 1, 25];
+        await UploadAsync(factory, Pin(T1, values, FactoryWorkflow.MassProduction));
+
+        var free = await NextAsync(reader, FactoryWorkflow.FreeType);
+        var data = free.GetProperty("data");
+        var message = data.GetProperty("message");
+        var categories = data.GetProperty("categories").EnumerateArray().ToList();
+        using (Assert.EnterMultipleScope())
+        {
+            SpecSchemas.AssertEvent(free);
+            Assert.That(
+                message.GetProperty("text").GetString(),
+                Does.EndWith(
+                    ": free places: Small Arms 23, Heavy Arms 24, Heavy Ammunition 24, "
+                        + "Supplies 24, Uniforms 25, Vehicles 24"
+                )
+            );
+            Assert.That(
+                message.GetProperty("kind").GetString(),
+                Is.EqualTo(EventMessage.AlertKind)
+            );
+            Assert.That(
+                message.GetProperty("reference").GetString(),
+                Is.EqualTo($"factory:{data.GetProperty("structure_id").GetString()}")
+            );
+            Assert.That(data.GetProperty("version").GetString(), Is.EqualTo("mass_production.1"));
+            Assert.That(categories, Has.Count.EqualTo(7));
+            Assert.That(categories[6].GetProperty("name").GetString(), Is.EqualTo("Structures"));
+            Assert.That(categories[6].GetProperty("free").GetInt32(), Is.Zero);
+        }
+
+        // An unchanged state gives an event again.
+        await UploadAsync(factory, Pin(T2, values, FactoryWorkflow.MassProduction));
+        await NextAsync(reader, FactoryWorkflow.FreeType);
+    }
+
+    [Test]
+    public async Task Full_queues_of_a_mass_production_factory_give_no_free_places()
+    {
+        using var factory = Factory(_broker.ConnectionString);
+        await using var reader = await _broker.ReadAsync();
+        await UploadAsync(
+            factory,
+            Pin(T1, [25, 25, 25, 25, 25, 25, 25], FactoryWorkflow.MassProduction)
+        );
+
+        var message = (await NextAsync(reader, FactoryWorkflow.FreeType))
+            .GetProperty("data")
+            .GetProperty("message");
+
+        Assert.That(message.GetProperty("text").GetString(), Does.EndWith(": no free places"));
+    }
+
+    [Test]
+    public async Task A_factory_gives_no_event()
+    {
+        using var factory = Factory(_broker.ConnectionString);
+        await using var reader = await _broker.ReadAsync();
+        await UploadAsync(factory, Pin(T1, [0, 0, 0, 1, 0, 0, 0]));
+        await UploadAsync(
+            factory,
+            Pin(T2, [2, 1, 1, 1, 0, 1, 1], FactoryWorkflow.MassProduction) with
+            {
+                X = 0.5f,
+            }
+        );
+
+        // The first event is the one of the Mass Production Factory.
+        var data = (await NextAsync(reader, FactoryWorkflow.FreeType)).GetProperty("data");
+
+        Assert.That(data.GetProperty("version").GetString(), Is.EqualTo("mass_production.1"));
     }
 
     private static Pinned Pin(DateTimeOffset seen, byte[] values, string codeName = "Factory") =>
