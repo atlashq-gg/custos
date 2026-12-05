@@ -362,7 +362,7 @@ The tunnel workflow publishes `tunnel.config.changed` when a filter category or 
 
 ### Fields
 
-The field workflow publishes `field.spawned` when the resource nodes of a field go up, and `field.depleted` when they go from more than 0 to 0. An oil field gives neither event. It publishes `field.full` in each upload that is not stale while the total in the harvesters of a field is at the capacity of the field (`FieldWorkflow.Capacity`), also the first sighting and an unchanged state. The first sighting of a field gives no `field.spawned` or `field.depleted` event. The policy and the guilds are as for `stockpile.changed`.
+The field workflow publishes `field.spawned` when the resource nodes of a field go up, and `field.depleted` when they go from more than 0 to 0. An oil field gives neither event. It publishes `field.full` in each upload that is not stale while the total in the harvesters of a field is at the full threshold of the field (`FieldWorkflow.FullAt`), also the first sighting and an unchanged state. The threshold is below the capacity, because a harvester stops when the output of its next order does not fit: 15 below 150 for an oil field, and 150 below 7500 for another field. The first sighting of a field gives no `field.spawned` or `field.depleted` event. The policy and the guilds are as for `stockpile.changed`.
 
 The pin changes only when a player views the field. Thus the event comes with the first upload after the change, and the change happened between `previous_seen_at` and `observed_at`.
 
