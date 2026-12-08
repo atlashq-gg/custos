@@ -57,11 +57,13 @@ public sealed class ProductionTools(
     [Description(
         "The crates that the members of the guild queued at the factories in the current war, "
             + "from the batches in their uploads. One row for each item (default), category, or "
-            + "member, with the crates and the count of batches, and the totals. stage finished "
-            + "(default) counts the batches with an estimated end in the period and not after "
-            + "now. stage started counts the batches that Custos first saw in the period. Filters: "
-            + "items (code name, name, or alias), categories (for example Small Arms or Vehicles), "
-            + "from and to (ISO 8601 times; the default is from the start of the war to now)."
+            + "member, with the crates and the count of batches, and the totals. A member row has "
+            + "the Discord user ID and the name of the user. stage finished (default) counts the "
+            + "crates produced: the batches with an estimated end in the period and not after now. "
+            + "stage started counts the batches that Custos first saw in the period. Filters: "
+            + "items (code name, name, or alias, for example Argenti), categories (for example "
+            + "Small Arms or Vehicles), from and to (ISO 8601 times; the default is from the start "
+            + "of the war to now)."
     )]
     public Task<CallToolResult> GetProduction(
         [Description("The ID of the Discord guild.")] string guild_id,
