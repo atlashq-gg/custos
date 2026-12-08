@@ -227,6 +227,7 @@ public sealed class StorageTests
                         "structure_facility_changes_w142",
                         "structure_field_changes_w142",
                         "structure_factory_queue_changes_w142",
+                        "structure_factory_orders_w142",
                         "structure_refinery_queue_changes_w142",
                         "structure_refinery_submissions_w142",
                         "stockpile_changes_w143",
@@ -237,6 +238,7 @@ public sealed class StorageTests
                         "structure_facility_changes_w143",
                         "structure_field_changes_w143",
                         "structure_factory_queue_changes_w143",
+                        "structure_factory_orders_w143",
                         "structure_refinery_queue_changes_w143",
                         "structure_refinery_submissions_w143",
                     }

@@ -14,6 +14,8 @@ namespace Custos.Server.Tests.Infrastructure;
 /// <param name="DetailValues">The members <c>DetailValue</c> and <c>AltDetailValue</c> of the
 /// details, for example the filters and the range of a maintenance tunnel.</param>
 /// <param name="Refinery">The orders and the outputs of a refinery.</param>
+/// <param name="FactoryEntries">The orders of the player at a factory: the category, the seconds
+/// left, and the item of each crate.</param>
 internal sealed record Pinned(
     string Region,
     float X,
@@ -25,7 +27,8 @@ internal sealed record Pinned(
     bool WithInitial = false,
     byte[]? Values = null,
     (short DetailValue, short AltDetailValue)? DetailValues = null,
-    PinnedRefinery? Refinery = null
+    PinnedRefinery? Refinery = null,
+    (byte Category, ushort Duration, byte[] Items)[]? FactoryEntries = null
 );
 
 /// <summary>The refinery members of a <see cref="Pinned"/>. A <c>null</c> squad ID is the
@@ -122,6 +125,24 @@ internal static class MapDataWriter
                 ]
             ),
             .. Refinery(item.Refinery),
+            .. item.FactoryEntries is not { } entries
+                ? []
+                : new[]
+                {
+                    StructArray(
+                        "FactoryEntries",
+                        "MapDetailFactoryEntry",
+                        [
+                            .. entries.Select(e =>
+                                Properties(
+                                    Byte("QueueIndex", e.Category),
+                                    UInt16("Duration", e.Duration),
+                                    ByteArray("CodeNames", e.Items)
+                                )
+                            ),
+                        ]
+                    ),
+                },
             .. item.Values is null ? [] : new[] { ByteArray("Values", item.Values) },
             .. item.DetailValues is not { } values
                 ? []
@@ -249,6 +270,13 @@ internal static class MapDataWriter
 
     public static byte[] Int16(string name, short value) =>
         Property(name, "Int16Property", [], BitConverter.GetBytes(value));
+
+    /// <summary>A byte without an enum.</summary>
+    public static byte[] Byte(string name, byte value) =>
+        Property(name, "ByteProperty", String("None"), [value]);
+
+    public static byte[] UInt16(string name, ushort value) =>
+        Property(name, "UInt16Property", [], UInt16(value));
 
     public static byte[] Name(string name, string value) =>
         Property(name, "NameProperty", [], String(value));

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Factories: the Server keeps the orders of the player who uploads the pin of a Factory or a Mass Production Factory, with the item, the crates, and an estimate of the end, in `structure_factory_orders` ([Factories](README.md#factories), [#289](https://github.com/atlashq-gg/custos/issues/289)).
+
 ## 0.4.1
 
 The events: the Mass Production Factory announces its free queue places, the full threshold of the fields is lower, and each event names its message kind. No migration.
