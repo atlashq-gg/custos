@@ -6,8 +6,8 @@ using static Custos.Server.Tests.Pins.WorkflowUploads;
 
 namespace Custos.Server.Tests.Pins;
 
-/// <summary>The production queues of the factories (issues #218 and #261). The events need Docker
-/// for the broker.</summary>
+/// <summary>The production queues and the orders of the factories (issues #218, #261, and
+/// #289). The events need Docker for the broker.</summary>
 public sealed class FactoryWorkflowTests
 {
     private static readonly DateTimeOffset T1 = FakeWarApi.War142.StartedAt!.Value.AddDays(1);
@@ -201,6 +201,153 @@ public sealed class FactoryWorkflowTests
         Assert.That(data.GetProperty("version").GetString(), Is.EqualTo("mass_production.1"));
     }
 
+    /// <summary>The samples of issue #289, which the Maintainer confirmed: the category and the
+    /// position of the item in an order.</summary>
+    [TestCase("MassProduction", 0, 7, "GrenadeC")]
+    [TestCase("MassProduction", 1, 26, "HEGrenade")]
+    [TestCase("MassProduction", 1, 27, "StickyBomb")]
+    [TestCase("MassProduction", 2, 5, "LightArtilleryAmmo")]
+    [TestCase("MassProduction", 3, 0, "MaintenanceSupplies")]
+    [TestCase("MassProduction", 5, 7, "FieldMGC")]
+    [TestCase("MassProduction", 5, 26, "FlatbedTruck")]
+    [TestCase("MassProduction", 5, 44, "TruckC")]
+    [TestCase("MassProduction", 6, 0, "MaterialPlatform")]
+    [TestCase("MassProduction", 6, 1, "ResourceContainer")]
+    [TestCase("Factory", 3, 1, "BarbedwireMaterials")]
+    public void Version_gives_the_item_of_an_order(
+        string codeName,
+        byte category,
+        byte item,
+        string expected
+    )
+    {
+        var pin = Pin(T1, new byte[7], codeName) with
+        {
+            FactoryEntries = [(category, 64800, [item, item])],
+        };
+        var content = new FactoryWorkflow(null!, null!).Read(Parse(pin))!;
+        var entry = content.Entries.Single();
+        var version = FactoryVersions.Select(codeName, content.Orders.Count, 142);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(entry.Category, Is.EqualTo(category));
+            Assert.That(entry.Seconds, Is.EqualTo(64800));
+            Assert.That(entry.Items, Is.EqualTo(new[] { item, item }));
+            Assert.That(
+                FactoryVersion.ItemCodeName(version, entry.Category, entry.Items[0]),
+                Is.EqualTo(expected)
+            );
+        }
+    }
+
+    [Test]
+    public async Task Upload_keeps_an_order_of_the_player_with_the_estimate_of_its_end()
+    {
+        using var factory = Factory();
+        await UploadAsync(factory, Orders(T1, (0, 3600, Crates(7, 9))));
+        await UploadAsync(factory, Orders(T2, (0, 0, Crates(7, 9))));
+
+        await using var db = factory.CreateDb();
+        var order = await db.FactoryOrders.SingleAsync();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(order.Category, Is.EqualTo("Small Arms"));
+            Assert.That(order.CodeName, Is.EqualTo("GrenadeC"));
+            Assert.That(order.Crates, Is.EqualTo(9));
+            Assert.That(order.Version, Is.EqualTo("mass_production.1"));
+            Assert.That(order.DiscordUserId, Is.EqualTo((long)User));
+            Assert.That(order.StartedAt, Is.EqualTo(T1));
+            // The estimate stays the one of the first sighting.
+            Assert.That(order.FinishedAt, Is.EqualTo(T1.AddHours(1)));
+            Assert.That(order.LastSeenAt, Is.EqualTo(T2));
+            Assert.That(order.LastSeconds, Is.Zero);
+        }
+    }
+
+    [Test]
+    public async Task More_seconds_or_other_items_start_a_new_order()
+    {
+        using var factory = Factory();
+        await UploadAsync(factory, Orders(T1, (0, 3600, Crates(7, 9))));
+        await UploadAsync(factory, Orders(T2, (0, 7200, Crates(7, 9))));
+        await UploadAsync(factory, Orders(T3, (0, 600, [.. Crates(8, 4), .. Crates(7, 5)])));
+        // A sighting that is not newer changes nothing.
+        await UploadAsync(factory, Orders(T2, (0, 60, Crates(9, 1))));
+
+        await using var db = factory.CreateDb();
+        var orders = await db
+            .FactoryOrders.OrderBy(o => o.StartedAt)
+            .ThenBy(o => o.Item)
+            .Select(o => new
+            {
+                o.StartedAt,
+                o.CodeName,
+                o.Crates,
+            })
+            .ToListAsync();
+        Assert.That(
+            orders,
+            Is.EqualTo(
+                new[]
+                {
+                    new
+                    {
+                        StartedAt = T1,
+                        CodeName = (string?)"GrenadeC",
+                        Crates = (short)9,
+                    },
+                    new
+                    {
+                        StartedAt = T2,
+                        CodeName = (string?)"GrenadeC",
+                        Crates = (short)9,
+                    },
+                    new
+                    {
+                        StartedAt = T3,
+                        CodeName = (string?)"GrenadeC",
+                        Crates = (short)5,
+                    },
+                    new
+                    {
+                        StartedAt = T3,
+                        CodeName = (string?)"GrenadeW",
+                        Crates = (short)4,
+                    },
+                }
+            )
+        );
+    }
+
+    [Test]
+    public async Task An_item_that_the_version_does_not_know_has_no_code_name()
+    {
+        using var factory = Factory();
+        await UploadAsync(factory, Orders(T1, (5, 600, Crates(200, 5))));
+
+        await using var db = factory.CreateDb();
+        var order = await db.FactoryOrders.SingleAsync();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(order.Category, Is.EqualTo("Vehicles"));
+            Assert.That(order.Item, Is.EqualTo(200));
+            Assert.That(order.CodeName, Is.Null);
+        }
+    }
+
     private static Pinned Pin(DateTimeOffset seen, byte[] values, string codeName = "Factory") =>
         new("OriginHex", 0.25f, 0.75f, codeName, seen, [], Values: values);
+
+    /// <summary>A Mass Production Factory with the orders of the player.</summary>
+    private static Pinned Orders(
+        DateTimeOffset seen,
+        params (byte Category, ushort Duration, byte[] Items)[] entries
+    ) =>
+        Pin(seen, [1, 0, 0, 0, 0, 0, 0], FactoryWorkflow.MassProduction) with
+        {
+            FactoryEntries = entries,
+        };
+
+    private static byte[] Crates(byte item, int count) => [.. Enumerable.Repeat(item, count)];
 }
