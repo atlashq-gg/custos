@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Factories: `custos.production.crates` is a gauge of the crates of the current war up to now, by stage, from the database each minute (before a counter of the crates since the start of the server). In a war, the value only goes up, and a restart loses no crates. Change a query that applies `rate` or `increase` to the metric ([Telemetry and health](README.md#telemetry-and-health)).
+- Stockpiles: `custos.stockpile.quantity` gives only the crates, vehicles, and shippables, not the loose items (category `item`). The unit is `{crate}` (before `{item}`) ([Telemetry and health](README.md#telemetry-and-health)).
+
 ## 0.5.0
 
 The production of the factories: the Server keeps the batches that the players queue at the factories, with a production leaderboard, the MCP tool `get_production`, and metrics. The pin workflows also have metrics.

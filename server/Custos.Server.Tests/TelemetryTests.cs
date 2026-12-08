@@ -86,7 +86,7 @@ public sealed class TelemetryTests
     }
 
     [Test]
-    public async Task Factory_batches_are_counted_when_they_start_and_when_they_end()
+    public async Task Factory_batches_give_the_crates_of_the_war_up_to_now()
     {
         var t1 = FakeWarApi.War142.StartedAt!.Value.AddDays(1);
         using var factory = WorkflowUploads.Factory();
@@ -101,30 +101,29 @@ public sealed class TelemetryTests
                 (5, 600, WorkflowUploads.Crates(26, 5))
             )
         );
-        var started = Measurements(crates);
-        crates.Clear();
 
         // At t1 + 30 minutes, the vehicles ended and the grenades are active.
         var monitor = factory.Services.GetServices<IHostedService>().OfType<MetricsMonitor>();
         await using (var scope = factory.Services.CreateAsyncScope())
         {
-            await monitor
-                .Single()
-                .RecordAsync(scope.ServiceProvider, t1, t1.AddMinutes(30), default);
+            await monitor.Single().RecordAsync(scope.ServiceProvider, t1.AddMinutes(30), default);
         }
+        crates.RecordObservableInstruments();
         active.RecordObservableInstruments();
 
         using (Assert.EnterMultipleScope())
         {
             Assert.That(
-                started,
-                Is.EquivalentTo(
-                    new[] { "Small Arms GrenadeC started 9", "Vehicles FlatbedTruck started 5" }
-                )
-            );
-            Assert.That(
                 Measurements(crates),
-                Is.EqualTo(new[] { "Vehicles FlatbedTruck finished 5" })
+                Is.EquivalentTo(
+                    new[]
+                    {
+                        "Small Arms GrenadeC started 9",
+                        "Small Arms GrenadeC finished 0",
+                        "Vehicles FlatbedTruck started 5",
+                        "Vehicles FlatbedTruck finished 5",
+                    }
+                )
             );
             var gauge = active.GetMeasurementSnapshot().Single();
             Assert.That(gauge.Value, Is.EqualTo(1));
@@ -182,7 +181,7 @@ public sealed class TelemetryTests
         Dictionary<string, string> labels;
         await using (var scope = factory.Services.CreateAsyncScope())
         {
-            await monitor.Single().RecordAsync(scope.ServiceProvider, t1, t1, default);
+            await monitor.Single().RecordAsync(scope.ServiceProvider, t1, default);
             labels = await scope
                 .ServiceProvider.GetRequiredService<CustosDbContext>()
                 .Structures.ToDictionaryAsync(
@@ -215,6 +214,7 @@ public sealed class TelemetryTests
         {
             Assert.That(Read(supplies), Is.EqualTo(new[] { "MaintenanceTunnel 300" }));
             Assert.That(Read(nodes), Is.EqualTo(new[] { "SalvageField 5" }));
+            // The loose Maintenance Supplies of the tunnel are not in the stockpile gauge.
             Assert.That(
                 Read(
                     quantities,
@@ -225,7 +225,6 @@ public sealed class TelemetryTests
                 Is.EquivalentTo(
                     new[]
                     {
-                        "MaintenanceTunnel public item MaintenanceSupplies 300",
                         "StorageFacility public item_crate RifleC 20",
                         "StorageFacility Main vehicle_crate TruckC 3",
                     }
@@ -261,9 +260,9 @@ public sealed class TelemetryTests
                         m.Tags[ServerMetrics.GuildTag],
                         Is.EqualTo(WorkflowUploads.Guild.ToString())
                     );
-                    Assert.That(m.Tags["war"], Is.EqualTo(142));
-                    return $"{m.Tags[ServerMetrics.CategoryTag]} {m.Tags["item"]} "
-                        + $"{m.Tags["stage"]} {m.Value}";
+                    Assert.That(m.Tags[ServerMetrics.WarTag], Is.EqualTo(142));
+                    return $"{m.Tags[ServerMetrics.CategoryTag]} {m.Tags[ServerMetrics.ItemTag]} "
+                        + $"{m.Tags[ServerMetrics.StageTag]} {m.Value}";
                 }),
         ];
 

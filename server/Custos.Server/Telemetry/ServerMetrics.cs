@@ -2,7 +2,6 @@ using System.Diagnostics;
 using System.Diagnostics.Metrics;
 using System.Globalization;
 using Custos.Server.Events;
-using Custos.Server.Storage;
 
 namespace Custos.Server.Telemetry;
 
@@ -39,6 +38,8 @@ internal sealed class ServerMetrics
     public const string StockpileTag = "stockpile";
     public const string ItemTag = "item";
     public const string TechTag = "tech";
+    public const string WarTag = "war";
+    public const string StageTag = "stage";
 
     /// <summary>The bucket limits of the respawn interval of a field in seconds: 5 minutes to 6
     /// hours.</summary>
@@ -67,8 +68,8 @@ internal sealed class ServerMetrics
     private readonly Counter<long> _unknownVersions;
     private readonly Counter<long> _gatewayEvents;
     private readonly Counter<long> _cacheLookups;
-    private readonly Counter<long> _productionCrates;
     private readonly Histogram<double> _fieldRespawnInterval;
+    private IReadOnlyList<ProductionCrates> _productionCrates = [];
     private IReadOnlyList<ActiveBatches> _activeBatches = [];
     private PinState _pinState = PinState.Empty;
 
@@ -128,11 +129,27 @@ internal sealed class ServerMetrics
             "The lookups in a cache of Discord data, by cache (guild or member_name) and result "
                 + "(hit or miss)."
         );
-        _productionCrates = meter.CreateCounter<long>(
+        meter.CreateObservableGauge(
             ProductionCrates,
+            () =>
+                _productionCrates.SelectMany(c =>
+                    new[]
+                    {
+                        (Stage: "started", Crates: c.Started),
+                        (Stage: "finished", Crates: c.Finished),
+                    }.Select(s => new Measurement<long>(
+                        s.Crates,
+                        new KeyValuePair<string, object?>(GuildTag, Guild(c.GuildId)),
+                        new KeyValuePair<string, object?>(WarTag, c.War),
+                        new KeyValuePair<string, object?>(CategoryTag, c.Category),
+                        new KeyValuePair<string, object?>(ItemTag, c.Item ?? "unknown"),
+                        new KeyValuePair<string, object?>(StageTag, s.Stage)
+                    ))
+                ),
             "{crate}",
-            "The crates of the factory batches, by guild, war, category, item, and stage: started "
-                + "(the first sighting) or finished (the estimate of the end)."
+            "The crates of the factory batches of the war up to now, by guild, war, category, "
+                + "item, and stage: started (the first sighting) or finished (the estimate of the "
+                + "end)."
         );
         meter.CreateObservableGauge(
             ActiveBatches,
@@ -176,9 +193,9 @@ internal sealed class ServerMetrics
                     tags.Add(ItemTag, s.Item);
                     return new Measurement<int>(s.Quantity, tags);
                 }),
-            "{item}",
-            "The quantity of each entry of each stockpile, by guild, structure, stockpile, "
-                + "category, and item."
+            "{crate}",
+            "The crates, vehicles, and shippables of each stockpile, by guild, structure, "
+                + "stockpile, category, and item. A vehicle or a shippable counts as one."
         );
         meter.CreateObservableGauge(
             FieldNodes,
@@ -205,30 +222,15 @@ internal sealed class ServerMetrics
             { StructureTypeTag, structure.CodeName },
         };
 
-    /// <summary>Counts the crates of factory batches. <paramref name="item"/> is <c>null</c> when
-    /// the factory version does not know the item.</summary>
-    public void ProductionCrate(
-        long guildId,
-        int war,
-        string category,
-        string? item,
-        ProductionStage stage,
-        long crates
-    ) =>
-        _productionCrates.Add(
-            crates,
-            new TagList
-            {
-                { GuildTag, Guild(guildId) },
-                { "war", war },
-                { CategoryTag, category },
-                { ItemTag, item ?? "unknown" },
-                { "stage", stage.ToString().ToLowerInvariant() },
-            }
-        );
-
-    /// <summary>Replaces the snapshot that the gauge of the active batches reads.</summary>
-    public void SetActiveBatches(IReadOnlyList<ActiveBatches> batches) => _activeBatches = batches;
+    /// <summary>Replaces the snapshots that the gauges of the factory batches read.</summary>
+    public void SetProduction(
+        IReadOnlyList<ProductionCrates> crates,
+        IReadOnlyList<ActiveBatches> batches
+    )
+    {
+        _productionCrates = crates;
+        _activeBatches = batches;
+    }
 
     /// <summary>Replaces the snapshot that the gauges of the pin workflows read.</summary>
     public void SetPinState(PinState state) => _pinState = state;
@@ -326,6 +328,19 @@ internal sealed class ServerMetrics
     private static KeyValuePair<string, object?> Outcome(string value) => new(OutcomeTag, value);
 }
 
+/// <summary>The crates of the factory batches of a guild in a war up to now, by category and
+/// item: <see cref="Started"/> by the first sighting, <see cref="Finished"/> by the estimate of
+/// the end. <see cref="Item"/> is <c>null</c> when the factory version does not know the
+/// item.</summary>
+internal sealed record ProductionCrates(
+    long GuildId,
+    int War,
+    string Category,
+    string? Item,
+    long Started,
+    long Finished
+);
+
 /// <summary>The count of active factory batches of a guild in a category.</summary>
 internal sealed record ActiveBatches(long GuildId, string Category, int Batches);
 
@@ -339,8 +354,8 @@ internal sealed record TunnelSupplies(PinStructure Structure, int Supplies);
 /// <summary>The count of structures of a guild and type with a tech item unlocked.</summary>
 internal sealed record TechUnlocks(long GuildId, string CodeName, string Tech, int Structures);
 
-/// <summary>The quantity of an entry of a stockpile. <see cref="Stockpile"/> is the name, or
-/// <c>public</c>.</summary>
+/// <summary>The quantity of an entry of a stockpile that is not a loose item. <see
+/// cref="Stockpile"/> is the name, or <c>public</c>.</summary>
 internal sealed record StockpileQuantity(
     PinStructure Structure,
     string Stockpile,
