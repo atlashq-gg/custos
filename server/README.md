@@ -417,7 +417,7 @@ The factory workflow publishes `factory.queues.free` for each Mass Production Fa
 
 ## Pin workflows
 
-A pin workflow reads one kind of data in the pins of an upload, stores it, publishes its events, and shows it in `find_structures`. The stockpiles are a workflow. The workflows are in [Custos.Server/Pins/](Custos.Server/Pins/). A workflow does not know the other workflows, and the upload pipeline does not know what a workflow reads. The metric `custos.stockpile.quantity` gives the crates, vehicles, and shippables of all stockpiles ([Telemetry and health](#telemetry-and-health)).
+A pin workflow reads one kind of data in the pins of an upload, stores it, publishes its events, and shows it in `find_structures`. The stockpiles are a workflow. The workflows are in [Custos.Server/Pins/](Custos.Server/Pins/). A workflow does not know the other workflows, and the upload pipeline does not know what a workflow reads. The metrics `custos.stockpile.*` give the crates, vehicles, and structures of all stockpiles ([Telemetry and health](#telemetry-and-health)).
 
 The parser ([MapDataFile.cs](Custos.Server/MapData/MapDataFile.cs)) reads only the identity of each pin: the region, the coordinates, the code name, `LastUpdated`, and `RenderState`. It gives the recent and the initial item details to the workflows as JSON, with all members. Each workflow reads the members that it needs, also members that another workflow reads.
 
@@ -566,7 +566,11 @@ The tags of a structure are `guild`, `structure` (the ID), `label` (the label th
 | `custos.pins.unknown_versions` | `{pin}` | The pins whose values match no known version of their structure, with the tag `workflow`, for example `tech`. Add a version for a game update when this count grows. |
 | `custos.production.crates` | `{crate}` | A gauge: the crates of the factory batches of the current war up to now ([Factories](#factories)), with the tags `guild`, `war`, `category`, `item` (the code name, or `unknown`), and `stage`: `started` (the first sighting is not after now) or `finished` (the estimated end is not after now). In a war, the value only goes up. A job reads it from the database each minute, so a restart loses no crates. The first run is one minute after the start of the server. |
 | `custos.production.batches.active` | `{batch}` | The factory batches of the current war that have started and not ended by the estimate, with the tags `guild` and `category`. The job of `custos.production.crates` updates it each minute. |
-| `custos.stockpile.quantity` | `{crate}` | The crates, vehicles, and shippables of each stockpile of the current war, with the tags of the structure, `stockpile` (the name, or `public`), `category` (for example `item_crate`), and `item` (the code name). A vehicle or a shippable counts as one. Loose items (`item`) are not in the gauge. A sum gives a total, for example the crates of a stockpile. |
+| `custos.stockpile.item_crates` | `{crate}` | The item crates of each stockpile of the current war, with the tags of the structure, `stockpile` (the name, or `public`), and `item` (the code name). A sum gives a total, for example the item crates of a stockpile. |
+| `custos.stockpile.vehicles` | `{vehicle}` | The vehicles of each stockpile, with the tags of `custos.stockpile.item_crates`. |
+| `custos.stockpile.vehicle_crates` | `{crate}` | The vehicle crates of each stockpile, with the tags of `custos.stockpile.item_crates`. |
+| `custos.stockpile.structures` | `{structure}` | The structures (shippables) of each stockpile, with the tags of `custos.stockpile.item_crates`. |
+| `custos.stockpile.structure_crates` | `{crate}` | The structure crates of each stockpile, with the tags of `custos.stockpile.item_crates`. The loose items of a stockpile have no metric. |
 | `custos.tunnel.supplies` | `{supply}` | The Maintenance Supplies of each maintenance tunnel of the current war, with the tags of the structure. |
 | `custos.tech.unlocked` | `{structure}` | The structures of the current war with a tech item unlocked, with the tags `guild`, `structure_type`, and `tech` (the name of the item). |
 | `custos.field.nodes` | `{node}` | The resource nodes that remain in each resource field of the current war, with the tags of the structure. |

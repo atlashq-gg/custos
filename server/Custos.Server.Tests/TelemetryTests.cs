@@ -143,7 +143,12 @@ public sealed class TelemetryTests
         var meter = factory.Services.GetRequiredService<Meter>();
         using var supplies = new MetricCollector<int>(meter, ServerMetrics.TunnelSupplies);
         using var tech = new MetricCollector<int>(meter, ServerMetrics.TechUnlocked);
-        using var quantities = new MetricCollector<int>(meter, ServerMetrics.StockpileQuantity);
+        using var itemCrates = new MetricCollector<int>(meter, ServerMetrics.StockpileItemCrates);
+        using var vehicles = new MetricCollector<int>(meter, ServerMetrics.StockpileVehicles);
+        using var vehicleCrates = new MetricCollector<int>(
+            meter,
+            ServerMetrics.StockpileVehicleCrates
+        );
         using var nodes = new MetricCollector<int>(meter, ServerMetrics.FieldNodes);
         Pinned Pin(float x, string codeName) => new("OriginHex", x, x, codeName, t1, []);
         await WorkflowUploads.UploadAsync(
@@ -165,7 +170,7 @@ public sealed class TelemetryTests
             factory,
             Pin(0.3f, "StorageFacility") with
             {
-                Public = [("ItemCrates", "RifleC", 20)],
+                Public = [("ItemCrates", "RifleC", 20), ("Vehicles", "FlatbedTruck", 1)],
                 Reserves = [("Main", [("VehicleCrates", "TruckC", 3)])],
             }
         );
@@ -214,21 +219,19 @@ public sealed class TelemetryTests
         {
             Assert.That(Read(supplies), Is.EqualTo(new[] { "MaintenanceTunnel 300" }));
             Assert.That(Read(nodes), Is.EqualTo(new[] { "SalvageField 5" }));
-            // The loose Maintenance Supplies of the tunnel are not in the stockpile gauge.
+            // Each category has its gauge. The loose Maintenance Supplies of the tunnel have none.
+            string[] stockpile = [ServerMetrics.StockpileTag, ServerMetrics.ItemTag];
             Assert.That(
-                Read(
-                    quantities,
-                    ServerMetrics.StockpileTag,
-                    ServerMetrics.CategoryTag,
-                    ServerMetrics.ItemTag
-                ),
-                Is.EquivalentTo(
-                    new[]
-                    {
-                        "StorageFacility public item_crate RifleC 20",
-                        "StorageFacility Main vehicle_crate TruckC 3",
-                    }
-                )
+                Read(itemCrates, stockpile),
+                Is.EqualTo(new[] { "StorageFacility public RifleC 20" })
+            );
+            Assert.That(
+                Read(vehicles, stockpile),
+                Is.EqualTo(new[] { "StorageFacility public FlatbedTruck 1" })
+            );
+            Assert.That(
+                Read(vehicleCrates, stockpile),
+                Is.EqualTo(new[] { "StorageFacility Main TruckC 3" })
             );
             tech.RecordObservableInstruments();
             Assert.That(

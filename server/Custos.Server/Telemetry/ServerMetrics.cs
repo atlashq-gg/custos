@@ -22,7 +22,11 @@ internal sealed class ServerMetrics
     public const string ActiveBatches = "custos.production.batches.active";
     public const string TunnelSupplies = "custos.tunnel.supplies";
     public const string TechUnlocked = "custos.tech.unlocked";
-    public const string StockpileQuantity = "custos.stockpile.quantity";
+    public const string StockpileItemCrates = "custos.stockpile.item_crates";
+    public const string StockpileVehicles = "custos.stockpile.vehicles";
+    public const string StockpileVehicleCrates = "custos.stockpile.vehicle_crates";
+    public const string StockpileStructures = "custos.stockpile.structures";
+    public const string StockpileStructureCrates = "custos.stockpile.structure_crates";
     public const string FieldNodes = "custos.field.nodes";
     public const string FieldRespawnInterval = "custos.field.respawn.interval";
     public const string OutcomeTag = "outcome";
@@ -40,6 +44,17 @@ internal sealed class ServerMetrics
     public const string TechTag = "tech";
     public const string WarTag = "war";
     public const string StageTag = "stage";
+
+    /// <summary>The gauges of the stockpiles: one for each category, except the loose
+    /// items.</summary>
+    private static readonly (string Category, string Name, string Unit, string What)[] Stockpiles =
+    [
+        ("item_crate", StockpileItemCrates, "{crate}", "The item crates"),
+        ("vehicle", StockpileVehicles, "{vehicle}", "The vehicles"),
+        ("vehicle_crate", StockpileVehicleCrates, "{crate}", "The vehicle crates"),
+        ("structure", StockpileStructures, "{structure}", "The structures (shippables)"),
+        ("structure_crate", StockpileStructureCrates, "{crate}", "The structure crates"),
+    ];
 
     /// <summary>The bucket limits of the respawn interval of a field in seconds: 5 minutes to 6
     /// hours.</summary>
@@ -182,21 +197,24 @@ internal sealed class ServerMetrics
             "{structure}",
             "The structures with a tech item unlocked, by guild, structure type, and tech item."
         );
-        meter.CreateObservableGauge(
-            StockpileQuantity,
-            () =>
-                _pinState.Stockpiles.Select(s =>
-                {
-                    var tags = Tags(s.Structure);
-                    tags.Add(StockpileTag, s.Stockpile);
-                    tags.Add(CategoryTag, s.Category);
-                    tags.Add(ItemTag, s.Item);
-                    return new Measurement<int>(s.Quantity, tags);
-                }),
-            "{crate}",
-            "The crates, vehicles, and shippables of each stockpile, by guild, structure, "
-                + "stockpile, category, and item. A vehicle or a shippable counts as one."
-        );
+        foreach (var (category, name, unit, what) in Stockpiles)
+        {
+            meter.CreateObservableGauge(
+                name,
+                () =>
+                    _pinState
+                        .Stockpiles.Where(s => s.Category == category)
+                        .Select(s =>
+                        {
+                            var tags = Tags(s.Structure);
+                            tags.Add(StockpileTag, s.Stockpile);
+                            tags.Add(ItemTag, s.Item);
+                            return new Measurement<int>(s.Quantity, tags);
+                        }),
+                unit,
+                $"{what} of each stockpile, by guild, structure, stockpile, and item."
+            );
+        }
         meter.CreateObservableGauge(
             FieldNodes,
             () => _pinState.Fields.Select(f => new Measurement<int>(f.Nodes, Tags(f.Structure))),
