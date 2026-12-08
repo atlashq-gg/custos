@@ -79,7 +79,12 @@ public sealed class CustosDbContext(DbContextOptions<CustosDbContext> options) :
 
         model.Entity<MemberPoints>(e =>
         {
-            e.HasKey(p => new { p.GuildId, p.DiscordUserId });
+            e.HasKey(p => new
+            {
+                p.GuildId,
+                p.DiscordUserId,
+                p.Board,
+            });
         });
 
         model.Entity<Structure>(e =>

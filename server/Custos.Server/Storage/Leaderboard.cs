@@ -1,4 +1,5 @@
 using Custos.Server.Discord;
+using Custos.Server.Pins.Factories;
 using Microsoft.EntityFrameworkCore;
 
 namespace Custos.Server.Storage;
@@ -16,30 +17,45 @@ public enum LeaderboardPeriod
     All,
 }
 
+/// <summary>The source of the points of a leaderboard.</summary>
+public enum LeaderboardBoard
+{
+    /// <summary>One point for each stockpile that an upload made newer.</summary>
+    Uploads,
+
+    /// <summary>One point for each crate of an order at a factory.</summary>
+    Production,
+}
+
 /// <summary>One member on the leaderboard: the points of the period and the all-time points.
 /// Equal points share a rank (1, 1, 3).</summary>
 public sealed record LeaderboardRow(int Rank, ulong UserId, long Points, long TotalPoints);
 
 /// <summary>The top rows, and the row of the caller when it is not in the top rows.
 /// <paramref name="WarNumber"/> is null for <see cref="LeaderboardPeriod.All"/>.
-/// <paramref name="Members"/> is the number of members with points in the period.</summary>
+/// <paramref name="Members"/> is the number of members with points in the period.
+/// <paramref name="Category"/> is the production category of the board, or null.</summary>
 public sealed record Standings(
     LeaderboardPeriod Period,
     int? WarNumber,
     IReadOnlyList<LeaderboardRow> Rows,
     LeaderboardRow? Caller,
-    int Members
+    int Members,
+    LeaderboardBoard Board = LeaderboardBoard.Uploads,
+    string? Category = null
 );
 
 /// <summary>The leaderboard, or the reason why the server refused it.</summary>
 public sealed record LeaderboardResult(Standings? Standings, string? Refusal);
 
 /// <summary>
-/// The leaderboard of a guild (issue #152): the members ranked by their points. Each source of
-/// points adds to <see cref="MemberPoints"/>, which keeps the all-time points of each member, and
-/// keeps its own rows for the points of a war or a week. The source is the upload: one point for
-/// each stockpile that it made newer (<see cref="Upload.StockpilesRefreshed"/>). The setting
-/// <see cref="LeaderboardSettings.Enabled"/> turns the board on or off.
+/// The leaderboards of a guild (issues #152 and #289): the members ranked by their points. Each
+/// board has a source of points. <see cref="MemberPoints"/> keeps the all-time points of each
+/// member on each board, and the points of a war or a week come from the rows of the source. The
+/// upload board gives one point for each stockpile that an upload made newer (<see
+/// cref="Upload.StockpilesRefreshed"/>). The production board gives one point for each crate of an
+/// order at a factory (<see cref="FactoryOrder"/>), at its first sighting, also for each category.
+/// The setting <see cref="LeaderboardSettings.Enabled"/> turns the boards on or off.
 /// </summary>
 public sealed class Leaderboard(
     CustosDbContext db,
@@ -54,8 +70,55 @@ public sealed class Leaderboard(
     /// <summary>The length of <see cref="LeaderboardPeriod.Week"/>.</summary>
     public static readonly TimeSpan Week = TimeSpan.FromDays(7);
 
+    /// <summary>The production categories of all factory versions.</summary>
+    public static IReadOnlyList<string> Categories { get; } =
+    [.. FactoryVersions.All.SelectMany(v => v.Categories).Select(c => c.Name).Distinct()];
+
+    /// <summary>The key of a board in <see cref="MemberPoints.Board"/>: <c>uploads</c>,
+    /// <c>production</c>, or <c>production/</c> and the category.</summary>
+    public static string BoardKey(LeaderboardBoard board, string? category) =>
+        board == LeaderboardBoard.Uploads ? "uploads"
+        : category is null ? "production"
+        : $"production/{category}";
+
+    /// <summary>The category with the name, without regard to case and spaces, or
+    /// <c>null</c>.</summary>
+    public static string? Category(string name) =>
+        Categories.FirstOrDefault(c => Compact(c) == Compact(name));
+
+    /// <summary>Adds points to the all-time points of a member on a board. The lock of the guild
+    /// of an upload orders the changes.</summary>
+    public static async Task AddPointsAsync(
+        CustosDbContext db,
+        long guildId,
+        long userId,
+        string board,
+        long points,
+        DateTimeOffset at,
+        CancellationToken cancellationToken
+    )
+    {
+        var row = await db.MemberPoints.FindAsync([guildId, userId, board], cancellationToken);
+        if (row is null)
+        {
+            row = new MemberPoints
+            {
+                GuildId = guildId,
+                DiscordUserId = userId,
+                Board = board,
+            };
+            db.MemberPoints.Add(row);
+        }
+        row.Points += points;
+        row.LastEarnedAt = at;
+    }
+
+    /// <summary>The standings of a board. <paramref name="category"/> is a name of <see
+    /// cref="Categories"/>, only for the production board.</summary>
     public async Task<LeaderboardResult> GetAsync(
         ulong guildId,
+        LeaderboardBoard board,
+        string? category,
         LeaderboardPeriod period,
         ulong? callerId,
         CancellationToken cancellationToken
@@ -71,9 +134,10 @@ public sealed class Leaderboard(
         }
 
         var id = (long)guildId;
+        var key = BoardKey(board, category);
         var totals = await db
             .MemberPoints.AsNoTracking()
-            .Where(p => p.GuildId == id)
+            .Where(p => p.GuildId == id && p.Board == key)
             .ToDictionaryAsync(p => p.DiscordUserId, cancellationToken);
 
         List<Score> scores;
@@ -90,29 +154,22 @@ public sealed class Leaderboard(
             if (await wars.CurrentAsync(cancellationToken) is not { } war)
                 return new(null, "No war is current.");
             warNumber = war.WarNumber;
-
-            var uploads = db.Uploads.Where(u =>
-                u.GuildId == id
-                && u.WarId == war.WarId
-                && u.DiscordUserId != null
-                && u.StockpilesRefreshed > 0
-            );
-            if (period == LeaderboardPeriod.Week)
+            DateTimeOffset? since =
+                period == LeaderboardPeriod.Week ? time.GetUtcNow() - Week : null;
+            scores = board switch
             {
-                var since = time.GetUtcNow() - Week;
-                uploads = uploads.Where(u => u.ReceivedAt >= since);
-            }
-            scores = await uploads
-                .GroupBy(u => u.DiscordUserId!.Value)
-                .Select(g => new Score(
-                    g.Key,
-                    g.Sum(u => (long)u.StockpilesRefreshed),
-                    g.Max(u => u.ReceivedAt)
-                ))
-                .ToListAsync(cancellationToken);
+                LeaderboardBoard.Production => await ProductionAsync(
+                    id,
+                    war.WarId,
+                    since,
+                    category,
+                    cancellationToken
+                ),
+                _ => await UploadsAsync(id, war.WarId, since, cancellationToken),
+            };
         }
 
-        // In a shared rank, the member with the earlier last upload comes first.
+        // In a shared rank, the member with the earlier last points comes first.
         var ordered = scores
             .OrderByDescending(s => s.Points)
             .ThenBy(s => s.LastEarnedAt)
@@ -135,11 +192,57 @@ public sealed class Leaderboard(
                 warNumber,
                 rows.Take(Size).ToList(),
                 rows.Skip(Size).FirstOrDefault(r => r.UserId == callerId),
-                rows.Count
+                rows.Count,
+                board,
+                category
             ),
             null
         );
     }
+
+    private Task<List<Score>> UploadsAsync(
+        long guildId,
+        Guid warId,
+        DateTimeOffset? since,
+        CancellationToken cancellationToken
+    ) =>
+        db
+            .Uploads.Where(u =>
+                u.GuildId == guildId
+                && u.WarId == warId
+                && u.DiscordUserId != null
+                && u.StockpilesRefreshed > 0
+                && (since == null || u.ReceivedAt >= since)
+            )
+            .GroupBy(u => u.DiscordUserId!.Value)
+            .Select(g => new Score(
+                g.Key,
+                g.Sum(u => (long)u.StockpilesRefreshed),
+                g.Max(u => u.ReceivedAt)
+            ))
+            .ToListAsync(cancellationToken);
+
+    private Task<List<Score>> ProductionAsync(
+        long guildId,
+        Guid warId,
+        DateTimeOffset? since,
+        string? category,
+        CancellationToken cancellationToken
+    ) =>
+        db
+            .FactoryOrders.Where(o =>
+                o.GuildId == guildId
+                && o.WarId == warId
+                && o.DiscordUserId != null
+                && (since == null || o.StartedAt >= since)
+                && (category == null || o.Category == category)
+            )
+            .GroupBy(o => o.DiscordUserId!.Value)
+            .Select(g => new Score(g.Key, g.Sum(o => (long)o.Crates), g.Max(o => o.StartedAt)))
+            .ToListAsync(cancellationToken);
+
+    private static string Compact(string value) =>
+        value.Replace(" ", "", StringComparison.Ordinal).ToUpperInvariant();
 
     private sealed record Score(long UserId, long Points, DateTimeOffset LastEarnedAt);
 }

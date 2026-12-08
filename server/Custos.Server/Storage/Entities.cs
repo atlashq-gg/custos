@@ -44,13 +44,17 @@ public sealed class Upload
     public int StockpilesRefreshed { get; set; }
 }
 
-/// <summary>The all-time points of a member in a guild, from each source of points (<see
-/// cref="Leaderboard"/>). The row stays across wars, so the purge of a war does not remove the
-/// points.</summary>
+/// <summary>The all-time points of a member in a guild on one board (<see cref="Leaderboard"/>).
+/// The row stays across wars, so the purge of a war does not remove the points.</summary>
 public sealed class MemberPoints
 {
     public required long GuildId { get; init; }
     public required long DiscordUserId { get; init; }
+
+    /// <summary>The board, and for the production board also a category: see <see
+    /// cref="Leaderboard.BoardKey"/>.</summary>
+    public required string Board { get; init; }
+
     public long Points { get; set; }
 
     /// <summary>The time of the last points.</summary>

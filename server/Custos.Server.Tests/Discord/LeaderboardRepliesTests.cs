@@ -54,6 +54,26 @@ public sealed class LeaderboardRepliesTests
         );
 
     [Test]
+    public void Production_board_of_a_category_counts_crates() =>
+        Assert.That(
+            LeaderboardReplies.Text(
+                War with
+                {
+                    Board = LeaderboardBoard.Production,
+                    Category = "Vehicles",
+                    Caller = null,
+                },
+                withCaller: true
+            ),
+            Does.StartWith(
+                """
+                The Vehicles production leaderboard of war 142: 14 members have points.
+                **1** <@400000000000000001> 12 crates (40 all time)
+                """.ReplaceLineEndings("\n")
+            )
+        );
+
+    [Test]
     public void Empty_board_says_so() =>
         Assert.That(
             LeaderboardReplies.Text(

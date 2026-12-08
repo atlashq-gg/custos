@@ -10,7 +10,7 @@ using static Custos.Server.Tests.Mcp.McpClients;
 
 namespace Custos.Server.Tests.Mcp;
 
-/// <summary>The tool of the leaderboard (issue #152).</summary>
+/// <summary>The tool of the leaderboards (issues #152 and #289).</summary>
 public sealed class LeaderboardToolTests
 {
     private const ulong Guild = 300000000000000001;
@@ -83,6 +83,40 @@ public sealed class LeaderboardToolTests
             Assert.That(Text(unknown), Does.Contain("period must be war, week, or all"));
             Assert.That(off.IsError, Is.True);
             Assert.That(Text(off), Does.Contain("The leaderboard is off"));
+        }
+    }
+
+    [Test]
+    public async Task Production_board_takes_a_category_in_any_case()
+    {
+        var board = Json(
+            await CallAsync(Member, new() { ["board"] = "production", ["category"] = "small arms" })
+        );
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(board.GetProperty("board").GetString(), Is.EqualTo("production"));
+            Assert.That(board.GetProperty("category").GetString(), Is.EqualTo("Small Arms"));
+            // The upload of the set-up has no factory orders.
+            Assert.That(board.GetProperty("total").GetInt32(), Is.Zero);
+        }
+    }
+
+    [Test]
+    public async Task Unknown_board_and_a_wrong_category_are_refused()
+    {
+        var board = await CallAsync(Member, new() { ["board"] = "stockpiles" });
+        var uploads = await CallAsync(Member, new() { ["category"] = "Vehicles" });
+        var unknown = await CallAsync(
+            Member,
+            new() { ["board"] = "production", ["category"] = "Boats" }
+        );
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Text(board), Does.Contain("board must be uploads or production"));
+            Assert.That(Text(uploads), Does.Contain("category needs the board production"));
+            Assert.That(Text(unknown), Does.Contain("category must be one of: Small Arms"));
         }
     }
 
