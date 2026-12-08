@@ -171,7 +171,13 @@ public sealed class TelemetryTests
             Pin(0.3f, "StorageFacility") with
             {
                 Public = [("ItemCrates", "RifleC", 20), ("Vehicles", "FlatbedTruck", 1)],
-                Reserves = [("Main", [("VehicleCrates", "TruckC", 3)])],
+                Reserves =
+                [
+                    (
+                        "Main",
+                        [("VehicleCrates", "TruckC", 3), ("ItemCrates", "SoldierSupplies", 0)]
+                    ),
+                ],
             }
         );
         await WorkflowUploads.UploadAsync(
@@ -219,7 +225,8 @@ public sealed class TelemetryTests
         {
             Assert.That(Read(supplies), Is.EqualTo(new[] { "MaintenanceTunnel 300" }));
             Assert.That(Read(nodes), Is.EqualTo(new[] { "SalvageField 5" }));
-            // Each category has its gauge. The loose Maintenance Supplies of the tunnel have none.
+            // Each category has its gauge. The loose Maintenance Supplies of the tunnel have none,
+            // and Main is not in the item crates with 0 crates.
             string[] stockpile = [ServerMetrics.StockpileTag, ServerMetrics.ItemTag];
             Assert.That(
                 Read(itemCrates, stockpile),

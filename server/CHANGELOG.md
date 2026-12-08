@@ -3,7 +3,7 @@
 ## Unreleased
 
 - Factories: `custos.production.crates` is a gauge of the crates of the current war up to now, by stage, from the database each minute (before a counter of the crates since the start of the server). In a war, the value only goes up, and a restart loses no crates. Change a query that applies `rate` or `increase` to the metric ([Telemetry and health](README.md#telemetry-and-health)).
-- Stockpiles: one gauge for each category replaces `custos.stockpile.quantity`: `custos.stockpile.item_crates`, `custos.stockpile.vehicles`, `custos.stockpile.vehicle_crates`, `custos.stockpile.structures` (shippables), and `custos.stockpile.structure_crates`, without the tag `category`. The loose items have no gauge. Change a query that reads `custos.stockpile.quantity` ([Telemetry and health](README.md#telemetry-and-health)).
+- Stockpiles: one gauge for each category replaces `custos.stockpile.quantity`: `custos.stockpile.item_crates`, `custos.stockpile.vehicles`, `custos.stockpile.vehicle_crates`, `custos.stockpile.structures` (shippables), and `custos.stockpile.structure_crates`, without the tag `category`. A gauge leaves out the entries with a quantity of 0, so a stockpile without the category is not in it. The loose items have no gauge. Change a query that reads `custos.stockpile.quantity` ([Telemetry and health](README.md#telemetry-and-health)).
 
 ## 0.5.0
 

@@ -155,7 +155,10 @@ internal sealed partial class MetricsMonitor(
             .ToListAsync(cancellationToken);
         var entries = await db
             .StockpileEntries.AsNoTracking()
-            .Where(e => e.WarId == warId && e.Category != StockpileReader.LooseItems)
+            // A stockpile is in a gauge only with a quantity above 0 of its category.
+            .Where(e =>
+                e.WarId == warId && e.Category != StockpileReader.LooseItems && e.Quantity > 0
+            )
             .Join(
                 db.Stockpiles,
                 e => new
