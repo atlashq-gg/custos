@@ -39,7 +39,9 @@ public sealed class FactoryWorkflowTests
         int queueSize
     )
     {
-        var content = new FactoryWorkflow(null!, null!).Read(Parse(Pin(T1, values, codeName)))!;
+        var content = new FactoryWorkflow(null!, null!, null!, null!).Read(
+            Parse(Pin(T1, values, codeName))
+        )!;
         var version = FactoryVersions.Select(codeName, content.Orders.Count, 142)!;
         var top = content.Orders.Select((o, i) => (o, i)).MaxBy(p => p.o).i;
 
@@ -57,7 +59,7 @@ public sealed class FactoryWorkflowTests
     {
         var item = Parse(new Pinned("OriginHex", 0.25f, 0.75f, "Factory", T1, []));
 
-        Assert.That(new FactoryWorkflow(null!, null!).Read(item), Is.Null);
+        Assert.That(new FactoryWorkflow(null!, null!, null!, null!).Read(item), Is.Null);
     }
 
     [Test]
@@ -225,7 +227,7 @@ public sealed class FactoryWorkflowTests
         {
             FactoryEntries = [(category, 64800, [item, item])],
         };
-        var content = new FactoryWorkflow(null!, null!).Read(Parse(pin))!;
+        var content = new FactoryWorkflow(null!, null!, null!, null!).Read(Parse(pin))!;
         var entry = content.Entries.Single();
         var version = FactoryVersions.Select(codeName, content.Orders.Count, 142);
 
@@ -318,6 +320,37 @@ public sealed class FactoryWorkflowTests
                 }
             )
         );
+    }
+
+    [Test]
+    public async Task Find_structures_shows_my_active_orders()
+    {
+        using var factory = Factory();
+        // The section uses the time of the request, so the upload is one minute old.
+        var seen = DateTimeOffset.UtcNow.AddMinutes(-1);
+        await UploadAsync(
+            factory,
+            Orders(seen, (0, 3600, Crates(7, 9)), (5, 30, Crates(7, 5)), (6, 600, []))
+        );
+
+        var (section, legend) = await FindSectionAsync(factory, "factory");
+
+        // The vehicles ended 30 seconds after the sighting, and an empty order is no order.
+        var order = section.GetProperty("mine").EnumerateArray().Single();
+        var item = order.GetProperty("items").EnumerateArray().Single();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(order.GetProperty("category").GetString(), Is.EqualTo("Small Arms"));
+            Assert.That(item.GetProperty("code_name").GetString(), Is.EqualTo("GrenadeC"));
+            // The tests have no catalog: the name is the code name.
+            Assert.That(item.GetProperty("name").GetString(), Is.EqualTo("GrenadeC"));
+            Assert.That(item.GetProperty("crates").GetInt32(), Is.EqualTo(9));
+            Assert.That(
+                order.GetProperty("estimated_finish_at").GetDateTimeOffset(),
+                Is.EqualTo(seen.AddHours(1)).Within(TimeSpan.FromSeconds(1))
+            );
+            Assert.That(legend, Does.Contain("mine gives the active orders of the caller"));
+        }
     }
 
     [Test]
