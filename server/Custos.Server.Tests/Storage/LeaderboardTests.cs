@@ -231,7 +231,7 @@ public sealed class LeaderboardTests
         await using var scope = _factory.Services.CreateAsyncScope();
         return await scope
             .ServiceProvider.GetRequiredService<Leaderboard>()
-            .GetAsync((ulong)Guild, period, caller, default);
+            .GetAsync((ulong)Guild, LeaderboardBoard.Uploads, null, period, caller, default);
     }
 
     /// <summary>An upload without a Discord user, so that the server records the war.</summary>
@@ -271,10 +271,15 @@ public sealed class LeaderboardTests
     private async Task AddTotalAsync(long user, long points)
     {
         await using var db = _factory.CreateDb();
-        var row = await db.MemberPoints.FindAsync(Guild, user);
-        if (row is null)
-            db.MemberPoints.Add(row = new MemberPoints { GuildId = Guild, DiscordUserId = user });
-        row.Points += points;
+        await Leaderboard.AddPointsAsync(
+            db,
+            Guild,
+            user,
+            Leaderboard.BoardKey(LeaderboardBoard.Uploads, null),
+            points,
+            default,
+            default
+        );
         await db.SaveChangesAsync();
     }
 

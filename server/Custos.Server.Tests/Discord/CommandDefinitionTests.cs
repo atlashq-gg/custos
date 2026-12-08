@@ -50,7 +50,7 @@ public sealed class CommandDefinitionTests
             );
             Assert.That(
                 leaderboard.Options!.Select(o => o.Name),
-                Is.EqualTo(new[] { "period", "public" })
+                Is.EqualTo(new[] { "period", "board", "category", "public" })
             );
             Assert.That(
                 leaderboard.Options!.First().Choices!.Select(c => c.Name),

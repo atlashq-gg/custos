@@ -206,10 +206,10 @@ A file is a JSON array of entries, as `view` attaches it. `crated` is `false` wh
 
 ## Leaderboard
 
-The leaderboard ranks the members of a guild by their points, as an incentive to keep the records current. Issue #152 holds the design.
+The leaderboard ranks the members of a guild by their points, as an incentive to keep the records current. Issues #152 and #289 hold the design.
 
-- `member_points` keeps the all-time points of each member in each guild, from each source of points. The table has no `war_id`, so the purge of a war does not remove the points. Each source also keeps its own rows, for the points of a war or a week.
-- The source of points is the upload.
+- Each board has its own source of points: `uploads` (the default) and `production`.
+- `member_points` keeps the all-time points of each member in each guild on each board, in `board`: `uploads`, `production`, and `production/<category>` for each production category. The table has no `war_id`, so the purge of a war does not remove the points. Each source also keeps its own rows, for the points of a war or a week.
 
 ### Points of an upload
 
@@ -217,12 +217,17 @@ The leaderboard ranks the members of a guild by their points, as an incentive to
 - The upload row keeps its points in `stockpiles_refreshed`. The points go to the Discord user of the upload, in the guild of the upload, also when other guilds read the records. An upload without a Discord user ID gives no points.
 - The points start with the release that added the leaderboard. Older uploads have no points.
 
+### Points of production
+
+- A new order at a factory gets one point for each crate, at its first sighting ([Factories](#factories)). The points go to the Discord user of the upload, on the production board in total and on the board of the category. A later sighting of the same order gives no points. An upload without a Discord user ID gives no points.
+- The points of a war or a week come from `structure_factory_orders`, by the time of the first sighting.
+
 ### Board
 
 - The board has the period `war` (the current war), `week` (the last 7 days of the current war), or `all` (all wars). A row has the rank, the member, the points of the period, and the all-time points. Equal points share a rank (1, 1, 3). In a shared rank, the member with the earlier last points comes first.
 - The board shows the top 10, and the row of the caller when the caller is not in the top 10.
 - The MCP tool `get_leaderboard` gives the board ([MCP endpoint](#mcp-endpoint)).
-- `/custos leaderboard` gives the board in Discord, with the option `period` (`War` by default, `Week`, or `All`). The reply is ephemeral, with the row of the caller. With the option `public` true, the board is the response in the channel, without the row of the caller. Each member is a mention that does not notify.
+- `/custos leaderboard` gives the board in Discord, with the options `period` (`War` by default, `Week`, or `All`), `board` (`Uploads` by default, or `Production`), and `category` (only with `Production`). The production board counts crates. The reply is ephemeral, with the row of the caller. With the option `public` true, the board is the response in the channel, without the row of the caller. Each member is a mention that does not notify.
 - The board needs the access `read` ([Guild settings](#guild-settings)). `Leaderboard.Enabled` turns it off for a guild. The server counts the points also when the board is off.
 
 ## MCP endpoint
@@ -276,7 +281,7 @@ The search tools take the argument `guild_id`, and the filters `items`, `stockpi
 - The target tools apply the rules of [Stockpile targets](#stockpile-targets). An entry has `code_name`, `crated`, `minimum`, and `priority`. `mode` is `merge` by default. The mode `replace` and `delete_target_template` remove entries, so they need `confirm` true. Optio sets it after the user accepts the change.
 - A target tool accepts a stockpile that the guild can read: its own, or one of a guild that shares with it. Another stockpile gets the `not-visible` answer. `list_target_history` gives 20 changes by default and 100 at most, and each change names the Discord user with `user_id` and `user_name`. A template in a result has `updated_by` and `updated_by_name`.
 - A name of a user is the nickname in the guild, else the global name, else the user name. The server gets it from Discord with Get Guild Member when a tool runs, and keeps it 10 minutes in memory. The database keeps no names. The name is null when the user is not a member, or when Discord does not answer (#184).
-- `get_leaderboard` takes `period`: `war` (default), `week`, or `all`. It gives `items` (the top 10), `you` (the row of the caller when it is not in the top 10), `total` (the members with points), and `war` (null for `all`). A row has `rank`, `user_id` (a Discord user ID), `user_name`, `points`, and `total_points`. A guild with the board off gets a refusal.
+- `get_leaderboard` takes `period`: `war` (default), `week`, or `all`, `board`: `uploads` (default) or `production`, and `category`: a production category, only with `production`, without regard to case. The result also has `board` and `category`. It gives `items` (the top 10), `you` (the row of the caller when it is not in the top 10), `total` (the members with points), and `war` (null for `all`). A row has `rank`, `user_id` (a Discord user ID), `user_name`, `points`, and `total_points`. A guild with the board off gets a refusal.
 - An item shows `crate_size` and `pallet_size` when the [catalog](catalog/README.md) has them. A row or an entry with `crated` true counts crates, so the number of units is `quantity` times `crate_size`. `crate_size` is the number in an item crate, or in a shippable crate for a vehicle or a structure. `pallet_size` is the number of items in a pallet.
 - The names of reserve stockpiles and the labels are text from players. The results give them as values of JSON members only.
 
