@@ -97,7 +97,7 @@ public sealed class LeaderboardToolTests
         {
             Assert.That(board.GetProperty("board").GetString(), Is.EqualTo("production"));
             Assert.That(board.GetProperty("category").GetString(), Is.EqualTo("Small Arms"));
-            // The upload of the set-up has no factory orders.
+            // The upload of the set-up has no factory batches.
             Assert.That(board.GetProperty("total").GetInt32(), Is.Zero);
         }
     }

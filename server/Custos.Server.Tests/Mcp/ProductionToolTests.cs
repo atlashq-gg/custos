@@ -13,7 +13,7 @@ public sealed class ProductionToolTests
 
     private CustosFactory _factory = null!;
 
-    /// <summary>Two orders that ended in the past, and an order of now that has not
+    /// <summary>Two batches that ended in the past, and a batch of now that has not
     /// ended.</summary>
     [SetUp]
     public async Task SetUp()
@@ -21,9 +21,9 @@ public sealed class ProductionToolTests
         _factory = Factory();
         await UploadAsync(
             _factory,
-            FactoryOrders(T1, (0, 3600, Crates(7, 9)), (5, 600, Crates(26, 5)))
+            FactoryBatches(T1, (0, 3600, Crates(7, 9)), (5, 600, Crates(26, 5)))
         );
-        await UploadAsync(_factory, FactoryOrders(DateTimeOffset.UtcNow, (0, 3600, Crates(8, 4))));
+        await UploadAsync(_factory, FactoryBatches(DateTimeOffset.UtcNow, (0, 3600, Crates(8, 4))));
     }
 
     [TearDown]
@@ -51,19 +51,19 @@ public sealed class ProductionToolTests
                 Is.EqualTo("GrenadeC")
             );
             Assert.That(rows[0].GetProperty("crates").GetInt64(), Is.EqualTo(9));
-            Assert.That(rows[0].GetProperty("orders").GetInt32(), Is.EqualTo(1));
+            Assert.That(rows[0].GetProperty("batches").GetInt32(), Is.EqualTo(1));
             Assert.That(
                 rows[1].GetProperty("item").GetProperty("code_name").GetString(),
                 Is.EqualTo("FlatbedTruck")
             );
-            // The order of now has not ended, so it does not count.
+            // The batch of now has not ended, so it does not count.
             Assert.That(result.GetProperty("crates").GetInt64(), Is.EqualTo(14));
-            Assert.That(result.GetProperty("orders").GetInt32(), Is.EqualTo(2));
+            Assert.That(result.GetProperty("batches").GetInt32(), Is.EqualTo(2));
         }
     }
 
     [Test]
-    public async Task Started_orders_by_category_count_the_order_of_now()
+    public async Task Started_batches_by_category_count_the_batch_of_now()
     {
         var result = Json(
             await CallAsync(new() { ["stage"] = "started", ["group_by"] = "category" })
@@ -75,11 +75,11 @@ public sealed class ProductionToolTests
             Assert.That(rows.GetArrayLength(), Is.EqualTo(2));
             Assert.That(rows[0].GetProperty("category").GetString(), Is.EqualTo("Small Arms"));
             Assert.That(rows[0].GetProperty("crates").GetInt64(), Is.EqualTo(13));
-            Assert.That(rows[0].GetProperty("orders").GetInt32(), Is.EqualTo(2));
+            Assert.That(rows[0].GetProperty("batches").GetInt32(), Is.EqualTo(2));
             Assert.That(rows[0].TryGetProperty("item", out _), Is.False);
             Assert.That(rows[1].GetProperty("category").GetString(), Is.EqualTo("Vehicles"));
             Assert.That(result.GetProperty("crates").GetInt64(), Is.EqualTo(18));
-            Assert.That(result.GetProperty("orders").GetInt32(), Is.EqualTo(3));
+            Assert.That(result.GetProperty("batches").GetInt32(), Is.EqualTo(3));
         }
     }
 
@@ -111,12 +111,12 @@ public sealed class ProductionToolTests
             Assert.That(row.GetProperty("user_id").GetString(), Is.EqualTo($"{User}"));
             Assert.That(row.GetProperty("user_name").GetString(), Is.EqualTo($"Member {User}"));
             Assert.That(row.GetProperty("crates").GetInt64(), Is.EqualTo(13));
-            Assert.That(row.GetProperty("orders").GetInt32(), Is.EqualTo(2));
+            Assert.That(row.GetProperty("batches").GetInt32(), Is.EqualTo(2));
         }
     }
 
     [Test]
-    public async Task Period_and_categories_narrow_the_orders()
+    public async Task Period_and_categories_narrow_the_batches()
     {
         var result = Json(
             await CallAsync(

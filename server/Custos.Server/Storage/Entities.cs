@@ -355,8 +355,8 @@ public sealed class FactoryQueues
     /// <summary>The ID of the factory version, or <c>null</c> when no version matched.</summary>
     public string? Version { get; set; }
 
-    /// <summary><c>Values</c>: the count of orders in the queue of each category.</summary>
-    public required short[] Orders { get; set; }
+    /// <summary><c>Values</c>: the count of batches in the queue of each category.</summary>
+    public required short[] Batches { get; set; }
 
     public required DateTimeOffset ObservedAt { get; set; }
     public required DateTimeOffset LastSeenAt { get; set; }
@@ -374,26 +374,26 @@ public sealed class FactoryQueuesChange
     public required DateTimeOffset LastSeenAt { get; set; }
     public required Guid UploadId { get; init; }
     public string? Version { get; init; }
-    public required short[] Orders { get; init; }
+    public required short[] Batches { get; init; }
 }
 
-/// <summary>History. The crates of one item in an order of one player at a factory (<see
-/// cref="Pins.Factories.FactoryWorkflow"/>). An order of more than one item has one row for each
+/// <summary>History. The crates of one item in a batch of one player at a factory (<see
+/// cref="Pins.Factories.FactoryWorkflow"/>). A batch of more than one item has one row for each
 /// item, with the same key otherwise. One partition for each war.</summary>
-public sealed class FactoryOrder
+public sealed class FactoryBatch
 {
     public required long GuildId { get; init; }
     public required Guid WarId { get; init; }
     public required Guid StructureId { get; init; }
 
-    /// <summary>The user who uploaded the order: <see cref="Upload.UserId"/>.</summary>
+    /// <summary>The user who uploaded the batch: <see cref="Upload.UserId"/>.</summary>
     public required string UserId { get; init; }
 
     /// <summary>The name of the category in the version, or <c>category N</c>. A player has one
-    /// order in a category at a factory.</summary>
+    /// batch in a category at a factory.</summary>
     public required string Category { get; init; }
 
-    /// <summary>The first sighting of the order.</summary>
+    /// <summary>The first sighting of the batch.</summary>
     public required DateTimeOffset StartedAt { get; init; }
 
     /// <summary>The position of the item in the category.</summary>
@@ -411,7 +411,7 @@ public sealed class FactoryOrder
     public required short Crates { get; init; }
 
     /// <summary>The estimate of the end: the first sighting plus the seconds left then. Later
-    /// sightings do not change it. The pin shows at most 18 hours, so a longer order ends
+    /// sightings do not change it. The pin shows at most 18 hours, so a longer batch ends
     /// later.</summary>
     public required DateTimeOffset FinishedAt { get; init; }
 

@@ -84,16 +84,16 @@ public sealed class TelemetryTests
     }
 
     [Test]
-    public async Task Factory_orders_are_counted_when_they_start_and_when_they_end()
+    public async Task Factory_batches_are_counted_when_they_start_and_when_they_end()
     {
         var t1 = FakeWarApi.War142.StartedAt!.Value.AddDays(1);
         using var factory = WorkflowUploads.Factory();
         var meter = factory.Services.GetRequiredService<Meter>();
         using var crates = new MetricCollector<long>(meter, ServerMetrics.ProductionCrates);
-        using var active = new MetricCollector<int>(meter, ServerMetrics.ActiveOrders);
+        using var active = new MetricCollector<int>(meter, ServerMetrics.ActiveBatches);
         await WorkflowUploads.UploadAsync(
             factory,
-            WorkflowUploads.FactoryOrders(
+            WorkflowUploads.FactoryBatches(
                 t1,
                 (0, 3600, WorkflowUploads.Crates(7, 9)),
                 (5, 600, WorkflowUploads.Crates(26, 5))

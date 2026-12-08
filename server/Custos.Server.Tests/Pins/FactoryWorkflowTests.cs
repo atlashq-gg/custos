@@ -8,7 +8,7 @@ using static Custos.Server.Tests.Pins.WorkflowUploads;
 
 namespace Custos.Server.Tests.Pins;
 
-/// <summary>The production queues and the orders of the factories (issues #218, #261, and
+/// <summary>The production queues and the batches of the factories (issues #218, #261, and
 /// #289). The events need Docker for the broker.</summary>
 public sealed class FactoryWorkflowTests
 {
@@ -44,12 +44,12 @@ public sealed class FactoryWorkflowTests
         var content = new FactoryWorkflow(null!, null!, null!, null!).Read(
             Parse(Pin(T1, values, codeName))
         )!;
-        var version = FactoryVersions.Select(codeName, content.Orders.Count, 142)!;
-        var top = content.Orders.Select((o, i) => (o, i)).MaxBy(p => p.o).i;
+        var version = FactoryVersions.Select(codeName, content.Batches.Count, 142)!;
+        var top = content.Batches.Select((o, i) => (o, i)).MaxBy(p => p.o).i;
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(content.Orders, Is.EqualTo(values.Select(v => (short)v)));
+            Assert.That(content.Batches, Is.EqualTo(values.Select(v => (short)v)));
             Assert.That(version.Id, Is.EqualTo(id));
             Assert.That(FactoryVersion.CategoryName(version, top), Is.EqualTo(busiest));
             Assert.That(version.QueueSize, Is.EqualTo(queueSize));
@@ -78,7 +78,7 @@ public sealed class FactoryWorkflowTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(queues.Version, Is.EqualTo("factory.1"));
-            Assert.That(queues.Orders, Is.All.Zero);
+            Assert.That(queues.Batches, Is.All.Zero);
             Assert.That(changes.Select(c => c.ObservedAt), Is.EqualTo(new[] { T1, T3 }));
             // The same content only moves last_seen_at.
             Assert.That(changes[0].LastSeenAt, Is.EqualTo(T2));
@@ -86,7 +86,7 @@ public sealed class FactoryWorkflowTests
     }
 
     [Test]
-    public async Task Find_structures_shows_the_orders_and_the_free_places_of_each_queue()
+    public async Task Find_structures_shows_the_batches_and_the_free_places_of_each_queue()
     {
         using var factory = Factory();
         await UploadAsync(factory, Pin(T1, [2, 1, 1, 1, 0, 1, 1], "MassProduction"));
@@ -100,13 +100,13 @@ public sealed class FactoryWorkflowTests
                 section.GetProperty("version").GetString(),
                 Is.EqualTo("mass_production.1")
             );
-            Assert.That(section.GetProperty("orders").GetInt32(), Is.EqualTo(7));
+            Assert.That(section.GetProperty("batches").GetInt32(), Is.EqualTo(7));
             Assert.That(categories, Has.Count.EqualTo(7));
             Assert.That(categories[0].GetProperty("name").GetString(), Is.EqualTo("Small Arms"));
-            Assert.That(categories[0].GetProperty("orders").GetInt32(), Is.EqualTo(2));
+            Assert.That(categories[0].GetProperty("batches").GetInt32(), Is.EqualTo(2));
             Assert.That(categories[0].GetProperty("free").GetInt32(), Is.EqualTo(23));
             Assert.That(categories[6].GetProperty("name").GetString(), Is.EqualTo("Structures"));
-            Assert.That(legend, Does.StartWith("orders is the count of orders in the queues"));
+            Assert.That(legend, Does.StartWith("batches is the count of batches in the queues"));
         }
     }
 
@@ -206,7 +206,7 @@ public sealed class FactoryWorkflowTests
     }
 
     /// <summary>The samples of issue #289, which the Maintainer confirmed: the category and the
-    /// position of the item in an order.</summary>
+    /// position of the item in a batch.</summary>
     [TestCase("MassProduction", 0, 7, "GrenadeC")]
     [TestCase("MassProduction", 1, 26, "HEGrenade")]
     [TestCase("MassProduction", 1, 27, "StickyBomb")]
@@ -218,7 +218,7 @@ public sealed class FactoryWorkflowTests
     [TestCase("MassProduction", 6, 0, "MaterialPlatform")]
     [TestCase("MassProduction", 6, 1, "ResourceContainer")]
     [TestCase("Factory", 3, 1, "BarbedwireMaterials")]
-    public void Version_gives_the_item_of_an_order(
+    public void Version_gives_the_item_of_a_batch(
         string codeName,
         byte category,
         byte item,
@@ -231,7 +231,7 @@ public sealed class FactoryWorkflowTests
         };
         var content = new FactoryWorkflow(null!, null!, null!, null!).Read(Parse(pin))!;
         var entry = content.Entries.Single();
-        var version = FactoryVersions.Select(codeName, content.Orders.Count, 142);
+        var version = FactoryVersions.Select(codeName, content.Batches.Count, 142);
 
         using (Assert.EnterMultipleScope())
         {
@@ -249,39 +249,42 @@ public sealed class FactoryWorkflowTests
     public async Task Upload_keeps_an_order_of_the_player_with_the_estimate_of_its_end()
     {
         using var factory = Factory();
-        await UploadAsync(factory, FactoryOrders(T1, (0, 3600, Crates(7, 9))));
-        await UploadAsync(factory, FactoryOrders(T2, (0, 0, Crates(7, 9))));
+        await UploadAsync(factory, FactoryBatches(T1, (0, 3600, Crates(7, 9))));
+        await UploadAsync(factory, FactoryBatches(T2, (0, 0, Crates(7, 9))));
 
         await using var db = factory.CreateDb();
-        var order = await db.FactoryOrders.SingleAsync();
+        var batch = await db.FactoryBatches.SingleAsync();
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(order.Category, Is.EqualTo("Small Arms"));
-            Assert.That(order.CodeName, Is.EqualTo("GrenadeC"));
-            Assert.That(order.Crates, Is.EqualTo(9));
-            Assert.That(order.Version, Is.EqualTo("mass_production.1"));
-            Assert.That(order.DiscordUserId, Is.EqualTo((long)User));
-            Assert.That(order.StartedAt, Is.EqualTo(T1));
+            Assert.That(batch.Category, Is.EqualTo("Small Arms"));
+            Assert.That(batch.CodeName, Is.EqualTo("GrenadeC"));
+            Assert.That(batch.Crates, Is.EqualTo(9));
+            Assert.That(batch.Version, Is.EqualTo("mass_production.1"));
+            Assert.That(batch.DiscordUserId, Is.EqualTo((long)User));
+            Assert.That(batch.StartedAt, Is.EqualTo(T1));
             // The estimate stays the one of the first sighting.
-            Assert.That(order.FinishedAt, Is.EqualTo(T1.AddHours(1)));
-            Assert.That(order.LastSeenAt, Is.EqualTo(T2));
-            Assert.That(order.LastSeconds, Is.Zero);
+            Assert.That(batch.FinishedAt, Is.EqualTo(T1.AddHours(1)));
+            Assert.That(batch.LastSeenAt, Is.EqualTo(T2));
+            Assert.That(batch.LastSeconds, Is.Zero);
         }
     }
 
     [Test]
-    public async Task More_seconds_or_other_items_start_a_new_order()
+    public async Task More_seconds_or_other_items_start_a_new_batch()
     {
         using var factory = Factory();
-        await UploadAsync(factory, FactoryOrders(T1, (0, 3600, Crates(7, 9))));
-        await UploadAsync(factory, FactoryOrders(T2, (0, 7200, Crates(7, 9))));
-        await UploadAsync(factory, FactoryOrders(T3, (0, 600, [.. Crates(8, 4), .. Crates(7, 5)])));
+        await UploadAsync(factory, FactoryBatches(T1, (0, 3600, Crates(7, 9))));
+        await UploadAsync(factory, FactoryBatches(T2, (0, 7200, Crates(7, 9))));
+        await UploadAsync(
+            factory,
+            FactoryBatches(T3, (0, 600, [.. Crates(8, 4), .. Crates(7, 5)]))
+        );
         // A sighting that is not newer changes nothing.
-        await UploadAsync(factory, FactoryOrders(T2, (0, 60, Crates(9, 1))));
+        await UploadAsync(factory, FactoryBatches(T2, (0, 60, Crates(9, 1))));
 
         await using var db = factory.CreateDb();
-        var orders = await db
-            .FactoryOrders.OrderBy(o => o.StartedAt)
+        var batches = await db
+            .FactoryBatches.OrderBy(o => o.StartedAt)
             .ThenBy(o => o.Item)
             .Select(o => new
             {
@@ -291,7 +294,7 @@ public sealed class FactoryWorkflowTests
             })
             .ToListAsync();
         Assert.That(
-            orders,
+            batches,
             Is.EqualTo(
                 new[]
                 {
@@ -325,33 +328,33 @@ public sealed class FactoryWorkflowTests
     }
 
     [Test]
-    public async Task Find_structures_shows_my_active_orders()
+    public async Task Find_structures_shows_my_active_batches()
     {
         using var factory = Factory();
         // The section uses the time of the request, so the upload is one minute old.
         var seen = DateTimeOffset.UtcNow.AddMinutes(-1);
         await UploadAsync(
             factory,
-            FactoryOrders(seen, (0, 3600, Crates(7, 9)), (5, 30, Crates(7, 5)), (6, 600, []))
+            FactoryBatches(seen, (0, 3600, Crates(7, 9)), (5, 30, Crates(7, 5)), (6, 600, []))
         );
 
         var (section, legend) = await FindSectionAsync(factory, "factory");
 
-        // The vehicles ended 30 seconds after the sighting, and an empty order is no order.
-        var order = section.GetProperty("mine").EnumerateArray().Single();
-        var item = order.GetProperty("items").EnumerateArray().Single();
+        // The vehicles ended 30 seconds after the sighting, and an empty batch is no batch.
+        var batch = section.GetProperty("mine").EnumerateArray().Single();
+        var item = batch.GetProperty("items").EnumerateArray().Single();
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(order.GetProperty("category").GetString(), Is.EqualTo("Small Arms"));
+            Assert.That(batch.GetProperty("category").GetString(), Is.EqualTo("Small Arms"));
             Assert.That(item.GetProperty("code_name").GetString(), Is.EqualTo("GrenadeC"));
             // The tests have no catalog: the name is the code name.
             Assert.That(item.GetProperty("name").GetString(), Is.EqualTo("GrenadeC"));
             Assert.That(item.GetProperty("crates").GetInt32(), Is.EqualTo(9));
             Assert.That(
-                order.GetProperty("estimated_finish_at").GetDateTimeOffset(),
+                batch.GetProperty("estimated_finish_at").GetDateTimeOffset(),
                 Is.EqualTo(seen.AddHours(1)).Within(TimeSpan.FromSeconds(1))
             );
-            Assert.That(legend, Does.Contain("mine gives the active orders of the caller"));
+            Assert.That(legend, Does.Contain("mine gives the active batches of the caller"));
         }
     }
 
@@ -361,10 +364,10 @@ public sealed class FactoryWorkflowTests
         using var factory = Factory();
         await UploadAsync(
             factory,
-            FactoryOrders(T1, (0, 3600, Crates(7, 9)), (5, 600, Crates(26, 5)))
+            FactoryBatches(T1, (0, 3600, Crates(7, 9)), (5, 600, Crates(26, 5)))
         );
-        // The same order gives no points again.
-        await UploadAsync(factory, FactoryOrders(T2, (0, 0, Crates(7, 9))));
+        // The same batch gives no points again.
+        await UploadAsync(factory, FactoryBatches(T2, (0, 0, Crates(7, 9))));
 
         await using (var db = factory.CreateDb())
         {
@@ -401,15 +404,15 @@ public sealed class FactoryWorkflowTests
     public async Task An_item_that_the_version_does_not_know_has_no_code_name()
     {
         using var factory = Factory();
-        await UploadAsync(factory, FactoryOrders(T1, (5, 600, Crates(200, 5))));
+        await UploadAsync(factory, FactoryBatches(T1, (5, 600, Crates(200, 5))));
 
         await using var db = factory.CreateDb();
-        var order = await db.FactoryOrders.SingleAsync();
+        var batch = await db.FactoryBatches.SingleAsync();
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(order.Category, Is.EqualTo("Vehicles"));
-            Assert.That(order.Item, Is.EqualTo(200));
-            Assert.That(order.CodeName, Is.Null);
+            Assert.That(batch.Category, Is.EqualTo("Vehicles"));
+            Assert.That(batch.Item, Is.EqualTo(200));
+            Assert.That(batch.CodeName, Is.Null);
         }
     }
 

@@ -23,7 +23,7 @@ public enum LeaderboardBoard
     /// <summary>One point for each stockpile that an upload made newer.</summary>
     Uploads,
 
-    /// <summary>One point for each crate of an order at a factory.</summary>
+    /// <summary>One point for each crate of a batch at a factory.</summary>
     Production,
 }
 
@@ -54,7 +54,7 @@ public sealed record LeaderboardResult(Standings? Standings, string? Refusal);
 /// member on each board, and the points of a war or a week come from the rows of the source. The
 /// upload board gives one point for each stockpile that an upload made newer (<see
 /// cref="Upload.StockpilesRefreshed"/>). The production board gives one point for each crate of an
-/// order at a factory (<see cref="FactoryOrder"/>), at its first sighting, also for each category.
+/// batch at a factory (<see cref="FactoryBatch"/>), at its first sighting, also for each category.
 /// The setting <see cref="LeaderboardSettings.Enabled"/> turns the boards on or off.
 /// </summary>
 public sealed class Leaderboard(
@@ -230,7 +230,7 @@ public sealed class Leaderboard(
         CancellationToken cancellationToken
     ) =>
         db
-            .FactoryOrders.Where(o =>
+            .FactoryBatches.Where(o =>
                 o.GuildId == guildId
                 && o.WarId == warId
                 && o.DiscordUserId != null

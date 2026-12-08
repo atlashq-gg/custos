@@ -20,7 +20,7 @@ internal sealed class ServerMetrics
     public const string GatewayEvents = "custos.discord.gateway.events";
     public const string CacheLookups = "custos.cache.lookups";
     public const string ProductionCrates = "custos.production.crates";
-    public const string ActiveOrders = "custos.production.orders.active";
+    public const string ActiveBatches = "custos.production.batches.active";
     public const string OutcomeTag = "outcome";
     public const string RouteTag = "route";
     public const string TypeTag = "type";
@@ -40,7 +40,7 @@ internal sealed class ServerMetrics
     private readonly Counter<long> _gatewayEvents;
     private readonly Counter<long> _cacheLookups;
     private readonly Counter<long> _productionCrates;
-    private IReadOnlyList<ActiveOrders> _activeOrders = [];
+    private IReadOnlyList<ActiveBatches> _activeBatches = [];
 
     public ServerMetrics(Meter meter)
     {
@@ -101,24 +101,24 @@ internal sealed class ServerMetrics
         _productionCrates = meter.CreateCounter<long>(
             ProductionCrates,
             "{crate}",
-            "The crates of the factory orders, by guild, war, category, item, and stage: started "
+            "The crates of the factory batches, by guild, war, category, item, and stage: started "
                 + "(the first sighting) or finished (the estimate of the end)."
         );
         meter.CreateObservableGauge(
-            ActiveOrders,
+            ActiveBatches,
             () =>
-                _activeOrders.Select(a => new Measurement<int>(
-                    a.Orders,
+                _activeBatches.Select(a => new Measurement<int>(
+                    a.Batches,
                     new KeyValuePair<string, object?>(GuildTag, Guild(a.GuildId)),
                     new KeyValuePair<string, object?>(CategoryTag, a.Category)
                 )),
-            "{order}",
-            "The factory orders that have started and not ended (by the estimate), by guild and "
+            "{batch}",
+            "The factory batches that have started and not ended (by the estimate), by guild and "
                 + "category."
         );
     }
 
-    /// <summary>Counts the crates of factory orders. <paramref name="item"/> is <c>null</c> when
+    /// <summary>Counts the crates of factory batches. <paramref name="item"/> is <c>null</c> when
     /// the factory version does not know the item.</summary>
     public void ProductionCrate(
         long guildId,
@@ -140,8 +140,8 @@ internal sealed class ServerMetrics
             }
         );
 
-    /// <summary>Replaces the snapshot that the gauge of the active orders reads.</summary>
-    public void SetActiveOrders(IReadOnlyList<ActiveOrders> orders) => _activeOrders = orders;
+    /// <summary>Replaces the snapshot that the gauge of the active batches reads.</summary>
+    public void SetActiveBatches(IReadOnlyList<ActiveBatches> batches) => _activeBatches = batches;
 
     private static string Guild(long guildId) => guildId.ToString(CultureInfo.InvariantCulture);
 
@@ -228,8 +228,8 @@ internal sealed class ServerMetrics
     private static KeyValuePair<string, object?> Outcome(string value) => new(OutcomeTag, value);
 }
 
-/// <summary>The count of active factory orders of a guild in a category.</summary>
-internal sealed record ActiveOrders(long GuildId, string Category, int Orders);
+/// <summary>The count of active factory batches of a guild in a category.</summary>
+internal sealed record ActiveBatches(long GuildId, string Category, int Batches);
 
 internal enum WarApiOutcome
 {

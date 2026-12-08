@@ -23,8 +23,8 @@ internal static class WorkflowUploads
             events: events
         );
 
-    /// <summary>A Mass Production Factory with the orders of the player (issue #289).</summary>
-    public static Pinned FactoryOrders(
+    /// <summary>A Mass Production Factory with the batches of the player (issue #289).</summary>
+    public static Pinned FactoryBatches(
         DateTimeOffset seen,
         params (byte Category, ushort Duration, byte[] Items)[] entries
     ) =>
@@ -41,7 +41,7 @@ internal static class WorkflowUploads
             FactoryEntries = entries,
         };
 
-    /// <summary>The items of an order: <paramref name="count"/> crates of one item.</summary>
+    /// <summary>The items of a batch: <paramref name="count"/> crates of one item.</summary>
     public static byte[] Crates(byte item, int count) => [.. Enumerable.Repeat(item, count)];
 
     public static PinnedItem Parse(Pinned pin) =>

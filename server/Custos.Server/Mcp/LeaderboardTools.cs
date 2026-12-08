@@ -49,7 +49,7 @@ public sealed class LeaderboardTools(
     [Description(
         "The members of the guild ranked by their points on a board. uploads (default): an upload "
             + "gives one point for each stockpile that it updates. production: one point for each "
-            + "crate of an order at a factory, when Custos first sees the order, and category "
+            + "crate of a batch at a factory, when Custos first sees the batch, and category "
             + "limits the board to one production category. Each row has the rank, the Discord "
             + "user ID, the name of the user, the points of the period, and the all-time points. "
             + "Equal points share a rank. The top 10, and your own row in you when you are not in "

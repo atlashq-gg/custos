@@ -4,15 +4,28 @@
 
 namespace Custos.Server.Storage.Migrations
 {
-    /// <summary>The production of the factories (issue #289): the orders of the players, and the
-    /// all-time points of each leaderboard (uploads, and production in total and for each
-    /// category). The points before are the points of the upload board.</summary>
+    /// <summary>The production of the factories (issue #289): the batches of the players, the
+    /// count of batches in the queues (before: orders), and the all-time points of each
+    /// leaderboard (uploads, and production in total and for each category). The points before
+    /// are the points of the upload board.</summary>
     public partial class ProductionTracking : Migration
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.DropPrimaryKey(name: "pk_member_points", table: "member_points");
+
+            migrationBuilder.RenameColumn(
+                name: "orders",
+                table: "structure_factory_queues",
+                newName: "batches"
+            );
+
+            migrationBuilder.RenameColumn(
+                name: "orders",
+                table: "structure_factory_queue_changes",
+                newName: "batches"
+            );
 
             migrationBuilder.AddColumn<string>(
                 name: "board",
@@ -35,7 +48,7 @@ namespace Custos.Server.Storage.Migrations
             // new war (WarRegistry), so the migration creates the partitions of the existing wars.
             migrationBuilder.Sql(
                 """
-                CREATE TABLE structure_factory_orders (
+                CREATE TABLE structure_factory_batches (
                     guild_id        bigint      NOT NULL,
                     war_id          uuid        NOT NULL,
                     structure_id    uuid        NOT NULL,
@@ -51,7 +64,7 @@ namespace Custos.Server.Storage.Migrations
                     last_seen_at    timestamptz NOT NULL,
                     last_seconds    integer     NOT NULL,
                     upload_id       uuid        NOT NULL,
-                    CONSTRAINT pk_structure_factory_orders PRIMARY KEY
+                    CONSTRAINT pk_structure_factory_batches PRIMARY KEY
                         (guild_id, war_id, structure_id, user_id, category, started_at, item)
                 ) PARTITION BY LIST (war_id);
 
@@ -62,8 +75,8 @@ namespace Custos.Server.Storage.Migrations
                     FOR war IN SELECT war_id, war_number FROM wars LOOP
                         EXECUTE format(
                             'CREATE TABLE IF NOT EXISTS %I PARTITION OF %I FOR VALUES IN (%L)',
-                            'structure_factory_orders_w' || war.war_number,
-                            'structure_factory_orders',
+                            'structure_factory_batches_w' || war.war_number,
+                            'structure_factory_batches',
                             war.war_id
                         );
                     END LOOP;
@@ -76,13 +89,25 @@ namespace Custos.Server.Storage.Migrations
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.DropTable(name: "structure_factory_orders");
+            migrationBuilder.DropTable(name: "structure_factory_batches");
 
             migrationBuilder.Sql("DELETE FROM member_points WHERE board <> 'uploads';");
 
             migrationBuilder.DropPrimaryKey(name: "pk_member_points", table: "member_points");
 
             migrationBuilder.DropColumn(name: "board", table: "member_points");
+
+            migrationBuilder.RenameColumn(
+                name: "batches",
+                table: "structure_factory_queues",
+                newName: "orders"
+            );
+
+            migrationBuilder.RenameColumn(
+                name: "batches",
+                table: "structure_factory_queue_changes",
+                newName: "orders"
+            );
 
             migrationBuilder.AddPrimaryKey(
                 name: "pk_member_points",
