@@ -1,6 +1,15 @@
 # Changelog
 
-## Unreleased
+## 0.5.0
+
+The production of the factories: the Server keeps the batches that the players queue at the factories, with a production leaderboard, the MCP tool `get_production`, and metrics.
+
+### Upgrade
+
+- The Server applies the migration `ProductionTracking` when it starts. It adds the table `structure_factory_batches` and the column `board` of `member_points`, and renames the column `orders` of the factory queues to `batches`.
+- `details.factory` of `find_structures` and the event `factory.queues.free` name the queue count `batches` (before `orders`). Change a consumer that reads `orders`.
+
+### Changes
 
 - Factories: the Server keeps the batches of the player who uploads the pin of a Factory or a Mass Production Factory, with the item, the crates, and an estimate of the end, in `structure_factory_batches` ([Factories](README.md#factories), [#289](https://github.com/atlashq-gg/custos/issues/289)).
 - Factories: `details.factory` of `find_structures` shows the active batches of the caller in `mine` ([Factories](README.md#factories), [#289](https://github.com/atlashq-gg/custos/issues/289)).
