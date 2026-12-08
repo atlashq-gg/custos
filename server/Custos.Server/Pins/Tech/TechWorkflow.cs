@@ -52,7 +52,7 @@ internal sealed class TechWorkflow(
 ) : PinWorkflow<TechContent>
 {
     public const string Type = "tech.changed";
-    private const int Unlocked = 100;
+    internal const int Unlocked = 100;
 
     private readonly List<TechUnlock> _unlocks = [];
     private Dictionary<Guid, StructureTech> _current = [];

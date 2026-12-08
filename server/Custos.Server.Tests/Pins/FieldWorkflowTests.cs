@@ -1,9 +1,13 @@
+using System.Diagnostics.Metrics;
 using System.Text.Json;
 using Custos.Server.Events;
 using Custos.Server.Pins.Fields;
 using Custos.Server.Storage;
+using Custos.Server.Telemetry;
 using Custos.Server.Tests.Infrastructure;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Diagnostics.Metrics.Testing;
 using static Custos.Server.Tests.Pins.WorkflowUploads;
 
 namespace Custos.Server.Tests.Pins;
@@ -37,7 +41,7 @@ public sealed class FieldWorkflowTests
         short stored
     )
     {
-        var content = new FieldWorkflow(null!).Read(
+        var content = new FieldWorkflow(null!, null!).Read(
             Parse(Field(T1, nodes, codeName, item is null ? [] : [("Items", item, stored)]))
         );
 
@@ -49,7 +53,7 @@ public sealed class FieldWorkflowTests
     {
         var item = Parse(new Pinned("OriginHex", 0.25f, 0.75f, "SalvageField", T1, []));
 
-        Assert.That(new FieldWorkflow(null!).Read(item), Is.Null);
+        Assert.That(new FieldWorkflow(null!, null!).Read(item), Is.Null);
     }
 
     [Test]
@@ -96,6 +100,42 @@ public sealed class FieldWorkflowTests
         await UploadAsync(factory, Field(T4, 200, stored: 10));
 
         await AssertNoSectionAsync(factory);
+    }
+
+    /// <summary>A depletion at T2, the last sighting at 0 nodes at T3, and a spawn 30 minutes
+    /// later: the middle of the spawn window is 1 h 15 min after the depletion (issue #298). A
+    /// spawn window over one hour gives no interval.</summary>
+    [TestCase(30, 4500)]
+    [TestCase(61, null)]
+    public async Task Spawn_records_the_respawn_interval_of_a_narrow_window(
+        int windowMinutes,
+        double? seconds
+    )
+    {
+        using var factory = Factory();
+        using var respawns = new MetricCollector<double>(
+            factory.Services.GetRequiredService<Meter>(),
+            ServerMetrics.FieldRespawnInterval
+        );
+        await UploadAsync(factory, Field(T1, 100));
+        await UploadAsync(factory, Field(T2, 0));
+        await UploadAsync(factory, Field(T3, 0));
+        await UploadAsync(factory, Field(T3.AddMinutes(windowMinutes), 200));
+
+        var measurements = respawns.GetMeasurementSnapshot();
+
+        if (seconds is null)
+        {
+            Assert.That(measurements, Is.Empty);
+            return;
+        }
+        var respawn = measurements.Single();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(respawn.Value, Is.EqualTo(seconds));
+            Assert.That(respawn.Tags[ServerMetrics.GuildTag], Is.EqualTo(Guild.ToString()));
+            Assert.That(respawn.Tags[ServerMetrics.StructureTypeTag], Is.EqualTo("SalvageField"));
+        }
     }
 
     /// <summary>The first sighting at 0 nodes is not a depletion, and an oil field has no

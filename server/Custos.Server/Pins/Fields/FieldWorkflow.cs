@@ -3,6 +3,7 @@ using Custos.Server.Events;
 using Custos.Server.MapData;
 using Custos.Server.Pins.Stockpiles;
 using Custos.Server.Storage;
+using Custos.Server.Telemetry;
 using Microsoft.EntityFrameworkCore;
 
 namespace Custos.Server.Pins.Fields;
@@ -60,6 +61,7 @@ internal sealed record FieldChangedData(
 /// </summary>
 internal sealed class FieldWorkflow(
     CustosDbContext db,
+    ServerMetrics metrics,
     EventAudience? audience = null,
     EventPublisher? publisher = null
 ) : PinWorkflow<FieldContent>
@@ -75,6 +77,19 @@ internal sealed class FieldWorkflow(
     /// it below the capacity. The threshold allows this three times: 15 below the capacity of an
     /// oil field, and 150 below the capacity of another field (issue #260).</summary>
     public static int FullAt(string codeName) => codeName == OilField ? 150 - 15 : 7500 - 150;
+
+    /// <summary>The widest spawn window that gives a respawn interval (issue #298). A field that
+    /// nobody views for a long time would spoil the percentiles.</summary>
+    internal static readonly TimeSpan RespawnWindow = TimeSpan.FromHours(1);
+
+    /// <summary>The estimated respawn interval of a depleted field that spawned at the sighting
+    /// <paramref name="seenAt"/>: the middle of the spawn window (from the last sighting at 0
+    /// nodes) minus the depletion. <c>null</c> without a depletion or for a window wider than
+    /// <see cref="RespawnWindow"/>.</summary>
+    internal static TimeSpan? RespawnInterval(Field current, DateTimeOffset seenAt) =>
+        current.DepletedAt is { } depletedAt && seenAt - current.LastSeenAt <= RespawnWindow
+            ? current.LastSeenAt + (seenAt - current.LastSeenAt) / 2 - depletedAt
+            : null;
 
     private readonly List<FieldEvent> _changes = [];
     private Dictionary<Guid, Field> _current = [];
@@ -206,7 +221,11 @@ internal sealed class FieldWorkflow(
             if (type == DepletedType)
                 current.DepletedAt = seenAt;
             else if (type == SpawnedType)
+            {
+                if (RespawnInterval(current, seenAt) is { } interval)
+                    metrics.FieldRespawn(upload.GuildId, item.CodeName, interval);
                 current.DepletedAt = null;
+            }
             if (type is not null)
                 _changes.Add(
                     new FieldEvent(

@@ -417,7 +417,7 @@ The factory workflow publishes `factory.queues.free` for each Mass Production Fa
 
 ## Pin workflows
 
-A pin workflow reads one kind of data in the pins of an upload, stores it, publishes its events, and shows it in `find_structures`. The stockpiles are a workflow. The workflows are in [Custos.Server/Pins/](Custos.Server/Pins/). A workflow does not know the other workflows, and the upload pipeline does not know what a workflow reads.
+A pin workflow reads one kind of data in the pins of an upload, stores it, publishes its events, and shows it in `find_structures`. The stockpiles are a workflow. The workflows are in [Custos.Server/Pins/](Custos.Server/Pins/). A workflow does not know the other workflows, and the upload pipeline does not know what a workflow reads. The metric `custos.stockpile.quantity` gives the entries of all stockpiles ([Telemetry and health](#telemetry-and-health)).
 
 The parser ([MapDataFile.cs](Custos.Server/MapData/MapDataFile.cs)) reads only the identity of each pin: the region, the coordinates, the code name, `LastUpdated`, and `RenderState`. It gives the recent and the initial item details to the workflows as JSON, with all members. Each workflow reads the members that it needs, also members that another workflow reads.
 
@@ -455,6 +455,7 @@ The tech workflow ([Pins/Tech/](Custos.Server/Pins/Tech/)) reads `Values` of eac
 - When no version matches, the server stores the progress with no version, and the metric `custos.pins.unknown_versions` counts the pin. The items then show as `tech 1`, `tech 2`, and so on.
 - `structure_tech` keeps the current progress, and `structure_tech_changes` each change.
 - In `find_structures`, `details.tech` holds `version` and `items`, each with `name` and `progress`. A locked item (0 %) is not in `items`.
+- The metric `custos.tech.unlocked` counts the structures with each unlocked item ([Telemetry and health](#telemetry-and-health)).
 
 ### Tunnels
 
@@ -464,6 +465,7 @@ The tunnel workflow ([Pins/Tunnels/](Custos.Server/Pins/Tunnels/)) reads the set
 - The workflow also keeps the Maintenance Supplies of the public stockpile as `supplies`, so the history gives the use of supplies over time (#228). A change of the supplies gives a history row but no event. A row from before the column has no supplies.
 - `structure_tunnels` keeps the current settings, and `structure_tunnel_changes` each change.
 - In `find_structures`, `details.tunnel` holds `version`, `range_m`, `filters_on`, `filters_off`, and `supplies`.
+- The metric `custos.tunnel.supplies` gives the supplies of each tunnel ([Telemetry and health](#telemetry-and-health)).
 
 ### Production
 
@@ -481,6 +483,7 @@ The field workflow ([Pins/Fields/](Custos.Server/Pins/Fields/)) reads the resour
 - The pin changes only when a player views the field. Thus a spawn or a depletion is a window between two sightings in the history.
 - The values need no index map, so the workflow has no versions.
 - In `find_structures`, `details.field` holds `depleted_at`. Only a depleted field has the section.
+- The metrics `custos.field.nodes` and `custos.field.respawn.interval` give the nodes of each field and the time from a depletion to the next spawn ([Telemetry and health](#telemetry-and-health)).
 
 ### Factories
 
@@ -550,6 +553,8 @@ The server sends traces, metrics, and logs through OpenTelemetry. It exports the
 - Instrumentation: ASP.NET Core, `HttpClient`, the .NET runtime, Npgsql, and the metrics of EF Core. The traces leave out the health endpoints.
 - The server has one activity source and one meter, each with the name `Custos.Server` and the version of the build.
 
+The tags of a structure are `guild`, `structure` (the ID), `label` (the label that shows), and `structure_type` (the code name). A job updates the gauges of the pin workflows each minute from the current state: the last state that an upload gave. The first update is one minute after the start.
+
 | Instrument | Unit | Content |
 |---|---|---|
 | `custos.uploads` | `{upload}` | The uploads that reached the handler, with the tag `outcome`: `accepted`, `forbidden`, `too_large`, `not_map_data`, `unavailable`, or `error`. A refusal before the handler (`401`, `415`, `429`) is only in the metrics of ASP.NET Core. |
@@ -561,6 +566,11 @@ The server sends traces, metrics, and logs through OpenTelemetry. It exports the
 | `custos.pins.unknown_versions` | `{pin}` | The pins whose values match no known version of their structure, with the tag `workflow`, for example `tech`. Add a version for a game update when this count grows. |
 | `custos.production.crates` | `{crate}` | The crates of the factory batches ([Factories](#factories)), with the tags `guild`, `war`, `category`, `item` (the code name, or `unknown`), and `stage`. `started`: the upload of the first sighting counts the batch. `finished`: a job counts each minute the batches whose estimated end is in the last minute. The job starts one minute after the server, and does not count the time before. |
 | `custos.production.batches.active` | `{batch}` | The factory batches of the current war that have started and not ended by the estimate, with the tags `guild` and `category`. The job of `custos.production.crates` updates it each minute. |
+| `custos.stockpile.quantity` | `{item}` | The quantity of each entry of each stockpile of the current war, with the tags of the structure, `stockpile` (the name, or `public`), `category` (for example `item_crate`), and `item` (the code name). A sum gives a total, for example the crates of a stockpile. |
+| `custos.tunnel.supplies` | `{supply}` | The Maintenance Supplies of each maintenance tunnel of the current war, with the tags of the structure. |
+| `custos.tech.unlocked` | `{structure}` | The structures of the current war with a tech item unlocked, with the tags `guild`, `structure_type`, and `tech` (the name of the item). |
+| `custos.field.nodes` | `{node}` | The resource nodes that remain in each resource field of the current war, with the tags of the structure. |
+| `custos.field.respawn.interval` | `s` | The time from the depletion of a resource field to its spawn, with the tags `guild` and `structure_type`. The spawn is in the window from the last sighting at 0 nodes to the first sighting with nodes, so the value is the middle of the window minus `depleted_at`. A window over one hour gives no value. The buckets go from 5 minutes to 6 hours; the backend gives the percentiles, for example `histogram_quantile(0.95, ...)` in Prometheus. |
 
 The health checks have tags. `/health/alive` runs the checks with the tag `live`, and `/health/ready` the checks with the tag `ready`. `ready` holds the database only.
 
