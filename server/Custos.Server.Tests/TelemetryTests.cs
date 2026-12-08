@@ -86,7 +86,7 @@ public sealed class TelemetryTests
     }
 
     [Test]
-    public async Task Factory_batches_are_counted_when_they_start_and_when_they_end()
+    public async Task Factory_batches_give_the_crates_of_the_war_up_to_now()
     {
         var t1 = FakeWarApi.War142.StartedAt!.Value.AddDays(1);
         using var factory = WorkflowUploads.Factory();
@@ -101,30 +101,29 @@ public sealed class TelemetryTests
                 (5, 600, WorkflowUploads.Crates(26, 5))
             )
         );
-        var started = Measurements(crates);
-        crates.Clear();
 
         // At t1 + 30 minutes, the vehicles ended and the grenades are active.
         var monitor = factory.Services.GetServices<IHostedService>().OfType<MetricsMonitor>();
         await using (var scope = factory.Services.CreateAsyncScope())
         {
-            await monitor
-                .Single()
-                .RecordAsync(scope.ServiceProvider, t1, t1.AddMinutes(30), default);
+            await monitor.Single().RecordAsync(scope.ServiceProvider, t1.AddMinutes(30), default);
         }
+        crates.RecordObservableInstruments();
         active.RecordObservableInstruments();
 
         using (Assert.EnterMultipleScope())
         {
             Assert.That(
-                started,
-                Is.EquivalentTo(
-                    new[] { "Small Arms GrenadeC started 9", "Vehicles FlatbedTruck started 5" }
-                )
-            );
-            Assert.That(
                 Measurements(crates),
-                Is.EqualTo(new[] { "Vehicles FlatbedTruck finished 5" })
+                Is.EquivalentTo(
+                    new[]
+                    {
+                        "Small Arms GrenadeC started 9",
+                        "Small Arms GrenadeC finished 0",
+                        "Vehicles FlatbedTruck started 5",
+                        "Vehicles FlatbedTruck finished 5",
+                    }
+                )
             );
             var gauge = active.GetMeasurementSnapshot().Single();
             Assert.That(gauge.Value, Is.EqualTo(1));
@@ -144,7 +143,12 @@ public sealed class TelemetryTests
         var meter = factory.Services.GetRequiredService<Meter>();
         using var supplies = new MetricCollector<int>(meter, ServerMetrics.TunnelSupplies);
         using var tech = new MetricCollector<int>(meter, ServerMetrics.TechUnlocked);
-        using var quantities = new MetricCollector<int>(meter, ServerMetrics.StockpileQuantity);
+        using var itemCrates = new MetricCollector<int>(meter, ServerMetrics.StockpileItemCrates);
+        using var vehicles = new MetricCollector<int>(meter, ServerMetrics.StockpileVehicles);
+        using var vehicleCrates = new MetricCollector<int>(
+            meter,
+            ServerMetrics.StockpileVehicleCrates
+        );
         using var nodes = new MetricCollector<int>(meter, ServerMetrics.FieldNodes);
         Pinned Pin(float x, string codeName) => new("OriginHex", x, x, codeName, t1, []);
         await WorkflowUploads.UploadAsync(
@@ -166,8 +170,14 @@ public sealed class TelemetryTests
             factory,
             Pin(0.3f, "StorageFacility") with
             {
-                Public = [("ItemCrates", "RifleC", 20)],
-                Reserves = [("Main", [("VehicleCrates", "TruckC", 3)])],
+                Public = [("ItemCrates", "RifleC", 20), ("Vehicles", "FlatbedTruck", 1)],
+                Reserves =
+                [
+                    (
+                        "Main",
+                        [("VehicleCrates", "TruckC", 3), ("ItemCrates", "SoldierSupplies", 0)]
+                    ),
+                ],
             }
         );
         await WorkflowUploads.UploadAsync(
@@ -182,7 +192,7 @@ public sealed class TelemetryTests
         Dictionary<string, string> labels;
         await using (var scope = factory.Services.CreateAsyncScope())
         {
-            await monitor.Single().RecordAsync(scope.ServiceProvider, t1, t1, default);
+            await monitor.Single().RecordAsync(scope.ServiceProvider, t1, default);
             labels = await scope
                 .ServiceProvider.GetRequiredService<CustosDbContext>()
                 .Structures.ToDictionaryAsync(
@@ -215,21 +225,20 @@ public sealed class TelemetryTests
         {
             Assert.That(Read(supplies), Is.EqualTo(new[] { "MaintenanceTunnel 300" }));
             Assert.That(Read(nodes), Is.EqualTo(new[] { "SalvageField 5" }));
+            // Each category has its gauge. The loose Maintenance Supplies of the tunnel have none,
+            // and Main is not in the item crates with 0 crates.
+            string[] stockpile = [ServerMetrics.StockpileTag, ServerMetrics.ItemTag];
             Assert.That(
-                Read(
-                    quantities,
-                    ServerMetrics.StockpileTag,
-                    ServerMetrics.CategoryTag,
-                    ServerMetrics.ItemTag
-                ),
-                Is.EquivalentTo(
-                    new[]
-                    {
-                        "MaintenanceTunnel public item MaintenanceSupplies 300",
-                        "StorageFacility public item_crate RifleC 20",
-                        "StorageFacility Main vehicle_crate TruckC 3",
-                    }
-                )
+                Read(itemCrates, stockpile),
+                Is.EqualTo(new[] { "StorageFacility public RifleC 20" })
+            );
+            Assert.That(
+                Read(vehicles, stockpile),
+                Is.EqualTo(new[] { "StorageFacility public FlatbedTruck 1" })
+            );
+            Assert.That(
+                Read(vehicleCrates, stockpile),
+                Is.EqualTo(new[] { "StorageFacility Main TruckC 3" })
             );
             tech.RecordObservableInstruments();
             Assert.That(
@@ -261,9 +270,9 @@ public sealed class TelemetryTests
                         m.Tags[ServerMetrics.GuildTag],
                         Is.EqualTo(WorkflowUploads.Guild.ToString())
                     );
-                    Assert.That(m.Tags["war"], Is.EqualTo(142));
-                    return $"{m.Tags[ServerMetrics.CategoryTag]} {m.Tags["item"]} "
-                        + $"{m.Tags["stage"]} {m.Value}";
+                    Assert.That(m.Tags[ServerMetrics.WarTag], Is.EqualTo(142));
+                    return $"{m.Tags[ServerMetrics.CategoryTag]} {m.Tags[ServerMetrics.ItemTag]} "
+                        + $"{m.Tags[ServerMetrics.StageTag]} {m.Value}";
                 }),
         ];
 

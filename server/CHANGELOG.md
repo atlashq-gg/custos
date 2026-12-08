@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.5.1
+
+The metrics of the production and the stockpiles: the production gives the crates of the war, and each stockpile category has its gauge. No migration.
+
+### Upgrade
+
+- `custos.production.crates` is a gauge (before a counter). Change a dashboard query that applies `rate` or `increase` to it, so that it reads the value directly. In Prometheus, the name loses the suffix `_total`.
+- `custos.stockpile.quantity` is gone. Change a dashboard query that reads it to the gauge of the category.
+
+### Changes
+
+- Factories: `custos.production.crates` gives the crates of the current war up to now, by stage, from the database each minute (before a counter of the crates since the start of the Server). In a war, the value only goes up, and a restart loses no crates ([Telemetry and health](README.md#telemetry-and-health), [#289](https://github.com/atlashq-gg/custos/issues/289)).
+- Stockpiles: one gauge for each category replaces `custos.stockpile.quantity`: `custos.stockpile.item_crates`, `custos.stockpile.vehicles`, `custos.stockpile.vehicle_crates`, `custos.stockpile.structures` (shippables), and `custos.stockpile.structure_crates`, without the tag `category`. A gauge leaves out the entries with a quantity of 0, so a stockpile without the category is not in it. The loose items have no gauge ([Telemetry and health](README.md#telemetry-and-health), [#298](https://github.com/atlashq-gg/custos/issues/298)).
+
 ## 0.5.0
 
 The production of the factories: the Server keeps the batches that the players queue at the factories, with a production leaderboard, the MCP tool `get_production`, and metrics. The pin workflows also have metrics.

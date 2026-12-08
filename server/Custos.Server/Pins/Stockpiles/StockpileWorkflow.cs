@@ -242,10 +242,13 @@ internal sealed class StockpileWorkflow(CustosDbContext db, StockpileEvents? eve
 /// example to count the supplies in a stockpile.</summary>
 internal static class StockpileReader
 {
+    /// <summary>The category of the loose items, which are not in crates.</summary>
+    public const string LooseItems = "item";
+
     /// <summary>The members of <c>MapDetailStockpileInfo</c> and their categories.</summary>
     private static readonly (string Member, string Category)[] Categories =
     [
-        ("Items", "item"),
+        ("Items", LooseItems),
         ("ItemCrates", "item_crate"),
         ("Vehicles", "vehicle"),
         ("VehicleCrates", "vehicle_crate"),

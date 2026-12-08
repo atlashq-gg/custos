@@ -99,7 +99,6 @@ internal sealed class FactoryWorkflow(
     public const string MassProduction = "MassProduction";
 
     private readonly List<FactoryFree> _free = [];
-    private readonly List<FactoryBatch> _started = [];
     private Dictionary<Guid, FactoryQueues> _current = [];
     private Dictionary<(Guid StructureId, string Category), List<FactoryBatch>> _batches = [];
     private int _war;
@@ -197,7 +196,6 @@ internal sealed class FactoryWorkflow(
         {
             if (ObserveBatch(context, version, entry) is not { Count: > 0 } started)
                 continue;
-            _started.AddRange(started);
             await AddPointsAsync(context.Upload, started, cancellationToken);
         }
 
@@ -365,23 +363,9 @@ internal sealed class FactoryWorkflow(
             );
     }
 
-    /// <summary>Counts the crates of the new batches, after the commit, and publishes the free
-    /// places.</summary>
-    public override Task PublishAsync(Upload upload, CancellationToken cancellationToken)
-    {
-        foreach (var batch in _started)
-        {
-            metrics.ProductionCrate(
-                batch.GuildId,
-                _war,
-                batch.Category,
-                batch.CodeName,
-                ProductionStage.Started,
-                batch.Crates
-            );
-        }
-
-        return audience is null || publisher is null || _free.Count == 0
+    /// <summary>Publishes the free places, after the commit.</summary>
+    public override Task PublishAsync(Upload upload, CancellationToken cancellationToken) =>
+        audience is null || publisher is null || _free.Count == 0
             ? Task.CompletedTask
             : audience.PublishAsync(
                 upload,
@@ -395,7 +379,6 @@ internal sealed class FactoryWorkflow(
                 },
                 cancellationToken
             );
-    }
 
     public override async Task<IReadOnlyDictionary<Guid, object>> SectionsAsync(
         Guid warId,

@@ -1,3 +1,4 @@
+using Custos.Server.Pins.Stockpiles;
 using Custos.Server.Pins.Tech;
 using Custos.Server.Telemetry;
 using Microsoft.EntityFrameworkCore;
@@ -5,11 +6,10 @@ using Microsoft.EntityFrameworkCore;
 namespace Custos.Server.Storage;
 
 /// <summary>
-/// The metrics that need a clock. Each minute, it counts the crates of the factory batches of the
-/// current war whose estimated end is after the last run and not after now (issue #289), and
-/// replaces the snapshots of the gauges: the active batches, and the current state of the pin
-/// workflows (issue #298). The first run is after one minute. A restart counts no batches of the
-/// time before it.
+/// The metrics that need a clock. Each minute, it replaces the snapshots of the gauges from the
+/// database: the crates of the factory batches of the current war up to now and the active
+/// batches (issue #289), and the current state of the pin workflows (issue #298). The first run is
+/// after one minute.
 /// </summary>
 internal sealed partial class MetricsMonitor(
     IServiceScopeFactory scopes,
@@ -25,17 +25,13 @@ internal sealed partial class MetricsMonitor(
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        var last = time.GetUtcNow();
         using var timer = new PeriodicTimer(Interval, time);
         while (await timer.WaitForNextTickAsync(stoppingToken))
         {
-            var now = time.GetUtcNow();
             try
             {
                 await using var scope = scopes.CreateAsyncScope();
-                await RecordAsync(scope.ServiceProvider, last, now, stoppingToken);
-                // After a failure, the next run counts the time of this run too.
-                last = now;
+                await RecordAsync(scope.ServiceProvider, time.GetUtcNow(), stoppingToken);
             }
             catch (Exception e) when (e is not OperationCanceledException)
             {
@@ -44,12 +40,10 @@ internal sealed partial class MetricsMonitor(
         }
     }
 
-    /// <summary>Counts the batches that ended in (<paramref name="after"/>, <paramref
-    /// name="now"/>], and sets the active batches and the state of the pin workflows at <paramref
+    /// <summary>Sets the production and the state of the pin workflows at <paramref
     /// name="now"/>.</summary>
     internal async Task RecordAsync(
         IServiceProvider services,
-        DateTimeOffset after,
         DateTimeOffset now,
         CancellationToken cancellationToken
     )
@@ -57,52 +51,41 @@ internal sealed partial class MetricsMonitor(
         var war = await services.GetRequiredService<WarRegistry>().CurrentAsync(cancellationToken);
         if (war is null)
         {
-            metrics.SetActiveBatches([]);
+            metrics.SetProduction([], []);
             metrics.SetPinState(PinState.Empty);
             return;
         }
 
         var db = services.GetRequiredService<CustosDbContext>();
-        await RecordProductionAsync(db, war, after, now, cancellationToken);
+        await RecordProductionAsync(db, war, now, cancellationToken);
         metrics.SetPinState(await ReadPinStateAsync(db, war.WarId, cancellationToken));
     }
 
     private async Task RecordProductionAsync(
         CustosDbContext db,
         War war,
-        DateTimeOffset after,
         DateTimeOffset now,
         CancellationToken cancellationToken
     )
     {
         var batches = db.FactoryBatches.AsNoTracking().Where(o => o.WarId == war.WarId);
-        var finished = await batches
-            .Where(o => o.FinishedAt > after && o.FinishedAt <= now)
+        var totals = await batches
+            .Where(o => o.StartedAt <= now)
             .GroupBy(o => new
             {
                 o.GuildId,
                 o.Category,
                 o.CodeName,
             })
-            .Select(g => new
-            {
+            .Select(g => new ProductionCrates(
                 g.Key.GuildId,
+                war.WarNumber,
                 g.Key.Category,
                 g.Key.CodeName,
-                Crates = g.Sum(o => (long)o.Crates),
-            })
+                g.Sum(o => (long)o.Crates),
+                g.Sum(o => o.FinishedAt <= now ? (long)o.Crates : 0)
+            ))
             .ToListAsync(cancellationToken);
-        foreach (var f in finished)
-        {
-            metrics.ProductionCrate(
-                f.GuildId,
-                war.WarNumber,
-                f.Category,
-                f.CodeName,
-                ProductionStage.Finished,
-                f.Crates
-            );
-        }
 
         var active = await batches
             .Where(o => o.StartedAt <= now && o.FinishedAt > now)
@@ -118,7 +101,7 @@ internal sealed partial class MetricsMonitor(
             .GroupBy(o => new { o.GuildId, o.Category })
             .Select(g => new ActiveBatches(g.Key.GuildId, g.Key.Category, g.Count()))
             .ToListAsync(cancellationToken);
-        metrics.SetActiveBatches(active);
+        metrics.SetProduction(totals, active);
     }
 
     /// <summary>The current state of the pin workflows in the war, with the last state that an
@@ -172,7 +155,10 @@ internal sealed partial class MetricsMonitor(
             .ToListAsync(cancellationToken);
         var entries = await db
             .StockpileEntries.AsNoTracking()
-            .Where(e => e.WarId == warId)
+            // A stockpile is in a gauge only with a quantity above 0 of its category.
+            .Where(e =>
+                e.WarId == warId && e.Category != StockpileReader.LooseItems && e.Quantity > 0
+            )
             .Join(
                 db.Stockpiles,
                 e => new
