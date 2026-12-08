@@ -1,6 +1,8 @@
 using System.Text.Json.Nodes;
+using Custos.Server.Catalog;
 using Custos.Server.Events;
 using Custos.Server.MapData;
+using Custos.Server.Mcp;
 using Custos.Server.Storage;
 using Custos.Server.Telemetry;
 using Microsoft.EntityFrameworkCore;
@@ -22,13 +24,27 @@ internal sealed record FactoryContent(
 /// crate.</param>
 internal sealed record FactoryEntry(int Category, int Seconds, IReadOnlyList<int> Items);
 
-/// <summary>The section <c>factory</c> in <c>find_structures</c>.</summary>
+/// <summary>The section <c>factory</c> in <c>find_structures</c>. <c>Mine</c> holds the active
+/// orders of the caller, or is <c>null</c>.</summary>
 internal sealed record FactorySection(
     string? Version,
     int Orders,
     IReadOnlyList<FactoryCategory> Categories,
-    DateTimeOffset ObservedAt
+    DateTimeOffset ObservedAt,
+    IReadOnlyList<FactoryOrderSection>? Mine
 );
+
+/// <summary>An active order of the caller.</summary>
+internal sealed record FactoryOrderSection(
+    string Category,
+    IReadOnlyList<FactoryOrderItem> Items,
+    DateTimeOffset StartedAt,
+    DateTimeOffset EstimatedFinishAt
+);
+
+/// <summary>An item of an order. The code name and the name are <c>null</c> when the version does
+/// not know the item.</summary>
+internal sealed record FactoryOrderItem(string? CodeName, string? Name, int Crates);
 
 /// <summary>The queue of one category. <see cref="Free"/> is <c>null</c> without a
 /// version.</summary>
@@ -72,6 +88,9 @@ internal sealed record FactoryFreeData(
 internal sealed class FactoryWorkflow(
     CustosDbContext db,
     ServerMetrics metrics,
+    GameCatalog catalog,
+    TimeProvider time,
+    McpCallContext? call = null,
     EventAudience? audience = null,
     EventPublisher? publisher = null
 ) : PinWorkflow<FactoryContent>
@@ -89,7 +108,9 @@ internal sealed class FactoryWorkflow(
     public override PinSection Section { get; } =
         new(
             "orders is the count of orders in the queues, and free the free places in the queue "
-                + "of a category.",
+                + "of a category. mine gives the active orders of the caller, with the crates of "
+                + "each item. estimated_finish_at comes from the first sighting of the order: the "
+                + "pin shows at most 18 hours left, so a longer order ends later.",
             "factories and mass production factories (mpf)"
         );
 
@@ -340,18 +361,72 @@ internal sealed class FactoryWorkflow(
                 f.WarId == warId && guilds.Contains(f.GuildId) && ids.Contains(f.StructureId)
             )
             .ToListAsync(cancellationToken);
+        var mine = await MineAsync(warId, guilds, ids, cancellationToken);
 
         return rows.Where(f => keys.Contains((f.GuildId, f.StructureId)))
-            .ToDictionary(f => f.StructureId, object (f) => ToSection(f));
+            .ToDictionary(
+                f => f.StructureId,
+                object (f) => ToSection(f, mine.GetValueOrDefault((f.GuildId, f.StructureId)))
+            );
+    }
+
+    /// <summary>The orders of the caller that are active by their estimate, by guild and
+    /// structure. Empty without a caller.</summary>
+    private async Task<
+        Dictionary<(long GuildId, Guid StructureId), List<FactoryOrderSection>>
+    > MineAsync(Guid warId, List<long> guilds, List<Guid> ids, CancellationToken cancellationToken)
+    {
+        if (call?.CallerId is not { } callerId)
+            return [];
+
+        var caller = (long)callerId;
+        var now = time.GetUtcNow();
+        var rows = await db
+            .FactoryOrders.AsNoTracking()
+            .Where(o =>
+                o.WarId == warId
+                && guilds.Contains(o.GuildId)
+                && ids.Contains(o.StructureId)
+                && o.DiscordUserId == caller
+                && o.FinishedAt > now
+            )
+            .ToListAsync(cancellationToken);
+
+        return rows.GroupBy(o => (o.GuildId, o.StructureId))
+            .ToDictionary(
+                g => g.Key,
+                g =>
+                    g.GroupBy(o => (o.Category, o.StartedAt))
+                        .OrderBy(o => o.Key.StartedAt)
+                        .Select(order => new FactoryOrderSection(
+                            order.Key.Category,
+                            [
+                                .. order
+                                    .OrderBy(o => o.Item)
+                                    .Select(o => new FactoryOrderItem(
+                                        o.CodeName,
+                                        o.CodeName is null ? null : catalog.DisplayName(o.CodeName),
+                                        o.Crates
+                                    )),
+                            ],
+                            order.Key.StartedAt,
+                            order.First().FinishedAt
+                        ))
+                        .ToList()
+            );
     }
 
     /// <summary>The categories in the version of the row, never in the newest version.</summary>
-    private static FactorySection ToSection(FactoryQueues row) =>
+    private static FactorySection ToSection(
+        FactoryQueues row,
+        IReadOnlyList<FactoryOrderSection>? mine
+    ) =>
         new(
             row.Version,
             row.Orders.Sum(o => o),
             Categories(FactoryVersions.Find(row.Version), row.Orders),
-            row.ObservedAt
+            row.ObservedAt,
+            mine
         );
 
     private static List<FactoryCategory> Categories(

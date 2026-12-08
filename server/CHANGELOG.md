@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Factories: the Server keeps the orders of the player who uploads the pin of a Factory or a Mass Production Factory, with the item, the crates, and an estimate of the end, in `structure_factory_orders` ([Factories](README.md#factories), [#289](https://github.com/atlashq-gg/custos/issues/289)).
+- Factories: `details.factory` of `find_structures` shows the active orders of the caller in `mine` ([Factories](README.md#factories), [#289](https://github.com/atlashq-gg/custos/issues/289)).
 
 ## 0.4.1
 

@@ -482,7 +482,7 @@ The factory workflow ([Pins/Factories/](Custos.Server/Pins/Factories/)) reads th
 - `Values` holds the count of orders in the queue of each category. A factory version gives the categories and the queue size. [FactoryVersions.cs](Custos.Server/Pins/Factories/FactoryVersions.cs) holds the versions, with their sources in the game files. The rules are as for the [tech versions](#tech). Without a version, the categories show as `category 1`, `category 2`, and so on, with no free places.
 - `structure_factory_queues` keeps the current queues, and `structure_factory_queue_changes` each change.
 - `FactoryEntries` holds the orders of the player who uploads (#289): the category, the seconds left, and the item of each crate. A factory version also gives the items of each category. `structure_factory_orders` keeps one row for each item of an order, with the player and an estimate of the end: the first sighting plus the seconds left. A later sighting of the same items with seconds left that did not go up is the same order, and does not change the estimate. Otherwise it is a new order.
-- In `find_structures`, `details.factory` holds `version`, `orders`, `categories` (each with `name`, `orders`, and `free`), and `observed_at`.
+- In `find_structures`, `details.factory` holds `version`, `orders`, `categories` (each with `name`, `orders`, and `free`), and `observed_at`. For the caller of the tool, `mine` holds the orders that are active by their estimate: `category`, `items` (each with `code_name`, `name`, and `crates`), `started_at`, and `estimated_finish_at`.
 
 ### Refineries
 
