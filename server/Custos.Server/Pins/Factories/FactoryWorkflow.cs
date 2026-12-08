@@ -193,7 +193,8 @@ internal sealed class FactoryWorkflow(
         if (version is null)
             metrics.UnknownVersion(Name);
         foreach (var entry in content.Entries)
-            ObserveOrder(context, version, entry);
+            if (ObserveOrder(context, version, entry) is { Count: > 0 } started)
+                await AddPointsAsync(context.Upload, started, cancellationToken);
 
         var hash = Observations.Hash($"{version?.Id}\n{string.Join(',', orders)}");
         var current = _current.GetValueOrDefault(structureId);
@@ -277,7 +278,11 @@ internal sealed class FactoryWorkflow(
     /// <see cref="FactoryOrder.LastSeconds"/> move. Else it is a new order, from this sighting. A
     /// sighting that is not newer than the last one changes nothing.
     /// </summary>
-    private void ObserveOrder(PinContext context, FactoryVersion? version, FactoryEntry entry)
+    private List<FactoryOrder> ObserveOrder(
+        PinContext context,
+        FactoryVersion? version,
+        FactoryEntry entry
+    )
     {
         var (upload, structureId, _, seenAt) = context;
         var category = FactoryVersion.CategoryName(version, entry.Category);
@@ -289,7 +294,7 @@ internal sealed class FactoryWorkflow(
         var key = (structureId, category);
         var last = _orders.GetValueOrDefault(key) ?? [];
         if (items.Count == 0 || (last.Count > 0 && seenAt <= last[0].LastSeenAt))
-            return;
+            return [];
 
         var same =
             last.Count > 0
@@ -302,7 +307,7 @@ internal sealed class FactoryWorkflow(
                 order.LastSeenAt = seenAt;
                 order.LastSeconds = entry.Seconds;
             }
-            return;
+            return [];
         }
 
         List<FactoryOrder> started =
@@ -328,6 +333,31 @@ internal sealed class FactoryWorkflow(
         ];
         db.FactoryOrders.AddRange(started);
         _orders[key] = started;
+        return started;
+    }
+
+    /// <summary>Adds the crates of a new order to the production board of the player, in total
+    /// and for its category. An upload without a Discord user ID gives no points.</summary>
+    private async Task AddPointsAsync(
+        Upload upload,
+        List<FactoryOrder> started,
+        CancellationToken cancellationToken
+    )
+    {
+        if (upload.DiscordUserId is not { } userId)
+            return;
+
+        var crates = started.Sum(o => o.Crates);
+        foreach (var category in (string?[])[null, started[0].Category])
+            await Leaderboard.AddPointsAsync(
+                db,
+                upload.GuildId,
+                userId,
+                Leaderboard.BoardKey(LeaderboardBoard.Production, category),
+                crates,
+                upload.ReceivedAt,
+                cancellationToken
+            );
     }
 
     public override Task PublishAsync(Upload upload, CancellationToken cancellationToken) =>

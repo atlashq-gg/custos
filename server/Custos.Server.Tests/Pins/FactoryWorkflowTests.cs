@@ -1,7 +1,9 @@
 using Custos.Server.Events;
 using Custos.Server.Pins.Factories;
+using Custos.Server.Storage;
 using Custos.Server.Tests.Infrastructure;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using static Custos.Server.Tests.Pins.WorkflowUploads;
 
 namespace Custos.Server.Tests.Pins;
@@ -354,6 +356,45 @@ public sealed class FactoryWorkflowTests
     }
 
     [Test]
+    public async Task A_new_order_gives_a_point_for_each_crate_on_the_production_board()
+    {
+        using var factory = Factory();
+        await UploadAsync(factory, Orders(T1, (0, 3600, Crates(7, 9)), (5, 600, Crates(26, 5))));
+        // The same order gives no points again.
+        await UploadAsync(factory, Orders(T2, (0, 0, Crates(7, 9))));
+
+        await using (var db = factory.CreateDb())
+        {
+            var points = await db
+                .MemberPoints.OrderBy(p => p.Board)
+                .Select(p => new { p.Board, p.Points })
+                .ToListAsync();
+            Assert.That(
+                points,
+                Is.EqualTo(
+                    new[]
+                    {
+                        new { Board = "production", Points = 14L },
+                        new { Board = "production/Small Arms", Points = 9L },
+                        new { Board = "production/Vehicles", Points = 5L },
+                    }
+                )
+            );
+        }
+
+        var all = await BoardAsync(factory, null);
+        var vehicles = await BoardAsync(factory, "Vehicles");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(all.Rows.Single().Points, Is.EqualTo(14));
+            Assert.That(all.Rows.Single().UserId, Is.EqualTo(User));
+            Assert.That(vehicles.Rows.Single().Points, Is.EqualTo(5));
+            Assert.That(vehicles.Rows.Single().TotalPoints, Is.EqualTo(5));
+            Assert.That(vehicles.Category, Is.EqualTo("Vehicles"));
+        }
+    }
+
+    [Test]
     public async Task An_item_that_the_version_does_not_know_has_no_code_name()
     {
         using var factory = Factory();
@@ -371,6 +412,23 @@ public sealed class FactoryWorkflowTests
 
     private static Pinned Pin(DateTimeOffset seen, byte[] values, string codeName = "Factory") =>
         new("OriginHex", 0.25f, 0.75f, codeName, seen, [], Values: values);
+
+    /// <summary>The production board of the current war.</summary>
+    private static async Task<Standings> BoardAsync(CustosFactory factory, string? category)
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        var result = await scope
+            .ServiceProvider.GetRequiredService<Leaderboard>()
+            .GetAsync(
+                Guild,
+                LeaderboardBoard.Production,
+                category,
+                LeaderboardPeriod.War,
+                User,
+                default
+            );
+        return result.Standings ?? throw new AssertionException(result.Refusal!);
+    }
 
     /// <summary>A Mass Production Factory with the orders of the player.</summary>
     private static Pinned Orders(

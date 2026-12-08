@@ -50,7 +50,7 @@
         {
           "name": "get_leaderboard",
           "title": "Get the leaderboard",
-          "description": "The members of the guild ranked by their points. A member gets points for activity: an upload gives one point for each stockpile that it updates. Each row has the rank, the Discord user ID, the name of the user, the points of the period, and the all-time points. Equal points share a rank. The top 10, and your own row in you when you are not in the top 10.",
+          "description": "The members of the guild ranked by their points on a board. uploads (default): an upload gives one point for each stockpile that it updates. production: one point for each crate of an order at a factory, when Custos first sees the order, and category limits the board to one production category. Each row has the rank, the Discord user ID, the name of the user, the points of the period, and the all-time points. Equal points share a rank. The top 10, and your own row in you when you are not in the top 10.",
           "read_only": true,
           "input_schema": {
             "type": "object",
@@ -63,6 +63,19 @@
                 "description": "war (default): the current war. week: the last 7 days of the current war. all: all wars.",
                 "type": "string",
                 "default": "war"
+              },
+              "board": {
+                "description": "uploads (default) or production.",
+                "type": "string",
+                "default": "uploads"
+              },
+              "category": {
+                "description": "Only with the board production: a category, for example Small Arms or Vehicles.",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
               }
             },
             "required": [

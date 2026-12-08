@@ -21,6 +21,8 @@ public sealed record LeaderboardEntry(
 /// <summary>The leaderboard in a tool result. <paramref name="You"/> is the row of the caller
 /// when it is not in <paramref name="Items"/>.</summary>
 public sealed record LeaderboardList(
+    string Board,
+    string? Category,
     string Period,
     int? War,
     IReadOnlyList<LeaderboardEntry> Items,
@@ -28,8 +30,8 @@ public sealed record LeaderboardList(
     int Total
 );
 
-/// <summary>The tool of the leaderboard (issue #152). It calls <see cref="Leaderboard"/>, which
-/// holds the rules.</summary>
+/// <summary>The tool of the leaderboards (issues #152 and #289). It calls <see
+/// cref="Leaderboard"/>, which holds the rules.</summary>
 [McpServerToolType]
 public sealed class LeaderboardTools(
     McpCallContext context,
@@ -45,11 +47,13 @@ public sealed class LeaderboardTools(
     )]
     [McpGuard(McpScope.Read, GuildAccess.Read)]
     [Description(
-        "The members of the guild ranked by their points. A member gets points for activity: an "
-            + "upload gives one point for each stockpile that it updates. Each row has the rank, "
-            + "the Discord user ID, the name of the user, the points of the period, and the "
-            + "all-time points. Equal points share a rank. The top 10, and your own row in you "
-            + "when you are not in the top 10."
+        "The members of the guild ranked by their points on a board. uploads (default): an upload "
+            + "gives one point for each stockpile that it updates. production: one point for each "
+            + "crate of an order at a factory, when Custos first sees the order, and category "
+            + "limits the board to one production category. Each row has the rank, the Discord "
+            + "user ID, the name of the user, the points of the period, and the all-time points. "
+            + "Equal points share a rank. The top 10, and your own row in you when you are not in "
+            + "the top 10."
     )]
     public Task<CallToolResult> GetLeaderboard(
         [Description("The ID of the Discord guild.")] string guild_id,
@@ -58,28 +62,41 @@ public sealed class LeaderboardTools(
                 + "wars."
         )]
             string period = "war",
+        [Description("uploads (default) or production.")] string board = "uploads",
+        [Description(
+            "Only with the board production: a category, for example Small Arms or Vehicles."
+        )]
+            string? category = null,
         CancellationToken cancellationToken = default
     ) => RunAsync("get_leaderboard", async () =>
         {
+            var source = ParseBoard(board);
+            var name = ParseCategory(source, category);
             var result = await leaderboard.GetAsync(
                 Context.GuildId!.Value,
+                source,
+                name,
                 ParsePeriod(period),
                 Context.CallerId,
                 cancellationToken
             );
-            var board = result.Standings ?? throw new McpException(result.Refusal!);
-            var rows = board.Caller is { } caller ? [.. board.Rows, caller] : board.Rows;
+            var standings = result.Standings ?? throw new McpException(result.Refusal!);
+            var rows = standings.Caller is { } caller
+                ? [.. standings.Rows, caller]
+                : standings.Rows;
             var names = await Members.GetAsync(
                 Context.GuildId!.Value,
                 rows.Select(r => r.UserId),
                 cancellationToken
             );
             return new LeaderboardList(
+                board.ToLowerInvariant(),
+                name,
                 period.ToLowerInvariant(),
-                board.WarNumber,
-                [.. board.Rows.Select(r => Entry(r, names))],
-                board.Caller is { } you ? Entry(you, names) : null,
-                board.Members
+                standings.WarNumber,
+                [.. standings.Rows.Select(r => Entry(r, names))],
+                standings.Caller is { } you ? Entry(you, names) : null,
+                standings.Members
             );
         });
 
@@ -91,6 +108,27 @@ public sealed class LeaderboardTools(
             "all" => LeaderboardPeriod.All,
             _ => throw new McpException("period must be war, week, or all."),
         };
+
+    private static LeaderboardBoard ParseBoard(string board) =>
+        board.ToLowerInvariant() switch
+        {
+            "uploads" => LeaderboardBoard.Uploads,
+            "production" => LeaderboardBoard.Production,
+            _ => throw new McpException("board must be uploads or production."),
+        };
+
+    /// <summary>The name of the category, or <c>null</c> without a category.</summary>
+    private static string? ParseCategory(LeaderboardBoard board, string? category)
+    {
+        if (string.IsNullOrWhiteSpace(category))
+            return null;
+        if (board != LeaderboardBoard.Production)
+            throw new McpException("category needs the board production.");
+        return Leaderboard.Category(category)
+            ?? throw new McpException(
+                $"category must be one of: {string.Join(", ", Leaderboard.Categories)}."
+            );
+    }
 
     private static LeaderboardEntry Entry(
         LeaderboardRow row,
