@@ -86,7 +86,7 @@
         {
           "name": "get_production",
           "title": "Get the production",
-          "description": "The crates that the members of the guild queued at the factories in the current war, from the batches in their uploads. One row for each item (default), category, or member, with the crates and the count of batches, and the totals. stage finished (default) counts the batches with an estimated end in the period and not after now. stage started counts the batches that Custos first saw in the period. Filters: items (code name, name, or alias), categories (for example Small Arms or Vehicles), from and to (ISO 8601 times; the default is from the start of the war to now).",
+          "description": "The crates that the members of the guild queued at the factories in the current war, from the batches in their uploads. One row for each item (default), category, or member, with the crates and the count of batches, and the totals. A member row has the Discord user ID and the name of the user. stage finished (default) counts the crates produced: the batches with an estimated end in the period and not after now. stage started counts the batches that Custos first saw in the period. Filters: items (code name, name, or alias, for example Argenti), categories (for example Small Arms or Vehicles), from and to (ISO 8601 times; the default is from the start of the war to now).",
           "read_only": true,
           "input_schema": {
             "type": "object",
@@ -852,7 +852,7 @@
       ]
     },
     {
-      "question": "Which members ordered the most crates at the factories today?",
+      "question": "Which members queued the most crates at the factories today?",
       "tools": [
         "custos_get_production"
       ]
@@ -861,6 +861,56 @@
       "question": "How many crates of grenades did the factories finish in the last 24 hours?",
       "tools": [
         "custos_get_production"
+      ]
+    },
+    {
+      "question": "How many crates of Argenti were produced in the last 24h?",
+      "tools": [
+        "custos_get_production"
+      ]
+    },
+    {
+      "question": "How many Bomastone grenade crates did we make this war?",
+      "tools": [
+        "custos_get_production"
+      ]
+    },
+    {
+      "question": "How many R-1 Haulers came out of the MPF since yesterday at 18:00?",
+      "tools": [
+        "custos_get_production"
+      ]
+    },
+    {
+      "question": "Which items did the factories produce the most of in the last 12 hours?",
+      "tools": [
+        "custos_get_production"
+      ]
+    },
+    {
+      "question": "How many crates of each production category did we finish today?",
+      "tools": [
+        "custos_get_production"
+      ]
+    },
+    {
+      "question": "How many crates were queued at the factories in the last 6 hours?",
+      "tools": [
+        "custos_get_production"
+      ]
+    },
+    {
+      "question": "How many crates did I queue at the factories this week?",
+      "tools": [
+        "custos_get_production",
+        "custos_get_leaderboard"
+      ]
+    },
+    {
+      "question": "Who produced the most Vehicles crates this war?",
+      "tools": [
+        "custos_get_production",
+        "custos_get_leaderboard"
       ]
     }
   ]
