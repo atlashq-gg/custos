@@ -43,7 +43,7 @@ public sealed partial class CustosCommands
             LeaderboardPeriod period = LeaderboardPeriod.War,
         [SlashCommandParameter(
             Name = "board",
-            Description = "Uploads: updated stockpiles. Production: crates of factory orders."
+            Description = "Uploads: updated stockpiles. Production: crates of factory batches."
         )]
             LeaderboardBoard board = LeaderboardBoard.Uploads,
         [SlashCommandParameter(

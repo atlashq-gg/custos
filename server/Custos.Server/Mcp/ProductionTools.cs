@@ -20,7 +20,7 @@ public sealed record ProductionEntry(
     string? UserId,
     string? UserName,
     long Crates,
-    int Orders
+    int Batches
 );
 
 /// <summary>The production in a tool result, with the totals of all rows.</summary>
@@ -34,7 +34,7 @@ public sealed record ProductionList(
     IReadOnlyDictionary<string, IReadOnlyList<string>>? MatchedItems,
     IReadOnlyList<ProductionEntry> Rows,
     long Crates,
-    int Orders
+    int Batches
 );
 
 /// <summary>The tool of the production at the factories (issue #289). It calls <see
@@ -55,11 +55,11 @@ public sealed class ProductionTools(
     )]
     [McpGuard(McpScope.Read, GuildAccess.Read)]
     [Description(
-        "The crates that the members of the guild ordered at the factories in the current war, "
-            + "from the orders in their uploads. One row for each item (default), category, or "
-            + "member, with the crates and the count of orders, and the totals. stage finished "
-            + "(default) counts the orders with an estimated end in the period and not after "
-            + "now. stage started counts the orders that Custos first saw in the period. Filters: "
+        "The crates that the members of the guild queued at the factories in the current war, "
+            + "from the batches in their uploads. One row for each item (default), category, or "
+            + "member, with the crates and the count of batches, and the totals. stage finished "
+            + "(default) counts the batches with an estimated end in the period and not after "
+            + "now. stage started counts the batches that Custos first saw in the period. Filters: "
             + "items (code name, name, or alias), categories (for example Small Arms or Vehicles), "
             + "from and to (ISO 8601 times; the default is from the start of the war to now)."
     )]
@@ -109,7 +109,7 @@ public sealed class ProductionTools(
                 query.Items.Count > 0 ? report.MatchedItems : null,
                 [.. report.Rows.Select(r => Entry(r, users))],
                 report.Crates,
-                report.Orders
+                report.Batches
             );
         });
 
@@ -121,7 +121,7 @@ public sealed class ProductionTools(
             row.DiscordUserId?.ToString(CultureInfo.InvariantCulture),
             row.DiscordUserId is { } user ? users?[(ulong)user] : null,
             row.Crates,
-            row.Orders
+            row.Batches
         );
 
     private static ProductionStage ParseStage(string stage) =>

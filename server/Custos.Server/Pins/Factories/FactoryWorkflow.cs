@@ -9,14 +9,14 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Custos.Server.Pins.Factories;
 
-/// <summary>The count of orders in the queue of each category, in the order of <c>Values</c>,
-/// and the orders of the player who uploads.</summary>
+/// <summary>The count of batches in the queue of each category, in the order of <c>Values</c>,
+/// and the batches of the player who uploads.</summary>
 internal sealed record FactoryContent(
-    IReadOnlyList<short> Orders,
+    IReadOnlyList<short> Batches,
     IReadOnlyList<FactoryEntry> Entries
 );
 
-/// <summary>An order of the player who uploads (<c>FactoryEntries</c>).</summary>
+/// <summary>A batch of the player who uploads (<c>FactoryEntries</c>).</summary>
 /// <param name="Category"><c>QueueIndex</c>: the position of the category in
 /// <c>Values</c>.</param>
 /// <param name="Seconds"><c>Duration</c>: the seconds left, at most 64800.</param>
@@ -25,36 +25,36 @@ internal sealed record FactoryContent(
 internal sealed record FactoryEntry(int Category, int Seconds, IReadOnlyList<int> Items);
 
 /// <summary>The section <c>factory</c> in <c>find_structures</c>. <c>Mine</c> holds the active
-/// orders of the caller, or is <c>null</c>.</summary>
+/// batches of the caller, or is <c>null</c>.</summary>
 internal sealed record FactorySection(
     string? Version,
-    int Orders,
+    int Batches,
     IReadOnlyList<FactoryCategory> Categories,
     DateTimeOffset ObservedAt,
-    IReadOnlyList<FactoryOrderSection>? Mine
+    IReadOnlyList<FactoryBatchSection>? Mine
 );
 
-/// <summary>An active order of the caller.</summary>
-internal sealed record FactoryOrderSection(
+/// <summary>An active batch of the caller.</summary>
+internal sealed record FactoryBatchSection(
     string Category,
-    IReadOnlyList<FactoryOrderItem> Items,
+    IReadOnlyList<FactoryBatchItem> Items,
     DateTimeOffset StartedAt,
     DateTimeOffset EstimatedFinishAt
 );
 
-/// <summary>An item of an order. The code name and the name are <c>null</c> when the version does
+/// <summary>An item of a batch. The code name and the name are <c>null</c> when the version does
 /// not know the item.</summary>
-internal sealed record FactoryOrderItem(string? CodeName, string? Name, int Crates);
+internal sealed record FactoryBatchItem(string? CodeName, string? Name, int Crates);
 
 /// <summary>The queue of one category. <see cref="Free"/> is <c>null</c> without a
 /// version.</summary>
-internal sealed record FactoryCategory(string Name, int Orders, int? Free);
+internal sealed record FactoryCategory(string Name, int Batches, int? Free);
 
 /// <summary>A sighting of the queues of a Mass Production Factory that gives an event.</summary>
 internal sealed record FactoryFree(
     Guid StructureId,
     FactoryVersion Version,
-    IReadOnlyList<short> Orders,
+    IReadOnlyList<short> Batches,
     DateTimeOffset ObservedAt
 );
 
@@ -74,15 +74,15 @@ internal sealed record FactoryFreeData(
 
 /// <summary>
 /// The production queues of a Factory or a Mass Production Factory (issue #218): the count of
-/// orders in the queue of each category, in <c>Values</c>. It keeps the current queues and one
+/// batches in the queue of each category, in <c>Values</c>. It keeps the current queues and one
 /// history row for each change, with the version of the factory (<see cref="FactoryVersions"/>).
 /// Thus the history gives the use of a factory over time. When the server has a broker, it
 /// publishes <see cref="FreeType"/> for each Mass Production Factory with a known version in each
 /// upload that is not stale, also the first sighting and an unchanged state (issue #261).
 /// <para>
-/// The pin also shows the orders of the player who uploads (issue #289). A player has one order
-/// in a category at a factory. The workflow keeps one row for each item of an order (<see
-/// cref="FactoryOrder"/>), with an estimate of the end from the first sighting.
+/// The pin also shows the batches of the player who uploads (issue #289). A player has one batch
+/// in a category at a factory. The workflow keeps one row for each item of a batch (<see
+/// cref="FactoryBatch"/>), with an estimate of the end from the first sighting.
 /// </para>
 /// </summary>
 internal sealed class FactoryWorkflow(
@@ -99,19 +99,19 @@ internal sealed class FactoryWorkflow(
     public const string MassProduction = "MassProduction";
 
     private readonly List<FactoryFree> _free = [];
-    private readonly List<FactoryOrder> _started = [];
+    private readonly List<FactoryBatch> _started = [];
     private Dictionary<Guid, FactoryQueues> _current = [];
-    private Dictionary<(Guid StructureId, string Category), List<FactoryOrder>> _orders = [];
+    private Dictionary<(Guid StructureId, string Category), List<FactoryBatch>> _batches = [];
     private int _war;
 
     public override string Name => "factory";
 
     public override PinSection Section { get; } =
         new(
-            "orders is the count of orders in the queues, and free the free places in the queue "
-                + "of a category. mine gives the active orders of the caller, with the crates of "
-                + "each item. estimated_finish_at comes from the first sighting of the order: the "
-                + "pin shows at most 18 hours left, so a longer order ends later.",
+            "batches is the count of batches in the queues, and free the free places in the queue "
+                + "of a category. mine gives the active batches of the caller, with the crates of "
+                + "each item. estimated_finish_at comes from the first sighting of the batch: the "
+                + "pin shows at most 18 hours left, so a longer batch ends later.",
             "factories and mass production factories (mpf)"
         );
 
@@ -120,11 +120,11 @@ internal sealed class FactoryWorkflow(
     public override IReadOnlyCollection<string> ClaimedMembers => ["FactoryEntries"];
 
     public override IReadOnlyList<Type> HistoryEntities =>
-        [typeof(FactoryQueuesChange), typeof(FactoryOrder)];
+        [typeof(FactoryQueuesChange), typeof(FactoryBatch)];
 
     public override FactoryContent? Read(PinnedItem item) =>
-        PinJson.Values(item.Details) is { } orders
-            ? new FactoryContent(orders, Entries(item.Details))
+        PinJson.Values(item.Details) is { } batches
+            ? new FactoryContent(batches, Entries(item.Details))
             : null;
 
     private static List<FactoryEntry> Entries(JsonObject details) =>
@@ -165,9 +165,9 @@ internal sealed class FactoryWorkflow(
                 && structureIds.Contains(f.StructureId)
             )
             .ToDictionaryAsync(f => f.StructureId, cancellationToken);
-        _orders = (
+        _batches = (
             await db
-                .FactoryOrders.Where(o =>
+                .FactoryBatches.Where(o =>
                     o.GuildId == upload.GuildId
                     && o.WarId == upload.WarId
                     && o.UserId == upload.UserId
@@ -189,19 +189,19 @@ internal sealed class FactoryWorkflow(
     )
     {
         var (upload, structureId, item, seenAt) = context;
-        var orders = content.Orders.ToArray();
-        var version = FactoryVersions.Select(item.CodeName, orders.Length, _war);
+        var batches = content.Batches.ToArray();
+        var version = FactoryVersions.Select(item.CodeName, batches.Length, _war);
         if (version is null)
             metrics.UnknownVersion(Name);
         foreach (var entry in content.Entries)
         {
-            if (ObserveOrder(context, version, entry) is not { Count: > 0 } started)
+            if (ObserveBatch(context, version, entry) is not { Count: > 0 } started)
                 continue;
             _started.AddRange(started);
             await AddPointsAsync(context.Upload, started, cancellationToken);
         }
 
-        var hash = Observations.Hash($"{version?.Id}\n{string.Join(',', orders)}");
+        var hash = Observations.Hash($"{version?.Id}\n{string.Join(',', batches)}");
         var current = _current.GetValueOrDefault(structureId);
         var observation = Observations.Compare(
             current?.LastSeenAt,
@@ -216,7 +216,7 @@ internal sealed class FactoryWorkflow(
             && item.CodeName == MassProduction
             && version is not null
         )
-            _free.Add(new FactoryFree(structureId, version, orders, seenAt));
+            _free.Add(new FactoryFree(structureId, version, batches, seenAt));
 
         switch (observation)
         {
@@ -247,7 +247,7 @@ internal sealed class FactoryWorkflow(
                     WarId = upload.WarId,
                     StructureId = structureId,
                     Version = version?.Id,
-                    Orders = orders,
+                    Batches = batches,
                     ObservedAt = seenAt,
                     LastSeenAt = seenAt,
                     ContentHash = hash,
@@ -257,7 +257,7 @@ internal sealed class FactoryWorkflow(
         else
         {
             current.Version = version?.Id;
-            current.Orders = orders;
+            current.Batches = batches;
             current.ObservedAt = current.LastSeenAt = seenAt;
             current.ContentHash = hash;
         }
@@ -272,18 +272,18 @@ internal sealed class FactoryWorkflow(
                 LastSeenAt = seenAt,
                 UploadId = upload.UploadId,
                 Version = version?.Id,
-                Orders = orders,
+                Batches = batches,
             }
         );
     }
 
     /// <summary>
-    /// Observes an order of the player who uploads. The same items with seconds left that did not
-    /// go up are the order of the last sighting: only <see cref="FactoryOrder.LastSeenAt"/> and
-    /// <see cref="FactoryOrder.LastSeconds"/> move. Else it is a new order, from this sighting. A
+    /// Observes a batch of the player who uploads. The same items with seconds left that did not
+    /// go up are the batch of the last sighting: only <see cref="FactoryBatch.LastSeenAt"/> and
+    /// <see cref="FactoryBatch.LastSeconds"/> move. Else it is a new batch, from this sighting. A
     /// sighting that is not newer than the last one changes nothing.
     /// </summary>
-    private List<FactoryOrder> ObserveOrder(
+    private List<FactoryBatch> ObserveBatch(
         PinContext context,
         FactoryVersion? version,
         FactoryEntry entry
@@ -297,7 +297,7 @@ internal sealed class FactoryWorkflow(
             .OrderBy(i => i.Item)
             .ToList();
         var key = (structureId, category);
-        var last = _orders.GetValueOrDefault(key) ?? [];
+        var last = _batches.GetValueOrDefault(key) ?? [];
         if (items.Count == 0 || (last.Count > 0 && seenAt <= last[0].LastSeenAt))
             return [];
 
@@ -307,17 +307,17 @@ internal sealed class FactoryWorkflow(
             && last.OrderBy(o => o.Item).Select(o => (o.Item, o.Crates)).SequenceEqual(items);
         if (same)
         {
-            foreach (var order in last)
+            foreach (var batch in last)
             {
-                order.LastSeenAt = seenAt;
-                order.LastSeconds = entry.Seconds;
+                batch.LastSeenAt = seenAt;
+                batch.LastSeconds = entry.Seconds;
             }
             return [];
         }
 
-        List<FactoryOrder> started =
+        List<FactoryBatch> started =
         [
-            .. items.Select(i => new FactoryOrder
+            .. items.Select(i => new FactoryBatch
             {
                 GuildId = upload.GuildId,
                 WarId = upload.WarId,
@@ -336,16 +336,16 @@ internal sealed class FactoryWorkflow(
                 UploadId = upload.UploadId,
             }),
         ];
-        db.FactoryOrders.AddRange(started);
-        _orders[key] = started;
+        db.FactoryBatches.AddRange(started);
+        _batches[key] = started;
         return started;
     }
 
-    /// <summary>Adds the crates of a new order to the production board of the player, in total
+    /// <summary>Adds the crates of a new batch to the production board of the player, in total
     /// and for its category. An upload without a Discord user ID gives no points.</summary>
     private async Task AddPointsAsync(
         Upload upload,
-        List<FactoryOrder> started,
+        List<FactoryBatch> started,
         CancellationToken cancellationToken
     )
     {
@@ -365,19 +365,19 @@ internal sealed class FactoryWorkflow(
             );
     }
 
-    /// <summary>Counts the crates of the new orders, after the commit, and publishes the free
+    /// <summary>Counts the crates of the new batches, after the commit, and publishes the free
     /// places.</summary>
     public override Task PublishAsync(Upload upload, CancellationToken cancellationToken)
     {
-        foreach (var order in _started)
+        foreach (var batch in _started)
         {
             metrics.ProductionCrate(
-                order.GuildId,
+                batch.GuildId,
                 _war,
-                order.Category,
-                order.CodeName,
+                batch.Category,
+                batch.CodeName,
                 ProductionStage.Started,
-                order.Crates
+                batch.Crates
             );
         }
 
@@ -421,10 +421,10 @@ internal sealed class FactoryWorkflow(
             );
     }
 
-    /// <summary>The orders of the caller that are active by their estimate, by guild and
+    /// <summary>The batches of the caller that are active by their estimate, by guild and
     /// structure. Empty without a caller.</summary>
     private async Task<
-        Dictionary<(long GuildId, Guid StructureId), List<FactoryOrderSection>>
+        Dictionary<(long GuildId, Guid StructureId), List<FactoryBatchSection>>
     > MineAsync(Guid warId, List<long> guilds, List<Guid> ids, CancellationToken cancellationToken)
     {
         if (call?.CallerId is not { } callerId)
@@ -433,7 +433,7 @@ internal sealed class FactoryWorkflow(
         var caller = (long)callerId;
         var now = time.GetUtcNow();
         var rows = await db
-            .FactoryOrders.AsNoTracking()
+            .FactoryBatches.AsNoTracking()
             .Where(o =>
                 o.WarId == warId
                 && guilds.Contains(o.GuildId)
@@ -449,19 +449,19 @@ internal sealed class FactoryWorkflow(
                 g =>
                     g.GroupBy(o => (o.Category, o.StartedAt))
                         .OrderBy(o => o.Key.StartedAt)
-                        .Select(order => new FactoryOrderSection(
-                            order.Key.Category,
+                        .Select(batch => new FactoryBatchSection(
+                            batch.Key.Category,
                             [
-                                .. order
+                                .. batch
                                     .OrderBy(o => o.Item)
-                                    .Select(o => new FactoryOrderItem(
+                                    .Select(o => new FactoryBatchItem(
                                         o.CodeName,
                                         o.CodeName is null ? null : catalog.DisplayName(o.CodeName),
                                         o.Crates
                                     )),
                             ],
-                            order.Key.StartedAt,
-                            order.First().FinishedAt
+                            batch.Key.StartedAt,
+                            batch.First().FinishedAt
                         ))
                         .ToList()
             );
@@ -470,22 +470,22 @@ internal sealed class FactoryWorkflow(
     /// <summary>The categories in the version of the row, never in the newest version.</summary>
     private static FactorySection ToSection(
         FactoryQueues row,
-        IReadOnlyList<FactoryOrderSection>? mine
+        IReadOnlyList<FactoryBatchSection>? mine
     ) =>
         new(
             row.Version,
-            row.Orders.Sum(o => o),
-            Categories(FactoryVersions.Find(row.Version), row.Orders),
+            row.Batches.Sum(o => o),
+            Categories(FactoryVersions.Find(row.Version), row.Batches),
             row.ObservedAt,
             mine
         );
 
     private static List<FactoryCategory> Categories(
         FactoryVersion? version,
-        IReadOnlyList<short> orders
+        IReadOnlyList<short> batches
     ) =>
         [
-            .. orders.Select(
+            .. batches.Select(
                 (count, i) =>
                     new FactoryCategory(
                         FactoryVersion.CategoryName(version, i),
@@ -498,7 +498,7 @@ internal sealed class FactoryWorkflow(
     private void Publish(Upload upload, Audience found, EventReader reader, FactoryFree free)
     {
         var label = found.Label(reader, free.StructureId);
-        var categories = Categories(free.Version, free.Orders);
+        var categories = Categories(free.Version, free.Batches);
         var open = categories.Where(c => c.Free > 0).Select(c => $"{c.Name} {c.Free}").ToList();
         var text = open.Count == 0 ? "no free places" : $"free places: {string.Join(", ", open)}";
         publisher!.Publish(

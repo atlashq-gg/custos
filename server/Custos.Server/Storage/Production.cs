@@ -3,13 +3,13 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Custos.Server.Storage;
 
-/// <summary>The time of an order that a production query counts.</summary>
+/// <summary>The time of a batch that a production query counts.</summary>
 public enum ProductionStage
 {
-    /// <summary>The estimate of the end (<see cref="FactoryOrder.FinishedAt"/>).</summary>
+    /// <summary>The estimate of the end (<see cref="FactoryBatch.FinishedAt"/>).</summary>
     Finished,
 
-    /// <summary>The first sighting (<see cref="FactoryOrder.StartedAt"/>).</summary>
+    /// <summary>The first sighting (<see cref="FactoryBatch.StartedAt"/>).</summary>
     Started,
 }
 
@@ -44,7 +44,7 @@ public sealed record ProductionRow(
     short? Item,
     long? DiscordUserId,
     long Crates,
-    int Orders
+    int Batches
 );
 
 /// <summary>The groups of a production query, with the totals. <paramref name="MatchedItems"/>
@@ -56,14 +56,14 @@ public sealed record ProductionReport(
     IReadOnlyDictionary<string, IReadOnlyList<string>> MatchedItems,
     IReadOnlyList<ProductionRow> Rows,
     long Crates,
-    int Orders
+    int Batches
 );
 
 /// <summary>
-/// The production of a guild in the current war (issue #289): the crates of the factory orders
-/// (<see cref="FactoryOrder"/>) in a period, by item, category, or member. An order is the items
-/// of one player in one category at one factory with one first sighting. The end of an order is
-/// an estimate, so an order counts as finished only when the estimate is not after now.
+/// The production of a guild in the current war (issue #289): the crates of the factory batches
+/// (<see cref="FactoryBatch"/>) in a period, by item, category, or member. A batch is the items
+/// of one player in one category at one factory with one first sighting. The end of a batch is
+/// an estimate, so a batch counts as finished only when the estimate is not after now.
 /// </summary>
 public sealed class Production(
     CustosDbContext db,
@@ -87,18 +87,18 @@ public sealed class Production(
         var to = query.To is { } end && end < now ? end : now;
         var id = (long)guildId;
         var categories = query.Categories.ToArray();
-        var orders = db
-            .FactoryOrders.AsNoTracking()
+        var batches = db
+            .FactoryBatches.AsNoTracking()
             .Where(o =>
                 o.GuildId == id
                 && o.WarId == war.WarId
                 && (categories.Length == 0 || categories.Contains(o.Category))
             );
-        orders =
+        batches =
             query.Stage == ProductionStage.Started
-                ? orders.Where(o => o.StartedAt >= from && o.StartedAt <= to)
-                : orders.Where(o => o.FinishedAt >= from && o.FinishedAt <= to);
-        var rows = await orders.ToListAsync(cancellationToken);
+                ? batches.Where(o => o.StartedAt >= from && o.StartedAt <= to)
+                : batches.Where(o => o.FinishedAt >= from && o.FinishedAt <= to);
+        var rows = await batches.ToListAsync(cancellationToken);
 
         var matched = new Dictionary<string, IReadOnlyList<string>>();
         if (query.Items.Count > 0)
@@ -147,7 +147,7 @@ public sealed class Production(
                         g.Key.Item,
                         g.Key.DiscordUserId,
                         g.Sum(o => (long)o.Crates),
-                        CountOrders(g)
+                        CountBatches(g)
                     ))
                     .OrderByDescending(r => r.Crates)
                     .ThenBy(r => r.Category, StringComparer.Ordinal)
@@ -156,11 +156,11 @@ public sealed class Production(
                     .ThenBy(r => r.DiscordUserId),
             ],
             rows.Sum(o => (long)o.Crates),
-            CountOrders(rows)
+            CountBatches(rows)
         );
     }
 
-    private static int CountOrders(IEnumerable<FactoryOrder> rows) =>
+    private static int CountBatches(IEnumerable<FactoryBatch> rows) =>
         rows.Select(o => (o.StructureId, o.UserId, o.Category, o.StartedAt)).Distinct().Count();
 
     private sealed record Key(string? Category, string? CodeName, short? Item, long? DiscordUserId);

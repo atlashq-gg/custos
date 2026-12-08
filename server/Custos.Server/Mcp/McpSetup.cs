@@ -37,7 +37,7 @@ internal static partial class McpSetup
         + "for an item, and named templates of targets, with the history of each change. "
         + "A leaderboard ranks the Discord members of a guild by the points of their activity, "
         + "such as the stockpiles that their uploads update. Custos also counts the crates "
-        + "that the members order at the factories, by item, category, and member. Custos does "
+        + "that the members queue at the factories, by item, category, and member. Custos does "
         + "not hold player profiles, crews, tasks, requests, or plans. It does not know the "
         + "war map or the front lines.";
 
