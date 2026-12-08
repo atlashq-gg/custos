@@ -20,7 +20,15 @@ public sealed record SearchApplied(
 
 /// <summary>An item, vehicle, or structure type, with the number in a crate and in a pallet when
 /// the catalog has them.</summary>
-public sealed record ItemName(string CodeName, string DisplayName, int? CrateSize, int? PalletSize);
+public sealed record ItemName(string CodeName, string DisplayName, int? CrateSize, int? PalletSize)
+{
+    /// <summary>The item with the names and sizes of the catalog.</summary>
+    public static ItemName From(GameCatalog catalog, string codeName)
+    {
+        var entry = catalog.Find(codeName);
+        return new(codeName, catalog.DisplayName(codeName), entry?.CrateSize, entry?.PalletSize);
+    }
+}
 
 public sealed record StructureRef(
     string StructureId,
@@ -354,11 +362,7 @@ public sealed class SearchTools(
         return legend.Count == 0 ? null : legend;
     }
 
-    private ItemName Name(string codeName)
-    {
-        var entry = catalog.Find(codeName);
-        return new(codeName, catalog.DisplayName(codeName), entry?.CrateSize, entry?.PalletSize);
-    }
+    private ItemName Name(string codeName) => ItemName.From(catalog, codeName);
 
     private StructureRef Ref(StructureRecord structure) =>
         new(
