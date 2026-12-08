@@ -1,7 +1,7 @@
 namespace Custos.Server.Pins.Factories;
 
 /// <summary>A production category (<c>EFactoryQueueType</c>): its name, and the code names of its
-/// items. An order names each crate by its position in <paramref name="Items"/>.</summary>
+/// items. A batch names each crate by its position in <paramref name="Items"/>.</summary>
 internal sealed record FactoryQueueType(string Name, IReadOnlyList<string> Items);
 
 /// <summary>One version of the production queues of a factory: the order of the categories in
@@ -10,7 +10,7 @@ internal sealed record FactoryQueueType(string Name, IReadOnlyList<string> Items
 /// <param name="CodeNames">See <see cref="IPinVersion.CodeNames"/>.</param>
 /// <param name="FirstWar">See <see cref="IPinVersion.FirstWar"/>.</param>
 /// <param name="Categories">The categories, in the order of <c>Values</c>.</param>
-/// <param name="QueueSize">The maximum count of orders in the queue of one category.</param>
+/// <param name="QueueSize">The maximum count of batches in the queue of one category.</param>
 internal sealed record FactoryVersion(
     string Id,
     IReadOnlySet<string> CodeNames,

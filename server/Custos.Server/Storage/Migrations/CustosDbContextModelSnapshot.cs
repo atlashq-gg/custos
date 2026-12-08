@@ -111,7 +111,7 @@ namespace Custos.Server.Storage.Migrations
                     b.ToTable("structure_facility_changes", (string)null);
                 });
 
-            modelBuilder.Entity("Custos.Server.Storage.FactoryOrder", b =>
+            modelBuilder.Entity("Custos.Server.Storage.FactoryBatch", b =>
                 {
                     b.Property<long>("GuildId")
                         .HasColumnType("bigint")
@@ -174,9 +174,9 @@ namespace Custos.Server.Storage.Migrations
                         .HasColumnName("version");
 
                     b.HasKey("GuildId", "WarId", "StructureId", "UserId", "Category", "StartedAt", "Item")
-                        .HasName("pk_structure_factory_orders");
+                        .HasName("pk_structure_factory_batches");
 
-                    b.ToTable("structure_factory_orders", (string)null);
+                    b.ToTable("structure_factory_batches", (string)null);
                 });
 
             modelBuilder.Entity("Custos.Server.Storage.FactoryQueues", b =>
@@ -193,6 +193,11 @@ namespace Custos.Server.Storage.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("structure_id");
 
+                    b.PrimitiveCollection<short[]>("Batches")
+                        .IsRequired()
+                        .HasColumnType("smallint[]")
+                        .HasColumnName("batches");
+
                     b.Property<byte[]>("ContentHash")
                         .IsRequired()
                         .HasColumnType("bytea")
@@ -205,11 +210,6 @@ namespace Custos.Server.Storage.Migrations
                     b.Property<DateTimeOffset>("ObservedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("observed_at");
-
-                    b.PrimitiveCollection<short[]>("Orders")
-                        .IsRequired()
-                        .HasColumnType("smallint[]")
-                        .HasColumnName("orders");
 
                     b.Property<string>("Version")
                         .HasColumnType("text")
@@ -239,14 +239,14 @@ namespace Custos.Server.Storage.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("observed_at");
 
+                    b.PrimitiveCollection<short[]>("Batches")
+                        .IsRequired()
+                        .HasColumnType("smallint[]")
+                        .HasColumnName("batches");
+
                     b.Property<DateTimeOffset>("LastSeenAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("last_seen_at");
-
-                    b.PrimitiveCollection<short[]>("Orders")
-                        .IsRequired()
-                        .HasColumnType("smallint[]")
-                        .HasColumnName("orders");
 
                     b.Property<Guid>("UploadId")
                         .HasColumnType("uuid")

@@ -14,7 +14,7 @@ namespace Custos.Server.Tests.Infrastructure;
 /// <param name="DetailValues">The members <c>DetailValue</c> and <c>AltDetailValue</c> of the
 /// details, for example the filters and the range of a maintenance tunnel.</param>
 /// <param name="Refinery">The orders and the outputs of a refinery.</param>
-/// <param name="FactoryEntries">The orders of the player at a factory: the category, the seconds
+/// <param name="FactoryEntries">The batches of the player at a factory: the category, the seconds
 /// left, and the item of each crate.</param>
 internal sealed record Pinned(
     string Region,

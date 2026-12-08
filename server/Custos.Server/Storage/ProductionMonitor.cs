@@ -4,10 +4,10 @@ using Microsoft.EntityFrameworkCore;
 namespace Custos.Server.Storage;
 
 /// <summary>
-/// The metrics of the factory orders that need a clock (issue #289). Each minute, it counts the
-/// crates of the orders of the current war whose estimated end is after the last run and not
-/// after now, and replaces the snapshot of the active orders for the gauge. The first run is
-/// after one minute. A restart counts no orders of the time before it.
+/// The metrics of the factory batches that need a clock (issue #289). Each minute, it counts the
+/// crates of the batches of the current war whose estimated end is after the last run and not
+/// after now, and replaces the snapshot of the active batches for the gauge. The first run is
+/// after one minute. A restart counts no batches of the time before it.
 /// </summary>
 internal sealed partial class ProductionMonitor(
     IServiceScopeFactory scopes,
@@ -39,8 +39,8 @@ internal sealed partial class ProductionMonitor(
         }
     }
 
-    /// <summary>Counts the orders that ended in (<paramref name="after"/>, <paramref
-    /// name="now"/>], and sets the active orders at <paramref name="now"/>.</summary>
+    /// <summary>Counts the batches that ended in (<paramref name="after"/>, <paramref
+    /// name="now"/>], and sets the active batches at <paramref name="now"/>.</summary>
     internal async Task RecordAsync(
         IServiceProvider services,
         DateTimeOffset after,
@@ -51,15 +51,15 @@ internal sealed partial class ProductionMonitor(
         var war = await services.GetRequiredService<WarRegistry>().CurrentAsync(cancellationToken);
         if (war is null)
         {
-            metrics.SetActiveOrders([]);
+            metrics.SetActiveBatches([]);
             return;
         }
 
-        var orders = services
+        var batches = services
             .GetRequiredService<CustosDbContext>()
-            .FactoryOrders.AsNoTracking()
+            .FactoryBatches.AsNoTracking()
             .Where(o => o.WarId == war.WarId);
-        var finished = await orders
+        var finished = await batches
             .Where(o => o.FinishedAt > after && o.FinishedAt <= now)
             .GroupBy(o => new
             {
@@ -87,7 +87,7 @@ internal sealed partial class ProductionMonitor(
             );
         }
 
-        var active = await orders
+        var active = await batches
             .Where(o => o.StartedAt <= now && o.FinishedAt > now)
             .Select(o => new
             {
@@ -99,14 +99,14 @@ internal sealed partial class ProductionMonitor(
             })
             .Distinct()
             .GroupBy(o => new { o.GuildId, o.Category })
-            .Select(g => new ActiveOrders(g.Key.GuildId, g.Key.Category, g.Count()))
+            .Select(g => new ActiveBatches(g.Key.GuildId, g.Key.Category, g.Count()))
             .ToListAsync(cancellationToken);
-        metrics.SetActiveOrders(active);
+        metrics.SetActiveBatches(active);
     }
 
     [LoggerMessage(
         Level = LogLevel.Error,
-        Message = "The server could not record the metrics of the factory orders."
+        Message = "The server could not record the metrics of the factory batches."
     )]
     private static partial void LogRecordFailed(ILogger logger, Exception exception);
 }
