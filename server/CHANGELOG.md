@@ -2,7 +2,7 @@
 
 ## 0.5.0
 
-The production of the factories: the Server keeps the batches that the players queue at the factories, with a production leaderboard, the MCP tool `get_production`, and metrics.
+The production of the factories: the Server keeps the batches that the players queue at the factories, with a production leaderboard, the MCP tool `get_production`, and metrics. The pin workflows also have metrics.
 
 ### Upgrade
 
@@ -17,6 +17,7 @@ The production of the factories: the Server keeps the batches that the players q
 - Factories: the MCP tool `get_production` gives the crates of the factory batches in the current war, finished or started in a period, by item, category, or member. The card says that Custos counts the crates of the factory batches ([MCP endpoint](README.md#mcp-endpoint), [#289](https://github.com/atlashq-gg/custos/issues/289)).
 - Factories: the metrics `custos.production.crates` (the crates of the batches that start and that end, by guild, war, category, item, and stage) and `custos.production.batches.active` (the active batches, by guild and category) ([Telemetry and health](README.md#telemetry-and-health), [#289](https://github.com/atlashq-gg/custos/issues/289)).
 - Factories: the word for the queued crates is now batch, because orders are the requests of [#290](https://github.com/atlashq-gg/custos/issues/290). The count of the queue of each category is `batches` (before `orders`) in `details.factory` of `find_structures` and in the event `factory.queues.free`. The migration `ProductionTracking` renames the column `orders` of `structure_factory_queues` and `structure_factory_queue_changes` to `batches` ([Factories](README.md#factories)).
+- Pin workflows: the gauges `custos.stockpile.quantity` (each entry of each stockpile), `custos.tunnel.supplies`, `custos.tech.unlocked` (the structures with each unlocked tech item), and `custos.field.nodes`, from the current state each minute, and the histogram `custos.field.respawn.interval` (the time from the depletion of a field to its spawn). The job of the factory metrics also updates the gauges ([Telemetry and health](README.md#telemetry-and-health), [#298](https://github.com/atlashq-gg/custos/issues/298)).
 
 ## 0.4.1
 

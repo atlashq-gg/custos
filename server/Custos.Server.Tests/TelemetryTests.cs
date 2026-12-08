@@ -1,10 +1,12 @@
 using System.Diagnostics.Metrics;
+using Custos.Server.Pins.Tunnels;
 using Custos.Server.Storage;
 using Custos.Server.Telemetry;
 using Custos.Server.Tests.Infrastructure;
 using Custos.Server.Tests.Pins;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.Metrics.Testing;
@@ -103,7 +105,7 @@ public sealed class TelemetryTests
         crates.Clear();
 
         // At t1 + 30 minutes, the vehicles ended and the grenades are active.
-        var monitor = factory.Services.GetServices<IHostedService>().OfType<ProductionMonitor>();
+        var monitor = factory.Services.GetServices<IHostedService>().OfType<MetricsMonitor>();
         await using (var scope = factory.Services.CreateAsyncScope())
         {
             await monitor
@@ -131,6 +133,120 @@ public sealed class TelemetryTests
                 Is.EqualTo(WorkflowUploads.Guild.ToString())
             );
             Assert.That(gauge.Tags[ServerMetrics.CategoryTag], Is.EqualTo("Small Arms"));
+        }
+    }
+
+    [Test]
+    public async Task Gauges_show_the_state_of_the_pin_workflows()
+    {
+        var t1 = FakeWarApi.War142.StartedAt!.Value.AddDays(1);
+        using var factory = WorkflowUploads.Factory();
+        var meter = factory.Services.GetRequiredService<Meter>();
+        using var supplies = new MetricCollector<int>(meter, ServerMetrics.TunnelSupplies);
+        using var tech = new MetricCollector<int>(meter, ServerMetrics.TechUnlocked);
+        using var quantities = new MetricCollector<int>(meter, ServerMetrics.StockpileQuantity);
+        using var nodes = new MetricCollector<int>(meter, ServerMetrics.FieldNodes);
+        Pinned Pin(float x, string codeName) => new("OriginHex", x, x, codeName, t1, []);
+        await WorkflowUploads.UploadAsync(
+            factory,
+            Pin(0.1f, "MaintenanceTunnel") with
+            {
+                Public = [("Items", TunnelWorkflow.Supplies, 300)],
+                DetailValues = (-1, 10000),
+            }
+        );
+        await WorkflowUploads.UploadAsync(
+            factory,
+            Pin(0.2f, "FortBaseT1") with
+            {
+                Values = [100, 100, 50, 0, 0, 0, 0, 0, 0, 0, 0],
+            }
+        );
+        await WorkflowUploads.UploadAsync(
+            factory,
+            Pin(0.3f, "StorageFacility") with
+            {
+                Public = [("ItemCrates", "RifleC", 20)],
+                Reserves = [("Main", [("VehicleCrates", "TruckC", 3)])],
+            }
+        );
+        await WorkflowUploads.UploadAsync(
+            factory,
+            Pin(0.4f, "SalvageField") with
+            {
+                DetailValues = (5, 0),
+            }
+        );
+
+        var monitor = factory.Services.GetServices<IHostedService>().OfType<MetricsMonitor>();
+        Dictionary<string, string> labels;
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            await monitor.Single().RecordAsync(scope.ServiceProvider, t1, t1, default);
+            labels = await scope
+                .ServiceProvider.GetRequiredService<CustosDbContext>()
+                .Structures.ToDictionaryAsync(
+                    s => s.StructureId.ToString(),
+                    s => s.Label ?? s.GeneratedLabel ?? s.CodeName
+                );
+        }
+
+        // Each structure gauge names the guild, the structure, its label, and its type.
+        string Of(CollectedMeasurement<int> m, params string[] tags)
+        {
+            var structure = (string)m.Tags[ServerMetrics.StructureTag]!;
+            Assert.That(
+                m.Tags[ServerMetrics.GuildTag],
+                Is.EqualTo(WorkflowUploads.Guild.ToString())
+            );
+            Assert.That(m.Tags[ServerMetrics.LabelTag], Is.EqualTo(labels[structure]));
+            return string.Join(
+                ' ',
+                [m.Tags[ServerMetrics.StructureTypeTag], .. tags.Select(t => m.Tags[t]), m.Value]
+            );
+        }
+        List<string> Read(MetricCollector<int> collector, params string[] tags)
+        {
+            collector.RecordObservableInstruments();
+            return [.. collector.GetMeasurementSnapshot().Select(m => Of(m, tags))];
+        }
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Read(supplies), Is.EqualTo(new[] { "MaintenanceTunnel 300" }));
+            Assert.That(Read(nodes), Is.EqualTo(new[] { "SalvageField 5" }));
+            Assert.That(
+                Read(
+                    quantities,
+                    ServerMetrics.StockpileTag,
+                    ServerMetrics.CategoryTag,
+                    ServerMetrics.ItemTag
+                ),
+                Is.EquivalentTo(
+                    new[]
+                    {
+                        "MaintenanceTunnel public item MaintenanceSupplies 300",
+                        "StorageFacility public item_crate RifleC 20",
+                        "StorageFacility Main vehicle_crate TruckC 3",
+                    }
+                )
+            );
+            tech.RecordObservableInstruments();
+            Assert.That(
+                tech.GetMeasurementSnapshot()
+                    .Select(m =>
+                        $"{m.Tags[ServerMetrics.GuildTag]} "
+                        + $"{m.Tags[ServerMetrics.StructureTypeTag]} "
+                        + $"{m.Tags[ServerMetrics.TechTag]} {m.Value}"
+                    ),
+                Is.EquivalentTo(
+                    new[]
+                    {
+                        $"{WorkflowUploads.Guild} FortBaseT1 Provisional Garrison 1",
+                        $"{WorkflowUploads.Guild} FortBaseT1 Small Garrison 1",
+                    }
+                )
+            );
         }
     }
 

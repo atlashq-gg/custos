@@ -21,6 +21,11 @@ internal sealed class ServerMetrics
     public const string CacheLookups = "custos.cache.lookups";
     public const string ProductionCrates = "custos.production.crates";
     public const string ActiveBatches = "custos.production.batches.active";
+    public const string TunnelSupplies = "custos.tunnel.supplies";
+    public const string TechUnlocked = "custos.tech.unlocked";
+    public const string StockpileQuantity = "custos.stockpile.quantity";
+    public const string FieldNodes = "custos.field.nodes";
+    public const string FieldRespawnInterval = "custos.field.respawn.interval";
     public const string OutcomeTag = "outcome";
     public const string RouteTag = "route";
     public const string TypeTag = "type";
@@ -28,6 +33,29 @@ internal sealed class ServerMetrics
     public const string ResultTag = "result";
     public const string GuildTag = "guild";
     public const string CategoryTag = "category";
+    public const string StructureTag = "structure";
+    public const string LabelTag = "label";
+    public const string StructureTypeTag = "structure_type";
+    public const string StockpileTag = "stockpile";
+    public const string ItemTag = "item";
+    public const string TechTag = "tech";
+
+    /// <summary>The bucket limits of the respawn interval of a field in seconds: 5 minutes to 6
+    /// hours.</summary>
+    private static readonly double[] RespawnBuckets =
+    [
+        300,
+        600,
+        900,
+        1800,
+        2700,
+        3600,
+        5400,
+        7200,
+        10800,
+        14400,
+        21600,
+    ];
 
     private readonly Counter<long> _uploads;
     private readonly Histogram<double> _uploadParseDuration;
@@ -40,7 +68,9 @@ internal sealed class ServerMetrics
     private readonly Counter<long> _gatewayEvents;
     private readonly Counter<long> _cacheLookups;
     private readonly Counter<long> _productionCrates;
+    private readonly Histogram<double> _fieldRespawnInterval;
     private IReadOnlyList<ActiveBatches> _activeBatches = [];
+    private PinState _pinState = PinState.Empty;
 
     public ServerMetrics(Meter meter)
     {
@@ -116,7 +146,64 @@ internal sealed class ServerMetrics
             "The factory batches that have started and not ended (by the estimate), by guild and "
                 + "category."
         );
+        meter.CreateObservableGauge(
+            TunnelSupplies,
+            () =>
+                _pinState.Tunnels.Select(t => new Measurement<int>(t.Supplies, Tags(t.Structure))),
+            "{supply}",
+            "The Maintenance Supplies of each maintenance tunnel, by guild and structure."
+        );
+        meter.CreateObservableGauge(
+            TechUnlocked,
+            () =>
+                _pinState.Tech.Select(t => new Measurement<int>(
+                    t.Structures,
+                    new KeyValuePair<string, object?>(GuildTag, Guild(t.GuildId)),
+                    new KeyValuePair<string, object?>(StructureTypeTag, t.CodeName),
+                    new KeyValuePair<string, object?>(TechTag, t.Tech)
+                )),
+            "{structure}",
+            "The structures with a tech item unlocked, by guild, structure type, and tech item."
+        );
+        meter.CreateObservableGauge(
+            StockpileQuantity,
+            () =>
+                _pinState.Stockpiles.Select(s =>
+                {
+                    var tags = Tags(s.Structure);
+                    tags.Add(StockpileTag, s.Stockpile);
+                    tags.Add(CategoryTag, s.Category);
+                    tags.Add(ItemTag, s.Item);
+                    return new Measurement<int>(s.Quantity, tags);
+                }),
+            "{item}",
+            "The quantity of each entry of each stockpile, by guild, structure, stockpile, "
+                + "category, and item."
+        );
+        meter.CreateObservableGauge(
+            FieldNodes,
+            () => _pinState.Fields.Select(f => new Measurement<int>(f.Nodes, Tags(f.Structure))),
+            "{node}",
+            "The resource nodes that remain in each resource field, by guild and structure."
+        );
+        _fieldRespawnInterval = meter.CreateHistogram(
+            FieldRespawnInterval,
+            "s",
+            "The estimated interval from the depletion to the spawn of a resource field, by guild "
+                + "and structure type.",
+            advice: new InstrumentAdvice<double> { HistogramBucketBoundaries = RespawnBuckets }
+        );
     }
+
+    /// <summary>The tags of a structure: the guild, the ID, the label, and the type.</summary>
+    private static TagList Tags(PinStructure structure) =>
+        new()
+        {
+            { GuildTag, Guild(structure.GuildId) },
+            { StructureTag, structure.StructureId.ToString() },
+            { LabelTag, structure.Label },
+            { StructureTypeTag, structure.CodeName },
+        };
 
     /// <summary>Counts the crates of factory batches. <paramref name="item"/> is <c>null</c> when
     /// the factory version does not know the item.</summary>
@@ -135,13 +222,24 @@ internal sealed class ServerMetrics
                 { GuildTag, Guild(guildId) },
                 { "war", war },
                 { CategoryTag, category },
-                { "item", item ?? "unknown" },
+                { ItemTag, item ?? "unknown" },
                 { "stage", stage.ToString().ToLowerInvariant() },
             }
         );
 
     /// <summary>Replaces the snapshot that the gauge of the active batches reads.</summary>
     public void SetActiveBatches(IReadOnlyList<ActiveBatches> batches) => _activeBatches = batches;
+
+    /// <summary>Replaces the snapshot that the gauges of the pin workflows read.</summary>
+    public void SetPinState(PinState state) => _pinState = state;
+
+    /// <summary>Records the estimated respawn interval of a field.</summary>
+    public void FieldRespawn(long guildId, string codeName, TimeSpan interval) =>
+        _fieldRespawnInterval.Record(
+            interval.TotalSeconds,
+            new KeyValuePair<string, object?>(GuildTag, Guild(guildId)),
+            new KeyValuePair<string, object?>(StructureTypeTag, codeName)
+        );
 
     private static string Guild(long guildId) => guildId.ToString(CultureInfo.InvariantCulture);
 
@@ -230,6 +328,40 @@ internal sealed class ServerMetrics
 
 /// <summary>The count of active factory batches of a guild in a category.</summary>
 internal sealed record ActiveBatches(long GuildId, string Category, int Batches);
+
+/// <summary>A structure in the tags of a gauge. <see cref="Label"/> is the label that
+/// shows.</summary>
+internal sealed record PinStructure(long GuildId, Guid StructureId, string Label, string CodeName);
+
+/// <summary>The Maintenance Supplies of a maintenance tunnel.</summary>
+internal sealed record TunnelSupplies(PinStructure Structure, int Supplies);
+
+/// <summary>The count of structures of a guild and type with a tech item unlocked.</summary>
+internal sealed record TechUnlocks(long GuildId, string CodeName, string Tech, int Structures);
+
+/// <summary>The quantity of an entry of a stockpile. <see cref="Stockpile"/> is the name, or
+/// <c>public</c>.</summary>
+internal sealed record StockpileQuantity(
+    PinStructure Structure,
+    string Stockpile,
+    string Category,
+    string Item,
+    int Quantity
+);
+
+/// <summary>The resource nodes that remain in a resource field.</summary>
+internal sealed record FieldNodes(PinStructure Structure, int Nodes);
+
+/// <summary>The current state of the pin workflows in the current war, for the gauges.</summary>
+internal sealed record PinState(
+    IReadOnlyList<TunnelSupplies> Tunnels,
+    IReadOnlyList<TechUnlocks> Tech,
+    IReadOnlyList<StockpileQuantity> Stockpiles,
+    IReadOnlyList<FieldNodes> Fields
+)
+{
+    public static readonly PinState Empty = new([], [], [], []);
+}
 
 internal enum WarApiOutcome
 {
