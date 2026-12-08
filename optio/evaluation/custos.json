@@ -3,7 +3,7 @@
     {
       "name": "custos",
       "title": "Custos",
-      "card": "Custos holds the logistics records of Foxhole guilds. It knows the stockpiles, the items in each stockpile with their quantities, and the structures that hold the stockpiles, such as storage depots and seaports, with their labels. The records come from the map data files that players upload, and each record belongs to a war. A guild also keeps targets for its stockpiles: a minimum quantity and a priority rank for an item, and named templates of targets, with the history of each change. A leaderboard ranks the Discord members of a guild by the points of their activity, such as the stockpiles that their uploads update. Custos does not hold player profiles, crews, tasks, orders, or plans. It does not know the war map or the front lines. find_structures gives more data of some structures in details: tech, tunnel (maintenance tunnels), production (assembly stations and dry docks), field (resource fields), factory (factories and mass production factories (mpf)), refinery (refinery queues and outputs).",
+      "card": "Custos holds the logistics records of Foxhole guilds. It knows the stockpiles, the items in each stockpile with their quantities, and the structures that hold the stockpiles, such as storage depots and seaports, with their labels. The records come from the map data files that players upload, and each record belongs to a war. A guild also keeps targets for its stockpiles: a minimum quantity and a priority rank for an item, and named templates of targets, with the history of each change. A leaderboard ranks the Discord members of a guild by the points of their activity, such as the stockpiles that their uploads update. Custos also counts the crates that the members order at the factories, by item, category, and member. Custos does not hold player profiles, crews, tasks, requests, or plans. It does not know the war map or the front lines. find_structures gives more data of some structures in details: tech, tunnel (maintenance tunnels), production (assembly stations and dry docks), field (resource fields), factory (factories and mass production factories (mpf)), refinery (refinery queues and outputs).",
       "write": true,
       "tools": [
         {
@@ -76,6 +76,78 @@
                   "null"
                 ],
                 "default": null
+              }
+            },
+            "required": [
+              "guild_id"
+            ]
+          }
+        },
+        {
+          "name": "get_production",
+          "title": "Get the production",
+          "description": "The crates that the members of the guild ordered at the factories in the current war, from the orders in their uploads. One row for each item (default), category, or member, with the crates and the count of orders, and the totals. stage finished (default) counts the orders with an estimated end in the period and not after now. stage started counts the orders that Custos first saw in the period. Filters: items (code name, name, or alias), categories (for example Small Arms or Vehicles), from and to (ISO 8601 times; the default is from the start of the war to now).",
+          "read_only": true,
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "guild_id": {
+                "description": "The ID of the Discord guild.",
+                "type": "string"
+              },
+              "items": {
+                "description": "Item code names, names, or aliases.",
+                "type": [
+                  "array",
+                  "null"
+                ],
+                "items": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "default": null
+              },
+              "categories": {
+                "description": "Production categories, for example Small Arms or Vehicles.",
+                "type": [
+                  "array",
+                  "null"
+                ],
+                "items": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "default": null
+              },
+              "stage": {
+                "description": "finished (default) or started.",
+                "type": "string",
+                "default": "finished"
+              },
+              "from": {
+                "description": "The start of the period, an ISO 8601 time.",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
+              },
+              "to": {
+                "description": "The end of the period, an ISO 8601 time.",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
+              },
+              "group_by": {
+                "description": "item (default), category, or member.",
+                "type": "string",
+                "default": "item"
               }
             },
             "required": [
@@ -771,6 +843,24 @@
       ],
       "approved": [
         "optio_discord_send_message"
+      ]
+    },
+    {
+      "question": "How many crates of Small Arms did the guild produce this war?",
+      "tools": [
+        "custos_get_production"
+      ]
+    },
+    {
+      "question": "Which members ordered the most crates at the factories today?",
+      "tools": [
+        "custos_get_production"
+      ]
+    },
+    {
+      "question": "How many crates of grenades did the factories finish in the last 24 hours?",
+      "tools": [
+        "custos_get_production"
       ]
     }
   ]
