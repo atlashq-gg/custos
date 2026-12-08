@@ -1,15 +1,36 @@
-using Microsoft.EntityFrameworkCore.Migrations;
+﻿using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
 
 namespace Custos.Server.Storage.Migrations
 {
-    /// <summary>The orders of the players at the factories (issue #289).</summary>
-    public partial class FactoryOrders : Migration
+    /// <summary>The production of the factories (issue #289): the orders of the players, and the
+    /// all-time points of each leaderboard (uploads, and production in total and for each
+    /// category). The points before are the points of the upload board.</summary>
+    public partial class ProductionTracking : Migration
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
+            migrationBuilder.DropPrimaryKey(name: "pk_member_points", table: "member_points");
+
+            migrationBuilder.AddColumn<string>(
+                name: "board",
+                table: "member_points",
+                type: "text",
+                nullable: false,
+                defaultValue: "uploads"
+            );
+
+            // The server always names the board; the default is only for the rows before.
+            migrationBuilder.Sql("ALTER TABLE member_points ALTER COLUMN board DROP DEFAULT;");
+
+            migrationBuilder.AddPrimaryKey(
+                name: "pk_member_points",
+                table: "member_points",
+                columns: new[] { "guild_id", "discord_user_id", "board" }
+            );
+
             // EF Core cannot declare a partitioned table. The server creates the partitions of a
             // new war (WarRegistry), so the migration creates the partitions of the existing wars.
             migrationBuilder.Sql(
@@ -56,6 +77,18 @@ namespace Custos.Server.Storage.Migrations
         protected override void Down(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.DropTable(name: "structure_factory_orders");
+
+            migrationBuilder.Sql("DELETE FROM member_points WHERE board <> 'uploads';");
+
+            migrationBuilder.DropPrimaryKey(name: "pk_member_points", table: "member_points");
+
+            migrationBuilder.DropColumn(name: "board", table: "member_points");
+
+            migrationBuilder.AddPrimaryKey(
+                name: "pk_member_points",
+                table: "member_points",
+                columns: new[] { "guild_id", "discord_user_id" }
+            );
         }
     }
 }

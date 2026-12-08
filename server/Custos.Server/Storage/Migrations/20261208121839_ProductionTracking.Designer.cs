@@ -12,8 +12,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Custos.Server.Storage.Migrations
 {
     [DbContext(typeof(CustosDbContext))]
-    [Migration("20261208104329_FactoryOrders")]
-    partial class FactoryOrders
+    [Migration("20261208121839_ProductionTracking")]
+    partial class ProductionTracking
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -484,6 +484,10 @@ namespace Custos.Server.Storage.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("discord_user_id");
 
+                    b.Property<string>("Board")
+                        .HasColumnType("text")
+                        .HasColumnName("board");
+
                     b.Property<DateTimeOffset>("LastEarnedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("last_earned_at");
@@ -492,7 +496,7 @@ namespace Custos.Server.Storage.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("points");
 
-                    b.HasKey("GuildId", "DiscordUserId")
+                    b.HasKey("GuildId", "DiscordUserId", "Board")
                         .HasName("pk_member_points");
 
                     b.ToTable("member_points", (string)null);
