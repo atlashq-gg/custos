@@ -78,6 +78,7 @@ builder.Services.AddPinWorkflow<RefineryWorkflow>();
 builder.Services.AddHostedService<DatabaseMigrator>();
 builder.Services.AddHostedService<LabelBackfill>();
 builder.Services.AddHostedService<WarMonitor>();
+builder.Services.AddHostedService<ProductionMonitor>();
 
 builder
     .AddCustosTelemetry()

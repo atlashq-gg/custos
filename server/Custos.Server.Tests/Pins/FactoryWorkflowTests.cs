@@ -249,8 +249,8 @@ public sealed class FactoryWorkflowTests
     public async Task Upload_keeps_an_order_of_the_player_with_the_estimate_of_its_end()
     {
         using var factory = Factory();
-        await UploadAsync(factory, Orders(T1, (0, 3600, Crates(7, 9))));
-        await UploadAsync(factory, Orders(T2, (0, 0, Crates(7, 9))));
+        await UploadAsync(factory, FactoryOrders(T1, (0, 3600, Crates(7, 9))));
+        await UploadAsync(factory, FactoryOrders(T2, (0, 0, Crates(7, 9))));
 
         await using var db = factory.CreateDb();
         var order = await db.FactoryOrders.SingleAsync();
@@ -273,11 +273,11 @@ public sealed class FactoryWorkflowTests
     public async Task More_seconds_or_other_items_start_a_new_order()
     {
         using var factory = Factory();
-        await UploadAsync(factory, Orders(T1, (0, 3600, Crates(7, 9))));
-        await UploadAsync(factory, Orders(T2, (0, 7200, Crates(7, 9))));
-        await UploadAsync(factory, Orders(T3, (0, 600, [.. Crates(8, 4), .. Crates(7, 5)])));
+        await UploadAsync(factory, FactoryOrders(T1, (0, 3600, Crates(7, 9))));
+        await UploadAsync(factory, FactoryOrders(T2, (0, 7200, Crates(7, 9))));
+        await UploadAsync(factory, FactoryOrders(T3, (0, 600, [.. Crates(8, 4), .. Crates(7, 5)])));
         // A sighting that is not newer changes nothing.
-        await UploadAsync(factory, Orders(T2, (0, 60, Crates(9, 1))));
+        await UploadAsync(factory, FactoryOrders(T2, (0, 60, Crates(9, 1))));
 
         await using var db = factory.CreateDb();
         var orders = await db
@@ -332,7 +332,7 @@ public sealed class FactoryWorkflowTests
         var seen = DateTimeOffset.UtcNow.AddMinutes(-1);
         await UploadAsync(
             factory,
-            Orders(seen, (0, 3600, Crates(7, 9)), (5, 30, Crates(7, 5)), (6, 600, []))
+            FactoryOrders(seen, (0, 3600, Crates(7, 9)), (5, 30, Crates(7, 5)), (6, 600, []))
         );
 
         var (section, legend) = await FindSectionAsync(factory, "factory");
@@ -359,9 +359,12 @@ public sealed class FactoryWorkflowTests
     public async Task A_new_order_gives_a_point_for_each_crate_on_the_production_board()
     {
         using var factory = Factory();
-        await UploadAsync(factory, Orders(T1, (0, 3600, Crates(7, 9)), (5, 600, Crates(26, 5))));
+        await UploadAsync(
+            factory,
+            FactoryOrders(T1, (0, 3600, Crates(7, 9)), (5, 600, Crates(26, 5)))
+        );
         // The same order gives no points again.
-        await UploadAsync(factory, Orders(T2, (0, 0, Crates(7, 9))));
+        await UploadAsync(factory, FactoryOrders(T2, (0, 0, Crates(7, 9))));
 
         await using (var db = factory.CreateDb())
         {
@@ -398,7 +401,7 @@ public sealed class FactoryWorkflowTests
     public async Task An_item_that_the_version_does_not_know_has_no_code_name()
     {
         using var factory = Factory();
-        await UploadAsync(factory, Orders(T1, (5, 600, Crates(200, 5))));
+        await UploadAsync(factory, FactoryOrders(T1, (5, 600, Crates(200, 5))));
 
         await using var db = factory.CreateDb();
         var order = await db.FactoryOrders.SingleAsync();
@@ -429,16 +432,4 @@ public sealed class FactoryWorkflowTests
             );
         return result.Standings ?? throw new AssertionException(result.Refusal!);
     }
-
-    /// <summary>A Mass Production Factory with the orders of the player.</summary>
-    private static Pinned Orders(
-        DateTimeOffset seen,
-        params (byte Category, ushort Duration, byte[] Items)[] entries
-    ) =>
-        Pin(seen, [1, 0, 0, 0, 0, 0, 0], FactoryWorkflow.MassProduction) with
-        {
-            FactoryEntries = entries,
-        };
-
-    private static byte[] Crates(byte item, int count) => [.. Enumerable.Repeat(item, count)];
 }

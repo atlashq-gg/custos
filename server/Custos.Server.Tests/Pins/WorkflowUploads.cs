@@ -2,6 +2,7 @@ using System.Net;
 using System.Text.Json;
 using Custos.Server.Events;
 using Custos.Server.MapData;
+using Custos.Server.Pins.Factories;
 using Custos.Server.Tests.Infrastructure;
 using static Custos.Server.Tests.Infrastructure.UploadRequests;
 using static Custos.Server.Tests.Mcp.McpClients;
@@ -21,6 +22,27 @@ internal static class WorkflowUploads
             mcp: true,
             events: events
         );
+
+    /// <summary>A Mass Production Factory with the orders of the player (issue #289).</summary>
+    public static Pinned FactoryOrders(
+        DateTimeOffset seen,
+        params (byte Category, ushort Duration, byte[] Items)[] entries
+    ) =>
+        new(
+            "OriginHex",
+            0.25f,
+            0.75f,
+            FactoryWorkflow.MassProduction,
+            seen,
+            [],
+            Values: [1, 0, 0, 0, 0, 0, 0]
+        )
+        {
+            FactoryEntries = entries,
+        };
+
+    /// <summary>The items of an order: <paramref name="count"/> crates of one item.</summary>
+    public static byte[] Crates(byte item, int count) => [.. Enumerable.Repeat(item, count)];
 
     public static PinnedItem Parse(Pinned pin) =>
         MapDataFile.Parse(MapDataWriter.File(pin)).Single();

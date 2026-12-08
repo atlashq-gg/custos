@@ -1,6 +1,4 @@
 using System.Text.Json;
-using Custos.Server.MapData;
-using Custos.Server.Pins.Factories;
 using Custos.Server.Tests.Infrastructure;
 using ModelContextProtocol.Protocol;
 using static Custos.Server.Tests.Mcp.McpClients;
@@ -21,8 +19,11 @@ public sealed class ProductionToolTests
     public async Task SetUp()
     {
         _factory = Factory();
-        await UploadAsync(_factory, Orders(T1, (0, 3600, Crates(7, 9)), (5, 600, Crates(26, 5))));
-        await UploadAsync(_factory, Orders(DateTimeOffset.UtcNow, (0, 3600, Crates(8, 4))));
+        await UploadAsync(
+            _factory,
+            FactoryOrders(T1, (0, 3600, Crates(7, 9)), (5, 600, Crates(26, 5)))
+        );
+        await UploadAsync(_factory, FactoryOrders(DateTimeOffset.UtcNow, (0, 3600, Crates(8, 4))));
     }
 
     [TearDown]
@@ -191,24 +192,4 @@ public sealed class ProductionToolTests
         await using var client = await ConnectAsync(http);
         return await client.CallToolAsync("get_production", arguments);
     }
-
-    /// <summary>A Mass Production Factory with the orders of the player.</summary>
-    private static Pinned Orders(
-        DateTimeOffset seen,
-        params (byte Category, ushort Duration, byte[] Items)[] entries
-    ) =>
-        new(
-            "OriginHex",
-            0.25f,
-            0.75f,
-            FactoryWorkflow.MassProduction,
-            seen,
-            [],
-            Values: [1, 0, 0, 0, 0, 0, 0]
-        )
-        {
-            FactoryEntries = entries,
-        };
-
-    private static byte[] Crates(byte item, int count) => [.. Enumerable.Repeat(item, count)];
 }
