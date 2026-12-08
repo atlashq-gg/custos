@@ -33,6 +33,7 @@ public sealed class CustosDbContext(DbContextOptions<CustosDbContext> options) :
     public DbSet<FacilityChange> FacilityChanges => Set<FacilityChange>();
     public DbSet<FactoryQueues> FactoryQueues => Set<FactoryQueues>();
     public DbSet<FactoryQueuesChange> FactoryQueuesChanges => Set<FactoryQueuesChange>();
+    public DbSet<FactoryOrder> FactoryOrders => Set<FactoryOrder>();
     public DbSet<RefineryQueue> RefineryQueues => Set<RefineryQueue>();
     public DbSet<RefineryQueueChange> RefineryQueueChanges => Set<RefineryQueueChange>();
     public DbSet<RefinerySubmission> RefinerySubmissions => Set<RefinerySubmission>();
@@ -339,6 +340,22 @@ public sealed class CustosDbContext(DbContextOptions<CustosDbContext> options) :
                 f.WarId,
                 f.StructureId,
                 f.ObservedAt,
+            });
+        });
+
+        // No foreign keys, so that the server can drop the partition of a war alone.
+        model.Entity<FactoryOrder>(e =>
+        {
+            e.ToTable("structure_factory_orders");
+            e.HasKey(o => new
+            {
+                o.GuildId,
+                o.WarId,
+                o.StructureId,
+                o.UserId,
+                o.Category,
+                o.StartedAt,
+                o.Item,
             });
         });
 

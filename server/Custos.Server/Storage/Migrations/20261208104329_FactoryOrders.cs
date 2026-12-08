@@ -1,0 +1,61 @@
+using Microsoft.EntityFrameworkCore.Migrations;
+
+#nullable disable
+
+namespace Custos.Server.Storage.Migrations
+{
+    /// <summary>The orders of the players at the factories (issue #289).</summary>
+    public partial class FactoryOrders : Migration
+    {
+        /// <inheritdoc />
+        protected override void Up(MigrationBuilder migrationBuilder)
+        {
+            // EF Core cannot declare a partitioned table. The server creates the partitions of a
+            // new war (WarRegistry), so the migration creates the partitions of the existing wars.
+            migrationBuilder.Sql(
+                """
+                CREATE TABLE structure_factory_orders (
+                    guild_id        bigint      NOT NULL,
+                    war_id          uuid        NOT NULL,
+                    structure_id    uuid        NOT NULL,
+                    user_id         text        NOT NULL,
+                    category        text        NOT NULL,
+                    started_at      timestamptz NOT NULL,
+                    item            smallint    NOT NULL,
+                    discord_user_id bigint,
+                    version         text,
+                    code_name       text,
+                    crates          smallint    NOT NULL,
+                    finished_at     timestamptz NOT NULL,
+                    last_seen_at    timestamptz NOT NULL,
+                    last_seconds    integer     NOT NULL,
+                    upload_id       uuid        NOT NULL,
+                    CONSTRAINT pk_structure_factory_orders PRIMARY KEY
+                        (guild_id, war_id, structure_id, user_id, category, started_at, item)
+                ) PARTITION BY LIST (war_id);
+
+                DO $$
+                DECLARE
+                    war record;
+                BEGIN
+                    FOR war IN SELECT war_id, war_number FROM wars LOOP
+                        EXECUTE format(
+                            'CREATE TABLE IF NOT EXISTS %I PARTITION OF %I FOR VALUES IN (%L)',
+                            'structure_factory_orders_w' || war.war_number,
+                            'structure_factory_orders',
+                            war.war_id
+                        );
+                    END LOOP;
+                END
+                $$;
+                """
+            );
+        }
+
+        /// <inheritdoc />
+        protected override void Down(MigrationBuilder migrationBuilder)
+        {
+            migrationBuilder.DropTable(name: "structure_factory_orders");
+        }
+    }
+}

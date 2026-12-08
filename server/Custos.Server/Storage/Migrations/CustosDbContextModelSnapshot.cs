@@ -111,6 +111,74 @@ namespace Custos.Server.Storage.Migrations
                     b.ToTable("structure_facility_changes", (string)null);
                 });
 
+            modelBuilder.Entity("Custos.Server.Storage.FactoryOrder", b =>
+                {
+                    b.Property<long>("GuildId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("guild_id");
+
+                    b.Property<Guid>("WarId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("war_id");
+
+                    b.Property<Guid>("StructureId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("structure_id");
+
+                    b.Property<string>("UserId")
+                        .HasColumnType("text")
+                        .HasColumnName("user_id");
+
+                    b.Property<string>("Category")
+                        .HasColumnType("text")
+                        .HasColumnName("category");
+
+                    b.Property<DateTimeOffset>("StartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("started_at");
+
+                    b.Property<short>("Item")
+                        .HasColumnType("smallint")
+                        .HasColumnName("item");
+
+                    b.Property<string>("CodeName")
+                        .HasColumnType("text")
+                        .HasColumnName("code_name");
+
+                    b.Property<short>("Crates")
+                        .HasColumnType("smallint")
+                        .HasColumnName("crates");
+
+                    b.Property<long?>("DiscordUserId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("discord_user_id");
+
+                    b.Property<DateTimeOffset>("FinishedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("finished_at");
+
+                    b.Property<int>("LastSeconds")
+                        .HasColumnType("integer")
+                        .HasColumnName("last_seconds");
+
+                    b.Property<DateTimeOffset>("LastSeenAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_seen_at");
+
+                    b.Property<Guid>("UploadId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("upload_id");
+
+                    b.Property<string>("Version")
+                        .HasColumnType("text")
+                        .HasColumnName("version");
+
+                    b.HasKey("GuildId", "WarId", "StructureId", "UserId", "Category", "StartedAt", "Item")
+                        .HasName("pk_structure_factory_orders");
+
+                    b.ToTable("structure_factory_orders", (string)null);
+                });
+
             modelBuilder.Entity("Custos.Server.Storage.FactoryQueues", b =>
                 {
                     b.Property<long>("GuildId")

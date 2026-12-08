@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using Custos.Server.Events;
 using Custos.Server.MapData;
 using Custos.Server.Storage;
@@ -6,9 +7,20 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Custos.Server.Pins.Factories;
 
-/// <summary>The count of orders in the queue of each category, in the order of
-/// <c>Values</c>.</summary>
-internal sealed record FactoryContent(IReadOnlyList<short> Orders);
+/// <summary>The count of orders in the queue of each category, in the order of <c>Values</c>,
+/// and the orders of the player who uploads.</summary>
+internal sealed record FactoryContent(
+    IReadOnlyList<short> Orders,
+    IReadOnlyList<FactoryEntry> Entries
+);
+
+/// <summary>An order of the player who uploads (<c>FactoryEntries</c>).</summary>
+/// <param name="Category"><c>QueueIndex</c>: the position of the category in
+/// <c>Values</c>.</param>
+/// <param name="Seconds"><c>Duration</c>: the seconds left, at most 64800.</param>
+/// <param name="Items"><c>CodeNames</c>: the position of the item in the category, for each
+/// crate.</param>
+internal sealed record FactoryEntry(int Category, int Seconds, IReadOnlyList<int> Items);
 
 /// <summary>The section <c>factory</c> in <c>find_structures</c>.</summary>
 internal sealed record FactorySection(
@@ -51,6 +63,11 @@ internal sealed record FactoryFreeData(
 /// Thus the history gives the use of a factory over time. When the server has a broker, it
 /// publishes <see cref="FreeType"/> for each Mass Production Factory with a known version in each
 /// upload that is not stale, also the first sighting and an unchanged state (issue #261).
+/// <para>
+/// The pin also shows the orders of the player who uploads (issue #289). A player has one order
+/// in a category at a factory. The workflow keeps one row for each item of an order (<see
+/// cref="FactoryOrder"/>), with an estimate of the end from the first sighting.
+/// </para>
 /// </summary>
 internal sealed class FactoryWorkflow(
     CustosDbContext db,
@@ -64,6 +81,7 @@ internal sealed class FactoryWorkflow(
 
     private readonly List<FactoryFree> _free = [];
     private Dictionary<Guid, FactoryQueues> _current = [];
+    private Dictionary<(Guid StructureId, string Category), List<FactoryOrder>> _orders = [];
     private int _war;
 
     public override string Name => "factory";
@@ -77,10 +95,36 @@ internal sealed class FactoryWorkflow(
 
     public override IReadOnlySet<string> CodeNames => FactoryVersions.CodeNames;
 
-    public override IReadOnlyList<Type> HistoryEntities => [typeof(FactoryQueuesChange)];
+    public override IReadOnlyCollection<string> ClaimedMembers => ["FactoryEntries"];
+
+    public override IReadOnlyList<Type> HistoryEntities =>
+        [typeof(FactoryQueuesChange), typeof(FactoryOrder)];
 
     public override FactoryContent? Read(PinnedItem item) =>
-        PinJson.Values(item.Details) is { } orders ? new FactoryContent(orders) : null;
+        PinJson.Values(item.Details) is { } orders
+            ? new FactoryContent(orders, Entries(item.Details))
+            : null;
+
+    private static List<FactoryEntry> Entries(JsonObject details) =>
+        [
+            .. (details["FactoryEntries"] as JsonArray ?? [])
+                .Select(node => PinJson.Required<JsonObject>(node, "the factory entry"))
+                .Select(entry => new FactoryEntry(
+                    PinJson.Value<int>(entry, "QueueIndex"),
+                    PinJson.Value<int>(entry, "Duration"),
+                    [
+                        .. PinJson
+                            .Required<JsonArray>(entry["CodeNames"], "CodeNames")
+                            .Select(node =>
+                                node is JsonValue value && value.TryGetValue<int>(out var index)
+                                    ? index
+                                    : throw new GvasFormatException(
+                                        "The file has no valid CodeNames."
+                                    )
+                            ),
+                    ]
+                )),
+        ];
 
     public override async Task BeginAsync(
         Upload upload,
@@ -99,6 +143,21 @@ internal sealed class FactoryWorkflow(
                 && structureIds.Contains(f.StructureId)
             )
             .ToDictionaryAsync(f => f.StructureId, cancellationToken);
+        _orders = (
+            await db
+                .FactoryOrders.Where(o =>
+                    o.GuildId == upload.GuildId
+                    && o.WarId == upload.WarId
+                    && o.UserId == upload.UserId
+                    && structureIds.Contains(o.StructureId)
+                )
+                .ToListAsync(cancellationToken)
+        )
+            .GroupBy(o => (o.StructureId, o.Category))
+            .ToDictionary(
+                g => g.Key,
+                g => g.Where(o => o.StartedAt == g.Max(x => x.StartedAt)).ToList()
+            );
     }
 
     public override async Task ObserveAsync(
@@ -112,6 +171,9 @@ internal sealed class FactoryWorkflow(
         var version = FactoryVersions.Select(item.CodeName, orders.Length, _war);
         if (version is null)
             metrics.UnknownVersion(Name);
+        foreach (var entry in content.Entries)
+            ObserveOrder(context, version, entry);
+
         var hash = Observations.Hash($"{version?.Id}\n{string.Join(',', orders)}");
         var current = _current.GetValueOrDefault(structureId);
         var observation = Observations.Compare(
@@ -186,6 +248,65 @@ internal sealed class FactoryWorkflow(
                 Orders = orders,
             }
         );
+    }
+
+    /// <summary>
+    /// Observes an order of the player who uploads. The same items with seconds left that did not
+    /// go up are the order of the last sighting: only <see cref="FactoryOrder.LastSeenAt"/> and
+    /// <see cref="FactoryOrder.LastSeconds"/> move. Else it is a new order, from this sighting. A
+    /// sighting that is not newer than the last one changes nothing.
+    /// </summary>
+    private void ObserveOrder(PinContext context, FactoryVersion? version, FactoryEntry entry)
+    {
+        var (upload, structureId, _, seenAt) = context;
+        var category = FactoryVersion.CategoryName(version, entry.Category);
+        var items = entry
+            .Items.GroupBy(i => (short)i)
+            .Select(g => (Item: g.Key, Crates: (short)g.Count()))
+            .OrderBy(i => i.Item)
+            .ToList();
+        var key = (structureId, category);
+        var last = _orders.GetValueOrDefault(key) ?? [];
+        if (items.Count == 0 || (last.Count > 0 && seenAt <= last[0].LastSeenAt))
+            return;
+
+        var same =
+            last.Count > 0
+            && entry.Seconds <= last[0].LastSeconds
+            && last.OrderBy(o => o.Item).Select(o => (o.Item, o.Crates)).SequenceEqual(items);
+        if (same)
+        {
+            foreach (var order in last)
+            {
+                order.LastSeenAt = seenAt;
+                order.LastSeconds = entry.Seconds;
+            }
+            return;
+        }
+
+        List<FactoryOrder> started =
+        [
+            .. items.Select(i => new FactoryOrder
+            {
+                GuildId = upload.GuildId,
+                WarId = upload.WarId,
+                StructureId = structureId,
+                UserId = upload.UserId,
+                Category = category,
+                StartedAt = seenAt,
+                Item = i.Item,
+                DiscordUserId = upload.DiscordUserId,
+                Version = version?.Id,
+                CodeName = FactoryVersion.ItemCodeName(version, entry.Category, i.Item),
+                Crates = i.Crates,
+                FinishedAt = seenAt.AddSeconds(entry.Seconds),
+                LastSeenAt = seenAt,
+                LastSeconds = entry.Seconds,
+                UploadId = upload.UploadId,
+            }),
+        ];
+        db.FactoryOrders.AddRange(started);
+        _orders[key] = started;
     }
 
     public override Task PublishAsync(Upload upload, CancellationToken cancellationToken) =>
