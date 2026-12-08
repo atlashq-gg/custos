@@ -1,6 +1,8 @@
 using System.Diagnostics;
 using System.Diagnostics.Metrics;
+using System.Globalization;
 using Custos.Server.Events;
+using Custos.Server.Storage;
 
 namespace Custos.Server.Telemetry;
 
@@ -17,11 +19,15 @@ internal sealed class ServerMetrics
     public const string UnknownVersions = "custos.pins.unknown_versions";
     public const string GatewayEvents = "custos.discord.gateway.events";
     public const string CacheLookups = "custos.cache.lookups";
+    public const string ProductionCrates = "custos.production.crates";
+    public const string ActiveOrders = "custos.production.orders.active";
     public const string OutcomeTag = "outcome";
     public const string RouteTag = "route";
     public const string TypeTag = "type";
     public const string CacheTag = "cache";
     public const string ResultTag = "result";
+    public const string GuildTag = "guild";
+    public const string CategoryTag = "category";
 
     private readonly Counter<long> _uploads;
     private readonly Histogram<double> _uploadParseDuration;
@@ -33,6 +39,8 @@ internal sealed class ServerMetrics
     private readonly Counter<long> _unknownVersions;
     private readonly Counter<long> _gatewayEvents;
     private readonly Counter<long> _cacheLookups;
+    private readonly Counter<long> _productionCrates;
+    private IReadOnlyList<ActiveOrders> _activeOrders = [];
 
     public ServerMetrics(Meter meter)
     {
@@ -90,7 +98,52 @@ internal sealed class ServerMetrics
             "The lookups in a cache of Discord data, by cache (guild or member_name) and result "
                 + "(hit or miss)."
         );
+        _productionCrates = meter.CreateCounter<long>(
+            ProductionCrates,
+            "{crate}",
+            "The crates of the factory orders, by guild, war, category, item, and stage: started "
+                + "(the first sighting) or finished (the estimate of the end)."
+        );
+        meter.CreateObservableGauge(
+            ActiveOrders,
+            () =>
+                _activeOrders.Select(a => new Measurement<int>(
+                    a.Orders,
+                    new KeyValuePair<string, object?>(GuildTag, Guild(a.GuildId)),
+                    new KeyValuePair<string, object?>(CategoryTag, a.Category)
+                )),
+            "{order}",
+            "The factory orders that have started and not ended (by the estimate), by guild and "
+                + "category."
+        );
     }
+
+    /// <summary>Counts the crates of factory orders. <paramref name="item"/> is <c>null</c> when
+    /// the factory version does not know the item.</summary>
+    public void ProductionCrate(
+        long guildId,
+        int war,
+        string category,
+        string? item,
+        ProductionStage stage,
+        long crates
+    ) =>
+        _productionCrates.Add(
+            crates,
+            new TagList
+            {
+                { GuildTag, Guild(guildId) },
+                { "war", war },
+                { CategoryTag, category },
+                { "item", item ?? "unknown" },
+                { "stage", stage.ToString().ToLowerInvariant() },
+            }
+        );
+
+    /// <summary>Replaces the snapshot that the gauge of the active orders reads.</summary>
+    public void SetActiveOrders(IReadOnlyList<ActiveOrders> orders) => _activeOrders = orders;
+
+    private static string Guild(long guildId) => guildId.ToString(CultureInfo.InvariantCulture);
 
     public void GatewayEvent(string type) =>
         _gatewayEvents.Add(1, new KeyValuePair<string, object?>(TypeTag, type));
@@ -174,6 +227,9 @@ internal sealed class ServerMetrics
 
     private static KeyValuePair<string, object?> Outcome(string value) => new(OutcomeTag, value);
 }
+
+/// <summary>The count of active factory orders of a guild in a category.</summary>
+internal sealed record ActiveOrders(long GuildId, string Category, int Orders);
 
 internal enum WarApiOutcome
 {

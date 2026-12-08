@@ -99,6 +99,7 @@ internal sealed class FactoryWorkflow(
     public const string MassProduction = "MassProduction";
 
     private readonly List<FactoryFree> _free = [];
+    private readonly List<FactoryOrder> _started = [];
     private Dictionary<Guid, FactoryQueues> _current = [];
     private Dictionary<(Guid StructureId, string Category), List<FactoryOrder>> _orders = [];
     private int _war;
@@ -193,8 +194,12 @@ internal sealed class FactoryWorkflow(
         if (version is null)
             metrics.UnknownVersion(Name);
         foreach (var entry in content.Entries)
-            if (ObserveOrder(context, version, entry) is { Count: > 0 } started)
-                await AddPointsAsync(context.Upload, started, cancellationToken);
+        {
+            if (ObserveOrder(context, version, entry) is not { Count: > 0 } started)
+                continue;
+            _started.AddRange(started);
+            await AddPointsAsync(context.Upload, started, cancellationToken);
+        }
 
         var hash = Observations.Hash($"{version?.Id}\n{string.Join(',', orders)}");
         var current = _current.GetValueOrDefault(structureId);
@@ -360,8 +365,23 @@ internal sealed class FactoryWorkflow(
             );
     }
 
-    public override Task PublishAsync(Upload upload, CancellationToken cancellationToken) =>
-        audience is null || publisher is null || _free.Count == 0
+    /// <summary>Counts the crates of the new orders, after the commit, and publishes the free
+    /// places.</summary>
+    public override Task PublishAsync(Upload upload, CancellationToken cancellationToken)
+    {
+        foreach (var order in _started)
+        {
+            metrics.ProductionCrate(
+                order.GuildId,
+                _war,
+                order.Category,
+                order.CodeName,
+                ProductionStage.Started,
+                order.Crates
+            );
+        }
+
+        return audience is null || publisher is null || _free.Count == 0
             ? Task.CompletedTask
             : audience.PublishAsync(
                 upload,
@@ -375,6 +395,7 @@ internal sealed class FactoryWorkflow(
                 },
                 cancellationToken
             );
+    }
 
     public override async Task<IReadOnlyDictionary<Guid, object>> SectionsAsync(
         Guid warId,
