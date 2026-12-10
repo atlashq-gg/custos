@@ -183,8 +183,8 @@ pub struct Limits {
     pub lines: usize,
 }
 
-impl From<Overlay> for Limits {
-    fn from(settings: Overlay) -> Self {
+impl From<&Overlay> for Limits {
+    fn from(settings: &Overlay) -> Self {
         Self {
             messages: usize::from(settings.messages),
             lines: usize::from(settings.lines),
@@ -504,6 +504,44 @@ impl Lines {
         self.messages
             .iter()
             .position(|m| m.notification.reference.as_ref() == Some(reference))
+    }
+}
+
+/// Hides the overlay after a time with nothing to show (`hide_after_seconds` of `[overlay]`), and shows
+/// it again when it has something to show.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Inactivity {
+    /// `None` when the overlay does not hide.
+    after: Option<Duration>,
+    /// The last time with something to show.
+    since: Instant,
+    hidden: bool,
+}
+
+impl Inactivity {
+    #[must_use]
+    pub fn new(after: Option<Duration>, now: Instant) -> Self {
+        Self {
+            after,
+            since: now,
+            hidden: false,
+        }
+    }
+
+    /// The overlay has something to show. Returns true when it must show again.
+    pub fn active(&mut self, now: Instant) -> bool {
+        self.since = now;
+        std::mem::take(&mut self.hidden)
+    }
+
+    /// The overlay has nothing to show. Returns true when it must hide now.
+    pub fn idle(&mut self, now: Instant) -> bool {
+        let hides = !self.hidden
+            && self
+                .after
+                .is_some_and(|after| now.saturating_duration_since(self.since) >= after);
+        self.hidden |= hides;
+        hides
     }
 }
 
@@ -873,5 +911,21 @@ mod tests {
         assert!((cursor_opacity(Duration::from_millis(500)) - 0.5).abs() < f64::EPSILON);
         assert!((cursor_opacity(Duration::from_secs(1)) - 1.0).abs() < f64::EPSILON);
         assert!(cursor_opacity(CURSOR_PERIOD) < f64::EPSILON);
+    }
+
+    #[test]
+    fn overlay_hides_after_the_time_with_nothing_to_show_and_shows_again() {
+        let start = Instant::now();
+        let second = |n| start + Duration::from_secs(n);
+        let mut inactivity = Inactivity::new(Some(Duration::from_secs(10)), start);
+        assert!(!inactivity.idle(second(9)));
+        assert!(!inactivity.active(second(9)));
+        assert!(!inactivity.idle(second(18)));
+        assert!(inactivity.idle(second(19)));
+        assert!(!inactivity.idle(second(20)), "it hides one time");
+        assert!(inactivity.active(second(21)));
+
+        let mut never = Inactivity::new(None, start);
+        assert!(!never.idle(second(3600)));
     }
 }

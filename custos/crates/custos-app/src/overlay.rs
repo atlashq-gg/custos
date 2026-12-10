@@ -21,7 +21,7 @@ use std::time::Instant;
 
 use custos_core::agent::Command;
 use custos_core::config::Overlay as Settings;
-use custos_core::lines::{self, ERROR_PROMPT, Lines, Notification, PROMPT, Reference};
+use custos_core::lines::{self, ERROR_PROMPT, Inactivity, Lines, Notification, PROMPT, Reference};
 use custos_core::query::{self, Entry, Key, Line, Outcome, Tone};
 use tauri::{AppHandle, Manager};
 
@@ -46,6 +46,8 @@ struct Overlay {
     app: AppHandle,
     /// The number of seconds since the overlay opened.
     seconds: u32,
+    /// Hides the window after a time with nothing to show.
+    inactivity: Inactivity,
 }
 
 thread_local! {
@@ -55,12 +57,13 @@ thread_local! {
 /// Opens the overlay, or opens it again with new settings. It shows a prompt while it has no lines.
 pub fn open(app: &AppHandle, settings: Settings) -> Result<(), String> {
     close();
-    let view = platform::View::open(app, settings)?;
+    let view = platform::View::open(app, &settings)?;
     OVERLAY.with_borrow_mut(|overlay| {
         let overlay = overlay.insert(Overlay {
             view,
-            lines: Lines::new(settings.into()),
+            lines: Lines::new((&settings).into()),
             query: Vec::new(),
+            inactivity: Inactivity::new(settings.hide_after(), Instant::now()),
             settings,
             entry: None,
             focused: false,
@@ -101,6 +104,7 @@ pub fn put(notification: Notification) -> Option<Notification> {
         Some(overlay) => {
             overlay.lines.put(notification, Instant::now());
             overlay.view.render(&overlay.lines);
+            wake(overlay);
             None
         }
         None => Some(notification),
@@ -112,6 +116,7 @@ pub fn update(notification: Notification) {
     with(|overlay| {
         if overlay.lines.update(notification, Instant::now()) {
             overlay.view.render(&overlay.lines);
+            wake(overlay);
         }
     });
 }
@@ -144,6 +149,7 @@ pub fn begin_input() -> bool {
             overlay.focused = false;
             overlay.lines.hold();
         }
+        wake(overlay);
         overlay.view.take_keyboard();
         true
     });
@@ -280,13 +286,23 @@ pub fn render_query() -> bool {
         if query != overlay.query {
             overlay.view.render_query(&query);
             overlay.query = query;
+            if crate::ask::is_showing() {
+                wake(overlay);
+            }
         }
         true
     })
 }
 
-/// Call once each second: removes the stale messages, searches for the monitor of the game, and
-/// updates the remaining time of the query.
+/// The overlay has something new to show: it shows again, if it was hidden.
+fn wake(overlay: &mut Overlay) {
+    if overlay.inactivity.active(Instant::now()) {
+        overlay.view.set_visible(true);
+    }
+}
+
+/// Call once each second: removes the stale messages, searches for the monitor of the game, updates
+/// the remaining time of the query, and hides the overlay after a time with nothing to show.
 fn tick() {
     let idle = OVERLAY.with_borrow(|overlay| {
         overlay
@@ -304,8 +320,16 @@ fn tick() {
         if moved && let Some(chars) = overlay.view.max_chars() {
             set_width(overlay, chars);
         }
-        if overlay.lines.prune(Instant::now()) || moved {
+        let now = Instant::now();
+        if overlay.lines.prune(now) || moved {
             overlay.view.render(&overlay.lines);
+        }
+        let active = overlay.entry.is_some() || !overlay.lines.rows(now).is_empty() || crate::ask::is_showing();
+        if active {
+            wake(overlay);
+        } else if overlay.inactivity.idle(now) {
+            tracing::debug!("the overlay hides: it has nothing to show");
+            overlay.view.set_visible(false);
         }
     });
 }
@@ -418,7 +442,7 @@ mod platform {
     }
 
     impl View {
-        pub fn open(_app: &AppHandle, settings: Settings) -> Result<Self, String> {
+        pub fn open(_app: &AppHandle, settings: &Settings) -> Result<Self, String> {
             let anchor = settings.anchor;
             let window = gtk::Window::new(gtk::WindowType::Toplevel);
             window.set_widget_name("custos-overlay");
@@ -496,7 +520,7 @@ mod platform {
                 input: false,
                 opened: Instant::now(),
                 style,
-                settings,
+                settings: settings.clone(),
                 max_chars: 80,
                 labels: Vec::new(),
                 monitor: None,
@@ -668,9 +692,20 @@ mod platform {
             usize::try_from(self.max_chars).ok()
         }
 
-        /// Puts the window on the monitor of the game, and sets the offset and the line width for that
-        /// monitor. When Custos cannot find the game window, the desktop selects the monitor. Returns true
-        /// when the monitor changed.
+        /// Shows or hides the window. A window that shows again goes to its monitor again.
+        pub fn set_visible(&mut self, visible: bool) {
+            if visible {
+                self.placed = false;
+                self.place();
+                self.window.show();
+            } else {
+                self.window.hide();
+            }
+        }
+
+        /// Puts the window on the monitor of `monitor` in the configuration, and sets the offset and the
+        /// line width for that monitor. When Custos cannot find the game window, the desktop selects the
+        /// monitor. Returns true when the monitor changed.
         pub fn place(&mut self) -> bool {
             let display = WidgetExt::display(&self.window);
             let monitors: Vec<_> = (0..display.n_monitors()).filter_map(|i| display.monitor(i)).collect();
@@ -686,7 +721,10 @@ mod platform {
                     }
                 })
                 .collect();
-            let found = screen::game_monitor(&rects);
+            let primary = display
+                .primary_monitor()
+                .and_then(|primary| monitors.iter().position(|m| *m == primary));
+            let found = layout::choose_monitor(self.settings.monitor, &rects, primary, || screen::game_monitor(&rects));
             if self.placed && (found.is_none() || found == self.monitor) {
                 return false;
             }
@@ -697,7 +735,7 @@ mod platform {
                 }
                 rects[i]
             } else {
-                tracing::debug!("cannot find the monitor of Foxhole. The desktop selects the monitor.");
+                tracing::debug!("cannot find the monitor of the overlay. The desktop selects the monitor.");
                 let Some(&first) = rects.first() else { return false };
                 first
             };
@@ -706,14 +744,14 @@ mod platform {
 
             // GDK gives logical pixels, so the scale is 1.
             let anchor = self.settings.anchor;
-            let area = layout::area(monitor, self.settings, 1.0);
+            let area = layout::area(monitor, &self.settings, 1.0);
             if self.layer_shell {
                 let edge = if anchor.is_top() { Edge::Top } else { Edge::Bottom };
                 self.window
-                    .set_layer_shell_margin(edge, layout::offset(monitor.height, self.settings, 1.0));
+                    .set_layer_shell_margin(edge, layout::offset(monitor.height, &self.settings, 1.0));
                 let side = if anchor.is_left() { Edge::Left } else { Edge::Right };
                 self.window
-                    .set_layer_shell_margin(side, layout::side_offset(monitor.width, self.settings, 1.0));
+                    .set_layer_shell_margin(side, layout::side_offset(monitor.width, &self.settings, 1.0));
             } else {
                 // On X11, GDK and the X server use the same coordinates. The gravity of the window
                 // makes this corner of the area its anchor corner.
@@ -830,7 +868,7 @@ mod platform {
     use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
     use std::time::{Duration, Instant};
 
-    use custos_core::config::Align;
+    use custos_core::config::{Align, Monitor};
     use custos_core::layout::{self, Rect};
     use custos_core::lines::{self, Lines};
     use custos_core::query::{Line, Tone};
@@ -851,7 +889,7 @@ mod platform {
 
     impl View {
         /// Opens a hidden window. It shows when the page is ready (see [`show`]).
-        pub fn open(app: &AppHandle, settings: Settings) -> Result<Self, String> {
+        pub fn open(app: &AppHandle, settings: &Settings) -> Result<Self, String> {
             // A new label for each window: the old window can still exist when the overlay opens again.
             static WINDOWS: AtomicU32 = AtomicU32::new(0);
             let label = format!("overlay-{}", WINDOWS.fetch_add(1, Ordering::Relaxed));
@@ -896,9 +934,14 @@ mod platform {
                 }
             });
 
+            if settings.monitor == Monitor::Game {
+                tracing::debug!(
+                    "Custos cannot find the monitor of Foxhole on Windows: the overlay uses the primary monitor"
+                );
+            }
             let mut view = Self {
                 window,
-                settings,
+                settings: settings.clone(),
                 area: None,
                 open,
             };
@@ -942,7 +985,7 @@ mod platform {
                 "alignRight": self.settings.align == Align::Right,
                 "rate": lines::TYPING_RATE,
                 "period": lines::CURSOR_PERIOD.as_secs_f64(),
-                "colors": layout::colors(self.settings),
+                "colors": layout::colors(&self.settings),
                 "rows": rows,
             });
             // JSON is valid JavaScript.
@@ -998,25 +1041,54 @@ mod platform {
             None
         }
 
-        /// Puts the window on the primary monitor. Custos cannot find the game window on Windows with a
-        /// safe API. Returns true when the monitor changed.
+        /// Shows or hides the window.
+        pub fn set_visible(&mut self, visible: bool) {
+            let result = if visible {
+                self.window.show()
+            } else {
+                self.window.hide()
+            };
+            if let Err(e) = result {
+                tracing::warn!("cannot show or hide the overlay: {e}");
+            }
+        }
+
+        /// Puts the window on the monitor of `monitor` in the configuration. Custos cannot find the game
+        /// window on Windows with a safe API, so `game` is the primary monitor. Returns true when the
+        /// monitor changed.
         pub fn place(&mut self) -> bool {
-            let monitor = match self.window.primary_monitor() {
-                Ok(Some(monitor)) => monitor,
-                Ok(None) => return false,
+            let monitors = match self.window.available_monitors() {
+                Ok(monitors) => monitors,
                 Err(e) => {
-                    tracing::warn!("cannot find the primary monitor: {e}");
+                    tracing::warn!("cannot find the monitors: {e}");
                     return false;
                 }
             };
-            let (position, size) = (monitor.position(), monitor.size());
-            let rect = Rect {
-                x: position.x,
-                y: position.y,
-                width: i32::try_from(size.width).unwrap_or(i32::MAX),
-                height: i32::try_from(size.height).unwrap_or(i32::MAX),
+            let rect = |monitor: &tauri::Monitor| {
+                let (position, size) = (monitor.position(), monitor.size());
+                Rect {
+                    x: position.x,
+                    y: position.y,
+                    width: i32::try_from(size.width).unwrap_or(i32::MAX),
+                    height: i32::try_from(size.height).unwrap_or(i32::MAX),
+                }
             };
-            let area = layout::area(rect, self.settings, monitor.scale_factor());
+            let rects: Vec<_> = monitors.iter().map(rect).collect();
+            let primary = self
+                .window
+                .primary_monitor()
+                .ok()
+                .flatten()
+                .and_then(|primary| rects.iter().position(|&r| r == rect(&primary)));
+            let choice = match self.settings.monitor {
+                Monitor::Game => Monitor::Primary,
+                monitor => monitor,
+            };
+            let Some(index) = layout::choose_monitor(choice, &rects, primary, || None) else {
+                return false;
+            };
+            let monitor = &monitors[index];
+            let area = layout::area(rects[index], &self.settings, monitor.scale_factor());
             if self.area == Some(area) {
                 return false;
             }
