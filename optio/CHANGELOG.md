@@ -4,6 +4,9 @@
 
 ### Changes
 
+- The memories of the agent ([#270](https://github.com/atlashq-gg/custos/issues/270)): notes of a guild, of a role, or of one member, each with an end. Optio keeps them in the new table `memories`, and deletes them after their end. The new options are `MaxMemoriesPerUser`, `MaxSharedMemories`, `MemorySlidingDays`, `MaxMemorySlidingDays`, and `MaxMemoryDays`.
+- The guild settings have `Access.MemoryRoleIds`: the roles that change the shared memories. `/optioadmin memories add` and `/optioadmin memories remove` change it.
+
 - The stream message of an event has the member `type` with the CloudEvents type of the event, for example `stockpile.changed` or `reminder.sent` ([#309](https://github.com/atlashq-gg/custos/issues/309)). A client can filter on it. A message of the kind `query` has no type.
 - The metrics `http.server.request.duration`, `optio.streams`, and `optio.queries` have the tags `user_agent.name` and `user_agent.version` ([#269](https://github.com/atlashq-gg/custos/issues/269)). The values come from the header `User-Agent` of the client, for example `Custos/0.5.0`. A request gets the tags only when it is authenticated.
 

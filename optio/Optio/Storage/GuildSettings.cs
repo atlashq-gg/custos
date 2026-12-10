@@ -78,11 +78,7 @@ public sealed record GuildSettings
     /// </summary>
     public GuildSettingsResult Check()
     {
-        var ids = Access
-            .QueryRoleIds.Concat(Access.ModeratorRoleIds)
-            .Concat(Prompts.Roles.Keys)
-            .Concat(Limits.Roles.Keys)
-            .Concat(Limits.Users.Keys);
+        var ids = RoleIds().Concat(Limits.Users.Keys);
         if (
             ids.Where(id => !SnowflakeListConverter.IsSnowflake(id))
                 .Select(id => (ulong?)id)
@@ -95,6 +91,7 @@ public sealed record GuildSettings
 
         var queryRoleIds = Access.QueryRoleIds.Distinct().ToList();
         var moderatorRoleIds = Access.ModeratorRoleIds.Distinct().ToList();
+        var memoryRoleIds = Access.MemoryRoleIds.Distinct().ToList();
         var guildPrompt = Text(Prompts.Guild);
         var rolePrompts = Prompts
             .Roles.Select(p => (p.Key, Text: Text(p.Value)))
@@ -103,6 +100,7 @@ public sealed record GuildSettings
 
         var refusal = Entries("Access.QueryRoleIds", queryRoleIds.Count)
             ?? Entries("Access.ModeratorRoleIds", moderatorRoleIds.Count)
+            ?? Entries("Access.MemoryRoleIds", memoryRoleIds.Count)
             ?? Entries("Prompts.Roles", rolePrompts.Count)
             ?? Entries("Limits.Roles", Limits.Roles.Count)
             ?? (
@@ -131,11 +129,20 @@ public sealed record GuildSettings
                 {
                     QueryRoleIds = queryRoleIds,
                     ModeratorRoleIds = moderatorRoleIds,
+                    MemoryRoleIds = memoryRoleIds,
                 },
                 Prompts = new PromptSettings { Guild = guildPrompt, Roles = rolePrompts },
             }
         );
     }
+
+    /// <summary>Each role ID of the document, also more than one time.</summary>
+    public IEnumerable<ulong> RoleIds() =>
+        Access
+            .QueryRoleIds.Concat(Access.ModeratorRoleIds)
+            .Concat(Access.MemoryRoleIds)
+            .Concat(Prompts.Roles.Keys)
+            .Concat(Limits.Roles.Keys);
 
     private static string? Text(string? text) =>
         string.IsNullOrWhiteSpace(text) ? null : text.Trim();
@@ -154,6 +161,11 @@ public sealed record AccessSettings
     /// <summary>The roles of the moderators of the schedules and the timeouts. Empty: an
     /// administrator only. An administrator is always a moderator.</summary>
     public IReadOnlyList<ulong> ModeratorRoleIds { get; init; } = [];
+
+    /// <summary>The roles that change the shared memories: the memories of the guild, and the
+    /// memories of the roles that the member has. Empty: an administrator only. An administrator
+    /// changes each memory.</summary>
+    public IReadOnlyList<ulong> MemoryRoleIds { get; init; } = [];
 }
 
 public sealed record PromptSettings

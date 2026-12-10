@@ -37,6 +37,23 @@ internal sealed record MemberLimit(long? Tokens, LimitSource Source, ulong Role 
     public static bool IsModerator(GuildSettings settings, MemberAccess member) =>
         member.IsAdministrator || member.RoleIds.Any(settings.Access.ModeratorRoleIds.Contains);
 
+    /// <summary>True when the member can change a shared memory: an administrator, or a member
+    /// with a memory role for a memory of the guild or of a role that the member has.</summary>
+    public static bool CanChangeShared(
+        GuildSettings settings,
+        MemberAccess member,
+        MemoryScope scope,
+        ulong? role
+    ) =>
+        member.IsAdministrator
+        || member.RoleIds.Any(settings.Access.MemoryRoleIds.Contains)
+            && scope switch
+            {
+                MemoryScope.Guild => true,
+                MemoryScope.Role => role is { } id && member.RoleIds.Contains(id),
+                _ => false,
+            };
+
     /// <summary>None for an administrator, else the limit of the user, else the largest limit of
     /// the roles of the member, else none.</summary>
     public static MemberLimit Of(GuildSettings settings, MemberAccess member, ulong user)

@@ -34,6 +34,7 @@ internal static class StorageSetup
         builder.Services.AddScoped<OperatorLimitStore>();
         builder.Services.AddScoped<ScheduleStore>();
         builder.Services.AddScoped<MemberTimeoutStore>();
+        builder.Services.AddScoped<MemoryStore>();
         builder.Services.AddSingleton<IMemberTimeouts, MemberTimeouts>();
         builder.Services.AddSingleton<UsageWindow>();
         builder.Services.AddScoped<UsageReport>();
@@ -43,8 +44,8 @@ internal static class StorageSetup
 
         // The migrator must start first: hosted services start in the order of registration.
         builder.Services.AddHostedService<DatabaseMigrator>();
-        builder.Services.AddSingleton<UsagePurge>();
-        builder.Services.AddHostedService(services => services.GetRequiredService<UsagePurge>());
+        builder.Services.AddSingleton<StoragePurge>();
+        builder.Services.AddHostedService(services => services.GetRequiredService<StoragePurge>());
         return builder;
     }
 }

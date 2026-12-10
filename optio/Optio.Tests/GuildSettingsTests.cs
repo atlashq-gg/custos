@@ -60,6 +60,25 @@ public sealed class GuildSettingsTests
     }
 
     [Test]
+    public void Check_keeps_each_memory_role_one_time_and_applies_the_cap()
+    {
+        var roles = Enumerable.Range(1, GuildSettings.MaxRoleEntries + 1).Select(Id).ToList();
+        var settings = new GuildSettings { Access = new() { MemoryRoleIds = [Role, Role] } };
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(
+                settings.Check().Settings!.Access.MemoryRoleIds,
+                Is.EqualTo(new[] { Role })
+            );
+            Assert.That(
+                (settings with { Access = new() { MemoryRoleIds = roles } }).Check().Refusal,
+                Does.Contain("Access.MemoryRoleIds has 26 entries")
+            );
+        }
+    }
+
+    [Test]
     public void Check_applies_the_caps_of_roles_and_texts_but_not_of_users()
     {
         var roles = Enumerable.Range(1, GuildSettings.MaxRoleEntries + 1).Select(Id).ToList();
@@ -227,7 +246,7 @@ public sealed class GuildSettingsTests
         {
             Assert.That(command.Name, Is.EqualTo("optioadmin"));
             Assert.That(command.DefaultGuildPermissions, Is.EqualTo(Permissions.Administrator));
-            Assert.That(handlers, Has.Count.EqualTo(13));
+            Assert.That(handlers, Has.Count.EqualTo(15));
             foreach (var handler in handlers)
             {
                 // RequireUserPermissions<TContext> sets ChannelPermissions: an Administrator has
