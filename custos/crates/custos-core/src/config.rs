@@ -134,6 +134,28 @@ const REST_OF_TEMPLATE: &str = r##"
 # error_color = "#ff4141"
 # input_color = "#ffb000"
 
+# The filter of the messages of the service, in the overlay and in the desktop notifications. An entry
+# is the type of an event, or the kind of a message: "event", "notice", "reminder", or "alert". Errors
+# and the messages of a question always show.
+# [filter]
+# With "blocklist", the messages that blocklist names do not show. With "allowlist", only the
+# messages that allowlist names show.
+# mode = "blocklist"
+# blocklist = []
+# allowlist = [
+#     "stockpile.changed",     # The items of a stockpile changed.
+#     "stockpile.low",         # A stockpile entry is below its minimum.
+#     "stockpile.restocked",   # A stockpile entry that was low is at its minimum again.
+#     "tunnel.config.changed", # The filter or the range of a maintenance tunnel changed.
+#     "tech.changed",          # A tech item of a structure is at 100 %.
+#     "field.spawned",         # The resource nodes of a field went up.
+#     "field.depleted",        # A field has no resource nodes.
+#     "field.full",            # The harvesters of a field are full.
+#     "factory.queues.free",   # A Mass Production Factory has free queues.
+#     "refinery.output.full",  # An output slot of a refinery is full.
+#     "reminder.sent",         # A reminder of a user.
+# ]
+
 # The query: a question to the service in plain language, if the service has a query.
 # [query]
 # The key that starts a question at the prompt of the overlay. The desktop can ask you to confirm it, and its settings can
@@ -169,6 +191,8 @@ pub struct Config {
     pub steam_root: Option<PathBuf>,
     #[serde(default)]
     pub overlay: Overlay,
+    #[serde(default)]
+    pub filter: Filter,
     #[serde(default)]
     pub query: Query,
     #[serde(default)]
@@ -212,6 +236,48 @@ impl Log {
 #[must_use]
 pub fn data_dir() -> Option<PathBuf> {
     dirs::data_local_dir().map(|dir| dir.join("custos"))
+}
+
+/// The `[filter]` table: which messages of the service show, in the overlay and in the desktop
+/// notifications.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Filter {
+    pub mode: FilterMode,
+    /// The types and kinds that do not show in the mode [`FilterMode::Blocklist`].
+    pub blocklist: Vec<String>,
+    /// The types and kinds that show in the mode [`FilterMode::Allowlist`].
+    pub allowlist: Vec<String>,
+}
+
+/// The list of the [`Filter`] that applies.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum FilterMode {
+    /// All messages show, except the messages that `blocklist` names.
+    #[default]
+    Blocklist,
+    /// Only the messages that `allowlist` names show.
+    Allowlist,
+}
+
+impl Filter {
+    /// True when a message of the service with this kind and this event type shows. A list entry
+    /// names the type or the kind. An error and a message of a query always show.
+    #[must_use]
+    pub fn shows(&self, kind: &str, event_type: Option<&str>) -> bool {
+        if [crate::stream::ERROR, crate::stream::QUERY].contains(&kind) {
+            return true;
+        }
+        let names = |list: &[String]| {
+            list.iter()
+                .any(|entry| entry == kind || Some(entry.as_str()) == event_type)
+        };
+        match self.mode {
+            FilterMode::Blocklist => !names(&self.blocklist),
+            FilterMode::Allowlist => names(&self.allowlist),
+        }
+    }
 }
 
 /// The `[query]` table.
@@ -415,6 +481,8 @@ pub enum ConfigError {
     HorizontalOffset(u8),
     #[error("overlay.{0} must be from 1 to {MAX_OVERLAY_LIMIT}: {1}")]
     OverlayLimit(&'static str, u8),
+    #[error("filter.{0} must not have an empty entry")]
+    FilterEntry(&'static str),
     #[error("query.key is {0}")]
     QueryKey(String),
     #[error("query.answer_seconds must be from 1 to {MAX_ANSWER_SECONDS}: {0}")]
@@ -517,6 +585,15 @@ fn parse(text: &str) -> Result<Config, ParseError> {
     for (name, value) in [("messages", config.overlay.messages), ("lines", config.overlay.lines)] {
         if !(1..=MAX_OVERLAY_LIMIT).contains(&value) {
             return Err(ParseError::Rule(ConfigError::OverlayLimit(name, value)));
+        }
+    }
+
+    for (name, list) in [
+        ("blocklist", &config.filter.blocklist),
+        ("allowlist", &config.filter.allowlist),
+    ] {
+        if list.iter().any(String::is_empty) {
+            return Err(ParseError::Rule(ConfigError::FilterEntry(name)));
         }
     }
 
@@ -704,18 +781,24 @@ mod tests {
         assert!(!template.contains("/home/user"));
     }
 
-    #[test]
-    fn template_examples_are_valid_and_are_the_defaults() {
+    /// The configuration of the template with each example line out of its comment.
+    fn uncommented_template() -> Config {
         let template = template();
         let text: Vec<_> = template
             .lines()
             .map(|line| {
                 line.strip_prefix("# ")
-                    .filter(|l| l.contains(" = ") || l.starts_with('['))
+                    .filter(|l| l.contains(" = ") || l.starts_with(['[', ']', ' ']))
                     .unwrap_or(line)
             })
             .collect();
         let Ok(config) = parse(&text.join("\n")) else { panic!() };
+        config
+    }
+
+    #[test]
+    fn template_examples_are_valid_and_are_the_defaults() {
+        let config = uncommented_template();
         let defaults = parse("").ok().unwrap();
         assert_eq!(
             (
@@ -725,6 +808,8 @@ mod tests {
                 config.upload_start_delay_seconds,
                 config.quit_with_game,
                 config.overlay,
+                config.filter.mode,
+                config.filter.blocklist,
                 config.query,
                 config.log.path(),
                 config.log.level
@@ -736,6 +821,8 @@ mod tests {
                 defaults.upload_start_delay_seconds,
                 defaults.quit_with_game,
                 defaults.overlay,
+                defaults.filter.mode,
+                defaults.filter.blocklist,
                 defaults.query,
                 defaults.log.path(),
                 defaults.log.level
@@ -808,6 +895,55 @@ mod tests {
         assert!(matches!(
             parse("[query]\nscroll_down = \"PageUp\""),
             Err(ParseError::Rule(ConfigError::SameScrollKeys(_)))
+        ));
+    }
+
+    #[test]
+    fn template_allowlist_has_the_known_types() {
+        let config = uncommented_template();
+        assert_eq!(config.filter.allowlist.len(), 11);
+        assert!(config.filter.allowlist.contains(&"stockpile.changed".to_owned()));
+    }
+
+    #[test]
+    fn blocklist_hides_the_named_types_and_kinds() {
+        let Ok(config) = parse("[filter]\nblocklist = [\"stockpile.changed\", \"notice\"]") else {
+            panic!()
+        };
+        let filter = config.filter;
+        assert!(!filter.shows("event", Some("stockpile.changed")));
+        assert!(filter.shows("alert", Some("stockpile.low")));
+        assert!(!filter.shows("notice", None));
+        assert!(filter.shows("event", None));
+        assert!(Filter::default().shows("event", Some("stockpile.changed")));
+    }
+
+    #[test]
+    fn allowlist_shows_only_the_named_types_and_kinds() {
+        let Ok(config) = parse("[filter]\nmode = \"allowlist\"\nallowlist = [\"stockpile.low\", \"reminder\"]") else {
+            panic!()
+        };
+        let filter = config.filter;
+        assert!(filter.shows("alert", Some("stockpile.low")));
+        assert!(filter.shows("reminder", Some("reminder.sent")));
+        assert!(!filter.shows("event", Some("stockpile.changed")));
+        assert!(!filter.shows("event", None));
+    }
+
+    #[test]
+    fn errors_and_queries_always_show() {
+        let Ok(config) = parse("[filter]\nmode = \"allowlist\"\nblocklist = [\"error\"]") else {
+            panic!()
+        };
+        assert!(config.filter.shows("error", None));
+        assert!(config.filter.shows("query", None));
+    }
+
+    #[test]
+    fn empty_filter_entry_is_refused() {
+        assert!(matches!(
+            parse("[filter]\nblocklist = [\"\"]"),
+            Err(ParseError::Rule(ConfigError::FilterEntry("blocklist")))
         ));
     }
 

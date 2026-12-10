@@ -102,6 +102,7 @@ The schema is [schemas/message.schema.json](schemas/message.schema.json).
 | `text` | string | no | Plain text for the user, 500 characters at most. A message of the kind `query` has its own limit ([06-query.md](06-query.md#messages)). Custos shows the text as it is. |
 | `reference` | string | no | A message with the reference of a shown message replaces it. A message with a reference and no `text` removes it. |
 | `source` | string | no | A short name of the part of the service that made the message. |
+| `type` | string | no | The type of the event at the part of the service that made it, for example `stockpile.changed`. A client can use it to filter the messages. A message of the kind `query` has no type. |
 
 Custos MUST NOT interpret `text` as markup.
 
