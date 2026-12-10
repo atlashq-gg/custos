@@ -1,6 +1,14 @@
 # Changelog
 
-## Unreleased
+## 0.3.0
+
+A release with the memories of the agent, the event type in the stream message, and the client tags of the metrics.
+
+### Upgrade
+
+- Optio adds the table `memories` with a migration when it starts.
+- To let members who are not administrators change the memories of the guild and of their roles, add their roles with `/optioadmin memories add`. With no such role, only the administrators of a guild change the shared memories.
+- Run the evaluation set after the upgrade if the system prompt of the deployment is not the example: the prompt now ends with the index of the memories.
 
 ### Changes
 
@@ -9,7 +17,6 @@
 - An evaluation case can have `memories` for the index of the prompt.
 - `/optio memories list|view|delete` for the memories that a member sees, and `/optiomod memories list|search|view|delete` for the moderators. A delete by a moderator sends the creator a direct message with the reason.
 - The guild settings have `Access.MemoryRoleIds`: the roles that change the shared memories. `/optioadmin memories add` and `/optioadmin memories remove` change it.
-
 - The stream message of an event has the member `type` with the CloudEvents type of the event, for example `stockpile.changed` or `reminder.sent` ([#309](https://github.com/atlashq-gg/custos/issues/309)). A client can filter on it. A message of the kind `query` has no type.
 - The metrics `http.server.request.duration`, `optio.streams`, and `optio.queries` have the tags `user_agent.name` and `user_agent.version` ([#269](https://github.com/atlashq-gg/custos/issues/269)). The values come from the header `User-Agent` of the client, for example `Custos/0.5.0`. A request gets the tags only when it is authenticated.
 
