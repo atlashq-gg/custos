@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -171,8 +170,6 @@ internal sealed partial class ScheduleStore(
     /// query.</summary>
     public const int MaxText = 500;
 
-    private const string IdAlphabet = "abcdefghijklmnopqrstuvwxyz0123456789";
-
     /// <summary>Makes a schedule. Gives the row, or the cause of a refusal as a text for the
     /// user.</summary>
     public async Task<(ScheduleRow? Row, string? Error)> CreateAsync(
@@ -216,11 +213,11 @@ internal sealed partial class ScheduleStore(
             );
         }
 
-        for (var attempt = 0; ; attempt++)
-        {
-            var row = new ScheduleRow
+        var row = await RandomIds.AddAsync(
+            db,
+            id => new ScheduleRow
             {
-                Id = RandomNumberGenerator.GetString(IdAlphabet, 8),
+                Id = id,
                 GuildId = (long)schedule.Guild,
                 UserId = (long)schedule.User,
                 Kind = schedule.Kind,
@@ -234,19 +231,10 @@ internal sealed partial class ScheduleStore(
                 State = ScheduleState.Active,
                 NextRun = firstRun,
                 CreatedAt = now,
-            };
-            db.Schedules.Add(row);
-            try
-            {
-                await db.SaveChangesAsync(cancellationToken);
-                return (row, null);
-            }
-            catch (DbUpdateException) when (attempt < 2)
-            {
-                // Another schedule has the ID: try a new one.
-                db.Entry(row).State = EntityState.Detached;
-            }
-        }
+            },
+            cancellationToken
+        );
+        return (row, null);
     }
 
     /// <summary>The start of the minute of <paramref name="time"/>, or of the next minute when

@@ -179,6 +179,26 @@ public sealed class OptioOptions : IValidatableObject
     [Range(1, 300)]
     public int SchedulePollSeconds { get; set; } = 30;
 
+    /// <summary>The largest number of own memories of one member in one guild.</summary>
+    [Range(1, 1_000)]
+    public int MaxMemoriesPerUser { get; set; } = 25;
+
+    /// <summary>The largest number of memories of a guild and of its roles.</summary>
+    [Range(1, 1_000)]
+    public int MaxSharedMemories { get; set; } = 50;
+
+    /// <summary>The window of a sliding memory in days, when the model gives none.</summary>
+    [Range(1, 3650)]
+    public int MemorySlidingDays { get; set; } = 30;
+
+    /// <summary>The longest window of a sliding memory in days.</summary>
+    [Range(1, 3650)]
+    public int MaxMemorySlidingDays { get; set; } = 90;
+
+    /// <summary>The latest fixed end of a memory, in days after now.</summary>
+    [Range(1, 3650)]
+    public int MaxMemoryDays { get; set; } = 365;
+
     /// <summary>The default pool of a guild: the tokens of all its members in one hour. An
     /// operator limit of the guild replaces it. Without either, a guild has no pool.</summary>
     [Range(1, long.MaxValue)]
@@ -219,6 +239,12 @@ public sealed class OptioOptions : IValidatableObject
         {
             yield return new ValidationResult(
                 $"The name {Harness.InternalToolSource.Service} is for the internal tools."
+            );
+        }
+        if (MemorySlidingDays > MaxMemorySlidingDays)
+        {
+            yield return new ValidationResult(
+                "MemorySlidingDays must not be more than MaxMemorySlidingDays."
             );
         }
         if (OperatorGuildId is not null && OperatorRoleIds.Length == 0)

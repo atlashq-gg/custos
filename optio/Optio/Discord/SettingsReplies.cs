@@ -36,13 +36,7 @@ internal static class SettingsReplies
         var text = new StringBuilder("Optio saved the settings.");
         var unknown = guild is null
             ? []
-            : settings
-                .Access.QueryRoleIds.Concat(settings.Access.ModeratorRoleIds)
-                .Concat(settings.Prompts.Roles.Keys)
-                .Concat(settings.Limits.Roles.Keys)
-                .Distinct()
-                .Where(id => !guild.Roles.ContainsKey(id))
-                .ToList();
+            : settings.RoleIds().Distinct().Where(id => !guild.Roles.ContainsKey(id)).ToList();
         if (unknown.Count > 0)
         {
             text.Append(" The guild has no role with these IDs: ")

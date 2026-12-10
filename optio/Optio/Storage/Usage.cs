@@ -1,5 +1,4 @@
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Options;
 using Optio.Harness;
 using Optio.Queries;
 using Optio.Telemetry;
@@ -80,44 +79,4 @@ internal sealed partial class UsageRecorder(
         Message = "The token use of query {Reference} is not in the database"
     )]
     private static partial void LogNotRecorded(ILogger logger, Exception e, string reference);
-}
-
-/// <summary>Removes the usage rows older than <see cref="OptioOptions.UsageRetentionDays"/>, when
-/// Optio starts and then each day.</summary>
-internal sealed partial class UsagePurge(
-    IServiceScopeFactory scopes,
-    IOptions<OptioOptions> options,
-    TimeProvider time,
-    ILogger<UsagePurge> logger
-) : BackgroundService
-{
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
-    {
-        using var timer = new PeriodicTimer(TimeSpan.FromDays(1), time);
-        do
-        {
-            try
-            {
-                await PurgeAsync(stoppingToken);
-            }
-            catch (Exception e) when (!stoppingToken.IsCancellationRequested)
-            {
-                LogPurgeFailed(logger, e);
-            }
-        } while (await timer.WaitForNextTickAsync(stoppingToken));
-    }
-
-    /// <summary>Removes the old rows, and gives their number.</summary>
-    public async Task<int> PurgeAsync(CancellationToken cancellationToken)
-    {
-        var before = time.GetUtcNow().AddDays(-options.Value.UsageRetentionDays);
-        await using var scope = scopes.CreateAsyncScope();
-        return await scope
-            .ServiceProvider.GetRequiredService<OptioDbContext>()
-            .QueryUsage.Where(u => u.At < before)
-            .ExecuteDeleteAsync(cancellationToken);
-    }
-
-    [LoggerMessage(Level = LogLevel.Error, Message = "The removal of old usage rows failed")]
-    private static partial void LogPurgeFailed(ILogger logger, Exception e);
 }
