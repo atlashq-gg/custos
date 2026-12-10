@@ -4,6 +4,7 @@ using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.Extensions.Options;
 using Optio.Queries;
+using Optio.Telemetry;
 
 namespace Optio.Endpoints;
 
@@ -81,7 +82,8 @@ internal static partial class QueryEndpoint
                     body.Text!,
                     body.NewConversation,
                     body.TimeZone,
-                    body.Locale
+                    body.Locale,
+                    ClientAgent.Of(http.Request)
                 ),
                 token,
                 Expiry(user),

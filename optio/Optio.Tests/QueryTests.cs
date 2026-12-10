@@ -563,6 +563,30 @@ public sealed class QueryTests
     }
 
     [Test]
+    public async Task Closed_query_counts_with_the_name_and_the_version_of_the_client()
+    {
+        using var queries = new MetricCollector<long>(
+            _factory.Services.GetRequiredService<OptioMetrics>().Meter,
+            OptioMetrics.Queries
+        );
+        _factory.Model.Turns.Enqueue(FakeModel.Answer("40 rifles."));
+        using var client = Client();
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("Custos/0.5.0");
+
+        await client.PostAsJsonAsync(QueryPath, Query("query-0047"));
+        await WaitForStateAsync("query-0047", QueryStates.Closed);
+        await queries.WaitForMeasurementsAsync(1, TimeSpan.FromSeconds(10));
+
+        var closed = queries.GetMeasurementSnapshot().Single();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(closed.Tags[OptioMetrics.CauseTag], Is.EqualTo(QueryStates.Answer));
+            Assert.That(closed.Tags[OptioMetrics.UserAgentNameTag], Is.EqualTo("Custos"));
+            Assert.That(closed.Tags[OptioMetrics.UserAgentVersionTag], Is.EqualTo("0.5.0"));
+        }
+    }
+
+    [Test]
     public async Task Member_without_a_query_role_gets_403()
     {
         const ulong user = 400000000000000003;

@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Http.Features;
 using OpenTelemetry;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Resources;
@@ -59,4 +60,25 @@ internal static class TelemetrySetup
 
         return builder;
     }
+
+    /// <summary>Adds the name and the version of the client (<see cref="ClientAgent"/>) to the
+    /// request metric <c>http.server.request.duration</c>. Only an authenticated request gets the
+    /// tags, so an anonymous caller cannot add series. Call it after <c>UseAuthentication</c>.
+    /// </summary>
+    public static IApplicationBuilder UseClientAgent(this IApplicationBuilder app) =>
+        app.Use(
+            (context, next) =>
+            {
+                if (
+                    context.User.Identity?.IsAuthenticated == true
+                    && ClientAgent.Of(context.Request) is { } agent
+                    && context.Features.Get<IHttpMetricsTagsFeature>() is { } metrics
+                )
+                {
+                    metrics.Tags.Add(new(OptioMetrics.UserAgentNameTag, agent.Name));
+                    metrics.Tags.Add(new(OptioMetrics.UserAgentVersionTag, agent.Version));
+                }
+                return next(context);
+            }
+        );
 }

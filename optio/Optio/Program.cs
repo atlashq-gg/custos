@@ -52,6 +52,7 @@ var app = builder.Build();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.UseAuthentication();
+app.UseClientAgent();
 app.UseAuthorization();
 
 app.MapDiscovery();

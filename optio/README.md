@@ -412,16 +412,18 @@ The connection string of the broker is `ConnectionStrings:events` (`ConnectionSt
 |---|---|
 | `optio.events` | The events that the reader of each open stream got, by `outcome`: `sent`, `denied` (the policy does not permit it), `no_bot` (the bot is not in the guild), or `invalid` (not valid, or an unknown policy version). |
 | `optio.events.age` | The age of each event when Optio sends it, by `source`. A high age in normal operation shows that a client or Optio is slow. |
-| `optio.streams` | The open streams. |
+| `optio.streams` | The open streams, by `user_agent.name` and `user_agent.version`. |
 | `optio.stream.users` | The users with one open stream or more, by `guild`. |
 | `optio.events.published` | The events on the broker, by `guild` and `source`. It counts each event one time, not for each stream. Each instance of Optio counts each event. |
-| `optio.queries` | The queries that closed, by `cause` of [spec/06-query.md](../spec/06-query.md), for example `answer`, `failed`, or `interrupted`. |
+| `optio.queries` | The queries that closed, by `cause` of [spec/06-query.md](../spec/06-query.md), for example `answer`, `failed`, or `interrupted`, and by `user_agent.name` and `user_agent.version`. |
 | `optio.tool.calls` | The tool calls of the queries, by `service`, `tool`, and `outcome`: `ok`, `error` (the tool gave an error), or `failed` (no result from the service). |
 | `optio.model.tokens` | The tokens of the requests to the model, by `guild` and `type`: `input`, `output`, `cache_read`, or `cache_write`. |
 | `optio.schedules.runs` | The runs of the [schedules](#schedules), by `guild`, `kind` (`reminder` or `query`), and `outcome`: `ok`, `partial`, `failed`, `refused`, `no_grant`, `result_unknown`, or `timeout`. |
 | `optio.discord.request.duration` | The requests of the bot to the REST API of Discord, in seconds, by `outcome` (`ok`, `client_error`, `rate_limited` (`429`), `server_error` (`5xx`), or `error` (no answer)) and `route` (the method and the path, with `{id}` for each ID and token, for example `GET /guilds/{id}/members/{id}`). A lookup that a cache answers is not a request. |
 | `optio.discord.gateway.events` | The gateway events that change the cache of the members and their roles, by `type`: `ready`, `guild_create`, `member_chunk`, `member_add`, `member_update`, or `member_remove`. |
 | `optio.cache.lookups` | The lookups in a cache, by `cache` and `result` (`hit` or `miss`). `member_connect`: the roles of a user when a stream opens. `member_access`: the roles of a user for a query or a command, from the streams of the user. `member`: a member in the cache of the gateway. `token_exchange`: a token of the exchange with the authorization server. |
+
+The tags `user_agent.name` and `user_agent.version` are the name and the version of the client, for example `Custos` and `0.5.0`. They come from the first product of the header `User-Agent` ([spec/README.md](../spec/README.md#conventions)). A header in another format, and a scheduled query, give no such tags. The ASP.NET Core metric `http.server.request.duration` also has the tags, but only for an authenticated request.
 
 ## Format
 

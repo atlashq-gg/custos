@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Diagnostics.Metrics;
 
 namespace Optio.Telemetry;
@@ -28,6 +29,8 @@ internal sealed class OptioMetrics
     public const string RouteTag = "route";
     public const string CacheTag = "cache";
     public const string ResultTag = "result";
+    public const string UserAgentNameTag = "user_agent.name";
+    public const string UserAgentVersionTag = "user_agent.version";
 
     private readonly Counter<long> _events;
     private readonly Histogram<double> _eventAge;
@@ -58,7 +61,11 @@ internal sealed class OptioMetrics
             "The age of each event when Optio sends it to a client. A high age in normal "
                 + "operation shows that a client or Optio is slow."
         );
-        _streams = Meter.CreateUpDownCounter<long>(Streams, "{stream}", "The open streams.");
+        _streams = Meter.CreateUpDownCounter<long>(
+            Streams,
+            "{stream}",
+            "The open streams, by the name and the version of the client."
+        );
         _streamUsers = Meter.CreateUpDownCounter<long>(
             StreamUsers,
             "{user}",
@@ -74,7 +81,7 @@ internal sealed class OptioMetrics
             Queries,
             "{query}",
             "The queries that closed, by the cause of spec/06-query.md, for example answer, "
-                + "failed, or interrupted."
+                + "failed, or interrupted, and by the name and the version of the client."
         );
         _toolCalls = Meter.CreateCounter<long>(
             ToolCalls,
@@ -151,9 +158,9 @@ internal sealed class OptioMetrics
     public void EventAgeOf(string source, TimeSpan age) =>
         _eventAge.Record(age.TotalSeconds, new KeyValuePair<string, object?>(SourceTag, source));
 
-    public void StreamOpened() => _streams.Add(1);
+    public void StreamOpened(ClientAgent? agent) => _streams.Add(1, Agent(agent));
 
-    public void StreamClosed() => _streams.Add(-1);
+    public void StreamClosed(ClientAgent? agent) => _streams.Add(-1, Agent(agent));
 
     /// <summary>A user of <paramref name="guild"/> opened a first stream (+1), or closed the last
     /// one (-1).</summary>
@@ -170,8 +177,12 @@ internal sealed class OptioMetrics
             new KeyValuePair<string, object?>(OutcomeTag, outcome)
         );
 
-    public void QueryClosed(string cause) =>
-        _queries.Add(1, new KeyValuePair<string, object?>(CauseTag, cause));
+    public void QueryClosed(string cause, ClientAgent? agent)
+    {
+        var tags = Agent(agent);
+        tags.Add(new(CauseTag, cause));
+        _queries.Add(1, in tags);
+    }
 
     public void ToolCall(string service, string tool, string outcome) =>
         _toolCalls.Add(
@@ -189,6 +200,13 @@ internal sealed class OptioMetrics
         _modelTokens.Add(usage.CacheRead, id, new(TypeTag, "cache_read"));
         _modelTokens.Add(usage.CacheWrite, id, new(TypeTag, "cache_write"));
     }
+
+    /// <summary>The tags of the name and the version of the client, or no tag for a client with
+    /// another header or a query with no client.</summary>
+    private static TagList Agent(ClientAgent? agent) =>
+        agent is null
+            ? []
+            : [new(UserAgentNameTag, agent.Name), new(UserAgentVersionTag, agent.Version)];
 
     /// <summary>The tag of a guild: its ID as a string. The number of guilds is small, so the
     /// number of series stays small.</summary>

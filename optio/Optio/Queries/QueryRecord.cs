@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Optio.Telemetry;
 
 namespace Optio.Queries;
 
@@ -55,6 +56,8 @@ internal sealed record QueryClient(string Key, ulong Guild, ulong User)
 /// <paramref name="Deadline"/> is the end of the question. <paramref name="Decision"/> is the
 /// action that won for the last question, or <c>stop</c>. <paramref name="TimeZone"/> and
 /// <paramref name="Locale"/> are the zone and the locale of the request, for the internal tools.
+/// <paramref name="Agent"/> is the name and the version of the client that sent it, for the
+/// metrics. A scheduled query has none.
 /// </summary>
 internal sealed record QueryRecord(
     string Reference,
@@ -72,7 +75,8 @@ internal sealed record QueryRecord(
     PendingStep? Pending = null,
     string? Decision = null,
     string? TimeZone = null,
-    string? Locale = null
+    string? Locale = null,
+    ClientAgent? Agent = null
 )
 {
     public bool IsOpen => State != QueryStates.Closed;

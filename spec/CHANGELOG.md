@@ -22,3 +22,4 @@ First version. It has no minor or patch versions.
 - Stream message of the kind `alert`: a message that needs the attention of the user, for example a stockpile entry below its minimum.
 - Optional discovery member `redirect_uri`: a page of the service that is the redirect URI of the login. The page sends the browser on to `custos://oauth2callback`, and tells the user that the login is complete.
 - Optional member `type` of the stream message: the type of the event, for example `stockpile.changed`, so that a client can filter the messages.
+- Custos SHOULD send its name and version as the first product of the `User-Agent` header, for example `Custos/0.5.0`. A service can then count the requests of each client version.
