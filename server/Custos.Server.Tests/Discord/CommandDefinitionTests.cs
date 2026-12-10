@@ -9,7 +9,7 @@ namespace Custos.Server.Tests.Discord;
 public sealed class CommandDefinitionTests
 {
     [Test]
-    public async Task Custos_has_the_commands_with_the_mode_and_period_choices()
+    public async Task Custos_has_the_commands_with_their_options_and_choices()
     {
         var service =
             new ApplicationCommandService<
@@ -24,6 +24,7 @@ public sealed class CommandDefinitionTests
         var custos = commands.OfType<SlashCommandProperties>().Single(c => c.Name == "custos");
         var targets = custos.Options!.Single(o => o.Name == "targets");
         var leaderboard = custos.Options!.Single(o => o.Name == "leaderboard");
+        var requests = custos.Options!.Single(o => o.Name == "requests");
         var mode = targets
             .Options!.Single(o => o.Name == "set")
             .Options!.Single(o => o.Name == "mode");
@@ -32,7 +33,22 @@ public sealed class CommandDefinitionTests
         {
             Assert.That(
                 custos.Options!.Select(o => o.Name),
-                Is.EquivalentTo(new[] { "label", "leaderboard", "targets", "template" })
+                Is.EquivalentTo(new[] { "label", "leaderboard", "requests", "targets", "template" })
+            );
+            Assert.That(
+                requests.Options!.Select(o => o.Name),
+                Is.EquivalentTo(new[] { "view", "set", "cancel" })
+            );
+            Assert.That(
+                requests
+                    .Options!.Single(o => o.Name == "view")
+                    .Options!.First()
+                    .Choices!.Select(c => c.Name),
+                Is.EqualTo(new[] { "Open", "Fulfilled", "Cancelled", "All" })
+            );
+            Assert.That(
+                requests.Options!.Single(o => o.Name == "set").Options!.Select(o => o.Name),
+                Is.EqualTo(new[] { "item", "queues", "rank" })
             );
             Assert.That(
                 targets.Options!.Select(o => o.Name),

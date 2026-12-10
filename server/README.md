@@ -217,6 +217,16 @@ A guild sets goals for the Mass Production Factory: a number of full queues of o
 - A change needs the access `targets` ([Guild settings](#guild-settings)). The server writes one audit line to the log for each change.
 - A new request, a counted queue, a fulfilled request, and a cancelled request each give an event ([Requests](#requests)).
 
+### Request commands
+
+The commands act on the requests of the current war. The option `item` has autocomplete on the items of the Mass Production Factory, for example `Rifle (Small Arms)`. The option `request` has autocomplete on the open requests. Each reply is ephemeral, and the mentions of the members do not notify.
+
+| Command | Access | Content |
+|---|---|---|
+| `/custos requests view` | `read` | Shows the requests, each with its progress, rank, state, and contributors. The option `state` is `Open` (default), `Fulfilled`, `Cancelled`, or `All`. The option `member` shows only the requests that the member fulfilled queues of. |
+| `/custos requests set` | `targets` | Creates a request of an item with the options `queues` and `rank`, or changes the open request of the item. Without `rank`, the request has no rank. |
+| `/custos requests cancel` | `targets` | Cancels an open request. The queues that counted stay. |
+
 ## Leaderboard
 
 The leaderboard ranks the members of a guild by their points, as an incentive to keep the records current. Issues #152 and #289 hold the design.
