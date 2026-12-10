@@ -23,6 +23,7 @@ This project defines the contract between Custos and a compliant service. Custos
 - A service MUST use HTTPS. Custos MAY use HTTP only for a host that is `localhost` or a loopback address.
 - An error response uses `application/problem+json` ([RFC 9457](https://www.rfc-editor.org/rfc/rfc9457)).
 - A service MAY add members to a JSON document. Custos MUST ignore members that it does not know.
+- Custos SHOULD send a `User-Agent` header ([RFC 9110](https://www.rfc-editor.org/rfc/rfc9110#name-user-agent)) on each request. The first product of the header is the name and the version of the client, for example `Custos/0.5.0`. The name has at most 32 letters, digits, and `-`, and starts with a letter. The version is a semantic version `MAJOR.MINOR.PATCH`, with an optional pre-release part. A service MAY use the header for its metrics. A service MUST NOT refuse a request because of this header.
 
 ## OpenAPI
 

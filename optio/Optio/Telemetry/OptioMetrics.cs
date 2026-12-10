@@ -29,6 +29,7 @@ internal sealed class OptioMetrics
     public const string RouteTag = "route";
     public const string CacheTag = "cache";
     public const string ResultTag = "result";
+    public const string UserAgentNameTag = "user_agent.name";
     public const string UserAgentVersionTag = "user_agent.version";
 
     private readonly Counter<long> _events;
@@ -63,7 +64,7 @@ internal sealed class OptioMetrics
         _streams = Meter.CreateUpDownCounter<long>(
             Streams,
             "{stream}",
-            "The open streams, by the version of Custos."
+            "The open streams, by the name and the version of the client."
         );
         _streamUsers = Meter.CreateUpDownCounter<long>(
             StreamUsers,
@@ -80,7 +81,7 @@ internal sealed class OptioMetrics
             Queries,
             "{query}",
             "The queries that closed, by the cause of spec/06-query.md, for example answer, "
-                + "failed, or interrupted, and by the version of Custos."
+                + "failed, or interrupted, and by the name and the version of the client."
         );
         _toolCalls = Meter.CreateCounter<long>(
             ToolCalls,
@@ -157,9 +158,9 @@ internal sealed class OptioMetrics
     public void EventAgeOf(string source, TimeSpan age) =>
         _eventAge.Record(age.TotalSeconds, new KeyValuePair<string, object?>(SourceTag, source));
 
-    public void StreamOpened(string? version) => _streams.Add(1, Version(version));
+    public void StreamOpened(ClientAgent? agent) => _streams.Add(1, Agent(agent));
 
-    public void StreamClosed(string? version) => _streams.Add(-1, Version(version));
+    public void StreamClosed(ClientAgent? agent) => _streams.Add(-1, Agent(agent));
 
     /// <summary>A user of <paramref name="guild"/> opened a first stream (+1), or closed the last
     /// one (-1).</summary>
@@ -176,9 +177,9 @@ internal sealed class OptioMetrics
             new KeyValuePair<string, object?>(OutcomeTag, outcome)
         );
 
-    public void QueryClosed(string cause, string? version)
+    public void QueryClosed(string cause, ClientAgent? agent)
     {
-        var tags = Version(version);
+        var tags = Agent(agent);
         tags.Add(new(CauseTag, cause));
         _queries.Add(1, in tags);
     }
@@ -200,10 +201,12 @@ internal sealed class OptioMetrics
         _modelTokens.Add(usage.CacheWrite, id, new(TypeTag, "cache_write"));
     }
 
-    /// <summary>The tag of the version of Custos (<see cref="ClientVersion"/>), or no tag for
-    /// another client or a query with no client.</summary>
-    private static TagList Version(string? version) =>
-        version is null ? [] : [new(UserAgentVersionTag, version)];
+    /// <summary>The tags of the name and the version of the client, or no tag for a client with
+    /// another header or a query with no client.</summary>
+    private static TagList Agent(ClientAgent? agent) =>
+        agent is null
+            ? []
+            : [new(UserAgentNameTag, agent.Name), new(UserAgentVersionTag, agent.Version)];
 
     /// <summary>The tag of a guild: its ID as a string. The number of guilds is small, so the
     /// number of series stays small.</summary>

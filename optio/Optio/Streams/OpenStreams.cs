@@ -12,8 +12,8 @@ internal sealed class OpenStreams(IOptions<OptioOptions> options, OptioMetrics m
     private readonly Dictionary<(ulong Guild, ulong User), int> _members = [];
 
     /// <summary>Counts one more stream of <paramref name="user"/> in <paramref name="guild"/>,
-    /// from the client <paramref name="version"/>. False when the user has the maximum.</summary>
-    public bool TryOpen(ulong guild, ulong user, string? version)
+    /// from the client <paramref name="agent"/>. False when the user has the maximum.</summary>
+    public bool TryOpen(ulong guild, ulong user, ClientAgent? agent)
     {
         bool first;
         lock (_users)
@@ -24,13 +24,13 @@ internal sealed class OpenStreams(IOptions<OptioOptions> options, OptioMetrics m
             _users[user] = count + 1;
             first = Change(_members, (guild, user), 1);
         }
-        metrics.StreamOpened(version);
+        metrics.StreamOpened(agent);
         if (first)
             metrics.StreamUser(guild, 1);
         return true;
     }
 
-    public void Close(ulong guild, ulong user, string? version)
+    public void Close(ulong guild, ulong user, ClientAgent? agent)
     {
         bool last;
         lock (_users)
@@ -38,7 +38,7 @@ internal sealed class OpenStreams(IOptions<OptioOptions> options, OptioMetrics m
             Change(_users, user, -1);
             last = Change(_members, (guild, user), -1);
         }
-        metrics.StreamClosed(version);
+        metrics.StreamClosed(agent);
         if (last)
             metrics.StreamUser(guild, -1);
     }

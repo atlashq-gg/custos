@@ -12,22 +12,36 @@ namespace Optio.Tests;
 public sealed class OpenStreamsTests
 {
     [Test]
-    public void Stream_counts_with_the_version_of_Custos()
+    public void Stream_counts_with_the_name_and_the_version_of_the_client()
     {
         using var services = Services();
         var metrics = services.GetRequiredService<OptioMetrics>();
         using var streams = new MetricCollector<long>(metrics.Meter, OptioMetrics.Streams);
         var open = new OpenStreams(Options.Create(new OptioOptions()), metrics);
 
-        open.TryOpen(Guild, Reader, "0.5.0");
+        var custos = new ClientAgent("Custos", "0.5.0");
+        open.TryOpen(Guild, Reader, custos);
         open.TryOpen(Guild, Reader, null);
-        open.Close(Guild, Reader, "0.5.0");
+        open.Close(Guild, Reader, custos);
 
         Assert.That(
             streams
                 .GetMeasurementSnapshot()
-                .Select(m => (m.Tags.GetValueOrDefault(OptioMetrics.UserAgentVersionTag), m.Value)),
-            Is.EqualTo(new (object?, long)[] { ("0.5.0", 1), (null, 1), ("0.5.0", -1) })
+                .Select(m =>
+                    (
+                        m.Tags.GetValueOrDefault(OptioMetrics.UserAgentNameTag),
+                        m.Tags.GetValueOrDefault(OptioMetrics.UserAgentVersionTag),
+                        m.Value
+                    )
+                ),
+            Is.EqualTo(
+                new (object?, object?, long)[]
+                {
+                    ("Custos", "0.5.0", 1),
+                    (null, null, 1),
+                    ("Custos", "0.5.0", -1),
+                }
+            )
         );
     }
 

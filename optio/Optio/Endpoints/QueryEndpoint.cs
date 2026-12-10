@@ -83,7 +83,7 @@ internal static partial class QueryEndpoint
                     body.NewConversation,
                     body.TimeZone,
                     body.Locale,
-                    ClientVersion.Of(http.Request)
+                    ClientAgent.Of(http.Request)
                 ),
                 token,
                 Expiry(user),

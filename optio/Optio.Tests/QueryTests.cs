@@ -563,7 +563,7 @@ public sealed class QueryTests
     }
 
     [Test]
-    public async Task Closed_query_counts_with_the_version_of_Custos()
+    public async Task Closed_query_counts_with_the_name_and_the_version_of_the_client()
     {
         using var queries = new MetricCollector<long>(
             _factory.Services.GetRequiredService<OptioMetrics>().Meter,
@@ -581,6 +581,7 @@ public sealed class QueryTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(closed.Tags[OptioMetrics.CauseTag], Is.EqualTo(QueryStates.Answer));
+            Assert.That(closed.Tags[OptioMetrics.UserAgentNameTag], Is.EqualTo("Custos"));
             Assert.That(closed.Tags[OptioMetrics.UserAgentVersionTag], Is.EqualTo("0.5.0"));
         }
     }
