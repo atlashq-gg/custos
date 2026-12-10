@@ -106,6 +106,15 @@ lines = 20
 text_color = "#00ff41"
 error_color = "#ff4141"
 input_color = "#ffb000"
+# The monitor: "game" (the monitor of Foxhole, on Linux only), "primary", or a number from 1, from
+# left to right, then from top to bottom. Default: "game" on Linux, "primary" on Windows.
+monitor = "game"
+# The time with nothing to show after which the overlay hides, in seconds, from 0 to 3600. 0 keeps
+# the overlay visible. Default: 0.
+hide_after_seconds = 0
+# The key that switches the overlay off and on, until the next change of this file. It needs Ctrl,
+# Alt, or Super, and it must not be the key of [query]. Default: "Ctrl+Alt+O".
+toggle_key = "Ctrl+Alt+O"
 
 # Optional. The filter of the messages of the service (see Filter).
 [filter]
@@ -163,6 +172,7 @@ In each library, the save folder is `steamapps/compatdata/505460/pfx/drive_c/use
 | **Pause**, **Resume** | Stops the uploads and the stream, and starts them again. |
 | **Sign in**, **Sign out** | See [Login](#login). |
 | **Ask a question** | Starts a question at the prompt of the overlay ([Query](#query)). Only while the overlay is open. |
+| **Show the overlay** | Switches the overlay off and on, as `toggle_key` in `[overlay]` does. The check mark shows the current state. |
 | **Open the documentation** | Opens the page of the service for players in the browser: `service_documentation` of the discovery document. The item is in the menu only when the service has this page. |
 | **Open configuration** | Opens the configuration file. |
 | **Quit** | Stops Custos. |
@@ -181,11 +191,15 @@ A message can have more than one line. A line break in the text starts a new lin
 
 The overlay shows at most `messages` messages and `lines` lines of text, from `[overlay]` in the configuration. The stricter limit applies. A line that wraps counts as more lines, so the overlay is never higher than `lines` lines on the screen. The question and its answer use at most half of `lines`, and the messages use the rest. Each new line pushes the older lines up. A line above the limits is hidden, but it stays. When a newer message goes, a hidden line that is still in its lifetime comes back. A message goes after 20 seconds. An error message, a reminder of the service (kind `reminder`), and an alert of the service (kind `alert`), go after 60 seconds. A new message with the reference of a kept message replaces it in place: the new text types again, and its 20 seconds start again. A message of the service with a reference and no text removes the message with that reference. A completed login removes the line that asks for the login. An accepted upload removes the error lines of the upload and of the service. When the game starts, the overlay shows the problems that are still current. Examples are a service that is not available, and a necessary sign-in. Such an error can show as a desktop notification before.
 
-On Linux, Custos finds the monitor of the game through the window list of XWayland. If it cannot find the game window, the desktop selects the monitor. On Windows, the overlay shows on the primary monitor.
+`monitor` in `[overlay]` sets the monitor of the overlay. With `"game"`, the default on Linux, Custos finds the monitor of the game through the window list of XWayland. If it cannot find the game window, the desktop selects the monitor. Custos cannot find the game window on Windows, so there `"game"` is the primary monitor, and `"primary"` is the default. A number selects a monitor in the order from left to right, then from top to bottom: `1` is the monitor at the left. If the number is larger than the number of monitors, the overlay shows on the primary monitor. On Linux on Wayland, the desktop does not always name a primary monitor. Then `"primary"` is the first monitor of the desktop.
+
+With `hide_after_seconds` in `[overlay]` larger than 0, the overlay hides when it has nothing to show for that time. It has nothing to show when no message shows, no question shows, and you do not type. The prompt and the line with the key do not count. A new message, a change of a message, a change of the question, and the key of a question show the overlay again. While the overlay hides, the messages do not go to desktop notifications.
+
+`toggle_key` in `[overlay]`, `Ctrl+Alt+O` by default, and **Show the overlay** in the tray menu switch the overlay off and on. While the overlay is off, Custos shows desktop notifications, as with `enabled = false`. The switch does not change the configuration file. The next change of the file ends the switch, and `enabled` of the file applies again.
 
 The overlay takes no pointer input, and no keyboard input except while the user types a question ([Query](#query)). Thus the game keeps them. When Foxhole stops, the overlay closes, and Custos shows desktop notifications.
 
-The overlay needs the layer-shell protocol of Wayland. GNOME does not have it. Thus on GNOME on Wayland, Custos starts again with the X11 backend of GTK (`GDK_BACKEND=x11`). The overlay is then an X11 window of XWayland above the other windows. Custos does this only with `enabled = true` in `[overlay]`, and only when `GDK_BACKEND` is not set. Custos decides this when it starts. Thus on GNOME, a change of `enabled` from `false` to `true` needs a restart of Custos. The tray, the notifications, and the login link then also use X11. On another desktop without the layer-shell protocol, Custos writes `cannot open the overlay` to the log and shows desktop notifications.
+The overlay needs the layer-shell protocol of Wayland. GNOME does not have it. Thus on GNOME on Wayland, Custos starts again with the X11 backend of GTK (`GDK_BACKEND=x11`). The overlay is then an X11 window of XWayland above the other windows. Custos does this only with `enabled = true` in `[overlay]`, and only when `GDK_BACKEND` is not set. Custos decides this when it starts. Thus on GNOME, a change of `enabled` from `false` to `true` needs a restart of Custos. For the same cause, the switch of `toggle_key` cannot open the overlay on GNOME when Custos started with `enabled = false`. The tray, the notifications, and the login link then also use X11. On another desktop without the layer-shell protocol, Custos writes `cannot open the overlay` to the log and shows desktop notifications.
 
 On Windows, the overlay is a transparent webview window above the other windows, with the page in `crates/custos-app/dist/overlay.html`. In Foxhole, select the mode "Windowed Fullscreen" or a windowed mode. A window cannot show above a game in exclusive fullscreen. Nobody tested the overlay on Windows with the game.
 
@@ -237,7 +251,7 @@ Each state has a deadline. If the service sends nothing before it, the overlay s
 
 The answer stays in the overlay until the next question, for `answer_seconds` at most. The question and the answer use at most half of `lines`. A longer answer is cut, and its last line tells the user that the key shows more. While the user types, the last answer can use all of `lines`, less the typed line. Without the overlay, a question of the service and the end of a query show as desktop notifications.
 
-On Linux, Custos asks the desktop for the key through the `GlobalShortcuts` portal when it starts. The desktop can ask the user to confirm the key. The portal knows Custos by its launcher entry `gg.atlashq.custos.desktop`, which `install.sh` installs. Without the entry, for example with a development build, the key does nothing, and the log shows `cannot register the application ID with the portal`. The desktop keeps the key, so a later change of `key` has no effect: change the key in the settings of the desktop. On KDE Plasma, it is in **System Settings**, **Keyboard**, **Shortcuts**. On Windows, Custos uses `key` as a hot key of Windows, and applies a change at once. If another application has the key, Custos writes a warning to the log.
+When Custos starts on Linux, it asks the desktop for two keys through the `GlobalShortcuts` portal: the key of the question, and `toggle_key` of `[overlay]`. The desktop can ask the user to confirm the keys. The portal knows Custos by its launcher entry `gg.atlashq.custos.desktop`, which `install.sh` installs. Without the entry, for example with a development build, the key does nothing, and the log shows `cannot register the application ID with the portal`. The desktop keeps the keys, so a later change of `key` or `toggle_key` has no effect: change the key in the settings of the desktop. On KDE Plasma, it is in **System Settings**, **Keyboard**, **Shortcuts**. On Windows, Custos uses `key` and `toggle_key` as hot keys of Windows, and applies a change at once. If another application has the key, Custos writes a warning to the log.
 
 The query needs the overlay. With `enabled = false` in `[overlay]`, or while Foxhole does not run, the key does nothing, and **Ask a question** in the tray menu is not available. On KDE Plasma and Sway, the overlay takes the keyboard with the mode Exclusive of the layer-shell protocol. This mode can make the game leave fullscreen while you type. On GNOME, the X11 window of the overlay takes the focus. Nobody tested the input with the game yet.
 

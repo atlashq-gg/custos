@@ -6,6 +6,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod ask;
+mod keys;
 mod overlay;
 
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -14,7 +15,7 @@ use std::sync::{Mutex, OnceLock};
 use custos_core::agent::{Agent, Command, Event, Settings, State};
 use custos_core::config;
 use custos_core::rotating_file::RotatingFile;
-use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
+use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::TrayIconBuilder;
 use tauri::{AppHandle, Manager, RunEvent, Wry};
 use tauri_plugin_deep_link::DeepLinkExt;
@@ -33,6 +34,8 @@ struct Tray {
     pause: MenuItem<Wry>,
     sign: MenuItem<Wry>,
     ask: MenuItem<Wry>,
+    /// Checked while the overlay is on: by the configuration, or by the switch.
+    overlay: CheckMenuItem<Wry>,
     /// In the menu only while the service has a page of documentation, which it opens.
     docs: MenuItem<Wry>,
     docs_url: Mutex<Option<tauri::Url>>,
@@ -41,8 +44,12 @@ struct Tray {
     agent: Mutex<Option<(mpsc::UnboundedSender<Command>, config::Config)>>,
     state: Mutex<Option<State>>,
     game_running: AtomicBool,
-    /// The key that starts a question, after Custos asked the desktop for it.
-    key: Mutex<Option<String>>,
+    /// The key that starts a question and the key that switches the overlay, after Custos asked the
+    /// desktop for them.
+    keys: Mutex<Option<[String; 2]>>,
+    /// The state of the overlay that the key or the tray item set, until the next change of the
+    /// configuration. `None` for `enabled` of the configuration.
+    overlay_switch: Mutex<Option<bool>>,
 }
 
 impl Tray {
@@ -52,8 +59,13 @@ impl Tray {
         }
     }
 
+    /// The `[overlay]` table, with `enabled` from the switch when it is set.
     fn overlay(&self) -> config::Overlay {
-        self.config(|config| config.overlay).unwrap_or_default()
+        let mut overlay = self.config(|config| config.overlay.clone()).unwrap_or_default();
+        if let Some(on) = *self.overlay_switch.lock().expect("the switch lock is not poisoned") {
+            overlay.enabled = on;
+        }
+        overlay
     }
 
     /// A value of the configuration that the agent runs with. `None` until the configuration is valid.
@@ -184,6 +196,8 @@ fn setup(app: &AppHandle, loaded: Result<config::Config, config::ConfigError>) -
     let sign = MenuItem::with_id(app, "sign", "Sign in", false, None::<&str>)?;
     // Enabled while the overlay is open, because the question is typed at its prompt.
     let ask = MenuItem::with_id(app, "ask", "Ask a question", false, None::<&str>)?;
+    let enabled = loaded.as_ref().is_ok_and(|config| config.overlay.enabled);
+    let overlay = CheckMenuItem::with_id(app, "overlay", "Show the overlay", true, enabled, None::<&str>)?;
     let docs = MenuItem::with_id(app, "docs", "Open the documentation", true, None::<&str>)?;
     let config_item = MenuItem::with_id(app, "config", "Open configuration", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
@@ -196,6 +210,7 @@ fn setup(app: &AppHandle, loaded: Result<config::Config, config::ConfigError>) -
             &pause,
             &sign,
             &ask,
+            &overlay,
             &config_item,
             &PredefinedMenuItem::separator(app)?,
             &quit,
@@ -216,12 +231,14 @@ fn setup(app: &AppHandle, loaded: Result<config::Config, config::ConfigError>) -
         pause,
         sign,
         ask,
+        overlay,
         docs,
         docs_url: Mutex::new(None),
         agent: Mutex::new(None),
         state: Mutex::new(None),
         game_running: AtomicBool::new(false),
-        key: Mutex::new(None),
+        keys: Mutex::new(None),
+        overlay_switch: Mutex::new(None),
     });
 
     match loaded {
@@ -277,7 +294,14 @@ fn apply(app: &AppHandle, config: config::Config) {
         *agent = old;
         return;
     }
-    let overlay_changed = old.as_ref().is_some_and(|(_, old)| old.overlay != config.overlay);
+    // Each change of the file ends the switch of the key and the tray item.
+    let switched = tray
+        .overlay_switch
+        .lock()
+        .expect("the switch lock is not poisoned")
+        .take()
+        .is_some();
+    let overlay_changed = switched || old.as_ref().is_some_and(|(_, old)| old.overlay != config.overlay);
     if let Some(filter) = LOG_FILTER.get()
         && old.as_ref().is_some_and(|(_, old)| old.log.level != config.log.level)
         && let Err(e) = filter.reload(EnvFilter::new(&config.log.level))
@@ -302,32 +326,31 @@ fn apply(app: &AppHandle, config: config::Config) {
     };
     tracing::info!("applied the configuration");
     let query = config.query.clone();
+    let toggle = config.overlay.toggle_shortcut();
     *agent = Some((commands, config));
     drop(agent);
 
-    apply_query(app, &query);
+    apply_keys(app, &query, &toggle);
 
     if overlay_changed && let Err(e) = update_overlay(app, tray.game_running.load(Ordering::Relaxed)) {
         tracing::warn!("cannot update the overlay: {e}");
     }
 }
 
-/// Applies the `[query]` table. Custos asks the desktop for the key one time: the desktop keeps the
-/// key, and its settings change it. On Windows, a new key replaces the old one at once.
-fn apply_query(app: &AppHandle, query: &config::Query) {
-    let key = query.shortcut();
-    let mut listening = app
-        .state::<Tray>()
-        .key
-        .lock()
-        .expect("the key lock is not poisoned")
-        .clone();
-    let changed = listening.as_deref() != Some(key.to_string().as_str());
+/// Applies the `[query]` table and the key of the switch. Custos asks the desktop for the keys one
+/// time: the desktop keeps the keys, and its settings change them. On Windows, new keys replace the
+/// old ones at once.
+fn apply_keys(app: &AppHandle, query: &config::Query, toggle: &custos_core::shortcut::Shortcut) {
+    let ask_key = query.shortcut();
+    let wanted = [ask_key.to_string(), toggle.to_string()];
+    let tray = app.state::<Tray>();
+    let mut listening = tray.keys.lock().expect("the key lock is not poisoned");
+    let changed = listening.as_ref() != Some(&wanted);
     if listening.is_none() || (cfg!(windows) && changed) {
-        ask::listen(app, &key);
-        listening = Some(key.to_string());
-        *app.state::<Tray>().key.lock().expect("the key lock is not poisoned") = listening;
+        keys::listen(app, &ask_key, toggle);
+        *listening = Some(wanted);
     }
+    drop(listening);
     let query = query.clone();
     if let Err(e) = app.run_on_main_thread(move || ask::configure(&query)) {
         tracing::warn!("cannot apply the query settings: {e}");
@@ -352,21 +375,42 @@ fn start_agent(app: &AppHandle, config: config::Config) -> mpsc::UnboundedSender
     commands
 }
 
-/// The overlay is open while Foxhole runs and the configuration enables it. If it does not open,
-/// Custos shows desktop notifications.
+/// The overlay is open while Foxhole runs and the configuration or the switch enables it. If it does
+/// not open, Custos shows desktop notifications.
 fn update_overlay(app: &AppHandle, game_running: bool) -> tauri::Result<()> {
     let settings = app.state::<Tray>().overlay();
     let handle = app.clone();
     app.run_on_main_thread(move || {
-        if !game_running || !settings.enabled {
+        let enabled = settings.enabled;
+        if !game_running || !enabled {
             overlay::close();
         } else if let Err(e) = overlay::open(&handle, settings) {
             tracing::warn!("cannot open the overlay: {e}. Custos shows desktop notifications.");
         }
-        if let Err(e) = handle.state::<Tray>().ask.set_enabled(overlay::is_open()) {
+        let tray = handle.state::<Tray>();
+        if let Err(e) = tray
+            .ask
+            .set_enabled(overlay::is_open())
+            .and_then(|()| tray.overlay.set_checked(enabled))
+        {
             tracing::warn!("cannot update the tray menu: {e}");
         }
     })
+}
+
+/// Switches the overlay off or on, until the next change of the configuration. The key and the tray
+/// item call it.
+fn toggle_overlay(app: &AppHandle) {
+    let tray = app.state::<Tray>();
+    let on = !tray.overlay().enabled;
+    *tray.overlay_switch.lock().expect("the switch lock is not poisoned") = Some(on);
+    tracing::info!(
+        "the overlay is {} until the next change of the configuration",
+        if on { "on" } else { "off" }
+    );
+    if let Err(e) = update_overlay(app, tray.game_running.load(Ordering::Relaxed)) {
+        tracing::warn!("cannot update the overlay: {e}");
+    }
 }
 
 fn on_agent_event(app: &AppHandle, event: Event) -> tauri::Result<()> {
@@ -463,6 +507,7 @@ fn on_menu_event(app: &AppHandle, event: &tauri::menu::MenuEvent) {
         "sign" if state == Some(State::SignedOut) => tray.send(Command::SignIn),
         "sign" => tray.send(Command::SignOut),
         "ask" => ask::start(),
+        "overlay" => toggle_overlay(app),
         "docs" => {
             let url = tray
                 .docs_url
