@@ -134,7 +134,20 @@ public sealed class ModerationTests
             Assert.That(
                 handlers.Select(h => h.GetCustomAttribute<SubSlashCommandAttribute>()!.Name),
                 Is.EquivalentTo(
-                    new[] { "set", "remove", "list", "list", "search", "view", "cancel" }
+                    new[]
+                    {
+                        "set",
+                        "remove",
+                        "list",
+                        "list",
+                        "search",
+                        "view",
+                        "cancel",
+                        "list",
+                        "search",
+                        "view",
+                        "delete",
+                    }
                 )
             );
             foreach (var handler in handlers)

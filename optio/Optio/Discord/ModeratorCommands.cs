@@ -242,6 +242,64 @@ public sealed class ModeratorCommands : ApplicationCommandModule<ApplicationComm
             Func<ScheduleReplies, Task<string>> work
         ) => SettingsReplies.Text(await ScheduleReplies.ReplyAsync(services, work));
     }
+
+    [SubSlashCommand("memories", "The memories of Optio in this guild")]
+    public sealed class MemoryCommands(IServiceProvider services)
+        : ApplicationCommandModule<ApplicationCommandContext>
+    {
+        [RequireModerator]
+        [SubSlashCommand("list", "The memories of the guild, or the memories of one member")]
+        public Task<InteractionMessageProperties> ListAsync(
+            [SlashCommandParameter(Name = "user", Description = "The member who made them")]
+                User? user = null
+        ) => ReplyAsync(r => r.ModeratorListAsync(Guild, user?.Id, default));
+
+        [RequireModerator]
+        [SubSlashCommand("search", "The memories whose title or text holds a text")]
+        public Task<InteractionMessageProperties> SearchAsync(
+            [SlashCommandParameter(
+                Name = "text",
+                Description = "A text",
+                MinLength = 1,
+                MaxLength = 100
+            )]
+                string text
+        ) => ReplyAsync(r => r.SearchAsync(Guild, text, default));
+
+        [RequireModerator]
+        [SubSlashCommand("view", "A memory of the guild in full")]
+        public Task<InteractionMessageProperties> ViewAsync(
+            [SlashCommandParameter(Name = "id", Description = "The ID of the memory")] string id
+        ) => ReplyAsync(r => r.ModeratorViewAsync(Guild, id, default));
+
+        [RequireModerator]
+        [SubSlashCommand("delete", "Delete a memory of the guild, and tell its creator why")]
+        public Task<InteractionMessageProperties> DeleteAsync(
+            [SlashCommandParameter(Name = "id", Description = "The ID of the memory")] string id,
+            [SlashCommandParameter(
+                Name = "reason",
+                Description = "The reason, for the creator",
+                MaxLength = MemberTimeoutStore.MaxReason
+            )]
+                string reason
+        ) =>
+            ReplyAsync(r =>
+                r.ModeratorDeleteAsync(
+                    Guild,
+                    Context.Guild?.Name ?? "of this command",
+                    id,
+                    reason,
+                    Context.User.Id,
+                    default
+                )
+            );
+
+        private ulong Guild => Context.Interaction.GuildId!.Value;
+
+        private async Task<InteractionMessageProperties> ReplyAsync(
+            Func<MemoryReplies, Task<string>> work
+        ) => SettingsReplies.Text(await MemoryReplies.ReplyAsync(services, work));
+    }
 }
 
 /// <summary>Only a moderator of Optio in the guild can use the command: an administrator, or a

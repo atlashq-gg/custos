@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using NetCord;
 using NetCord.Gateway;
@@ -93,4 +94,18 @@ internal static class SettingsReplies
             .WithContent(content)
             .WithAllowedMentions(AllowedMentionsProperties.None)
             .WithFlags(MessageFlags.Ephemeral);
+
+    /// <summary>The longest text in a line of a list.</summary>
+    private const int MaxLineText = 80;
+
+    /// <summary>A text on one line, cut to <see cref="MaxLineText"/> characters.</summary>
+    public static string Line(string text)
+    {
+        text = text.ReplaceLineEndings(" ");
+        return text.Length <= MaxLineText ? text : text[..(MaxLineText - 1)] + "…";
+    }
+
+    /// <summary>A time that Discord shows in the zone of the reader.</summary>
+    public static string Time(DateTimeOffset time) =>
+        string.Create(CultureInfo.InvariantCulture, $"<t:{time.ToUnixTimeSeconds()}:f>");
 }
