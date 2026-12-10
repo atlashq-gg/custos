@@ -42,6 +42,10 @@ pub fn template() -> String {
 
 # Quit Custos when Foxhole stops. Custos quits only after it saw Foxhole run.
 # quit_with_game = false
+
+# Ask GitHub for a newer stable release of Custos when Custos starts. The request sends only the
+# version of Custos.
+# check_for_updates = true
 {platform}{rest}{log}"#,
         platform = platform_template(),
         rest = REST_OF_TEMPLATE.replace("{monitor}", &Monitor::default().to_string()),
@@ -195,6 +199,9 @@ pub struct Config {
     /// True when Custos quits after Foxhole stops.
     #[serde(default)]
     pub quit_with_game: bool,
+    /// True when Custos asks GitHub for a newer stable release when it starts.
+    #[serde(default = "default_true")]
+    pub check_for_updates: bool,
     pub save_dir: Option<PathBuf>,
     /// Linux only.
     pub steam_root: Option<PathBuf>,
@@ -543,6 +550,10 @@ fn default_service_url() -> Url {
     Url::parse(DEFAULT_SERVICE_URL).expect("the default service URL is valid")
 }
 
+fn default_true() -> bool {
+    true
+}
+
 fn default_interval() -> u64 {
     DEFAULT_UPLOAD_INTERVAL_SECONDS
 }
@@ -752,6 +763,7 @@ mod tests {
         assert_eq!(config.upload_start_delay_seconds, DEFAULT_UPLOAD_START_DELAY_SECONDS);
         assert_eq!(config.save_dir, None);
         assert!(!config.quit_with_game);
+        assert!(config.check_for_updates);
         assert_eq!(config.overlay, Overlay::default());
     }
 
@@ -764,6 +776,7 @@ mod tests {
             upload_delay_seconds = 5
             upload_start_delay_seconds = 120
             quit_with_game = true
+            check_for_updates = false
             save_dir = "/tmp/saves"
             steam_root = "/tmp/steam"
 
@@ -784,6 +797,7 @@ mod tests {
         assert_eq!(config.upload_delay_seconds, 5);
         assert_eq!(config.upload_start_delay_seconds, 120);
         assert!(config.quit_with_game);
+        assert!(!config.check_for_updates);
         assert_eq!(
             config.overlay,
             Overlay {
@@ -912,6 +926,7 @@ mod tests {
                 config.upload_delay_seconds,
                 config.upload_start_delay_seconds,
                 config.quit_with_game,
+                config.check_for_updates,
                 config.overlay,
                 config.filter.mode,
                 config.filter.blocklist,
@@ -925,6 +940,7 @@ mod tests {
                 defaults.upload_delay_seconds,
                 defaults.upload_start_delay_seconds,
                 defaults.quit_with_game,
+                defaults.check_for_updates,
                 defaults.overlay,
                 defaults.filter.mode,
                 defaults.filter.blocklist,
