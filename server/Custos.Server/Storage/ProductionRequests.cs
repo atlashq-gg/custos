@@ -1,4 +1,5 @@
 using Custos.Server.Catalog;
+using Custos.Server.Events;
 using Custos.Server.Pins.Factories;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -65,12 +66,13 @@ public sealed record RequestOutcome(
 /// done, or when a member cancels it. The server keeps the batches that counted, with their
 /// member, and writes an audit line to the log for each change of a member.
 /// </summary>
-public sealed partial class ProductionRequests(
+internal sealed partial class ProductionRequests(
     CustosDbContext db,
     WarRegistry wars,
     GameCatalog catalog,
     TimeProvider time,
-    ILogger<ProductionRequests> logger
+    ILogger<ProductionRequests> logger,
+    RequestEvents? events = null
 )
 {
     /// <summary>The most queues of one request.</summary>
@@ -265,7 +267,13 @@ public sealed partial class ProductionRequests(
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         LogChanged(logger, row.RequestId, guildId, Name(change), actor.UserId, actor.Origin);
-        return new(new RequestOutcome(change, await RecordAsync(row, cancellationToken)), null);
+        return await PublishAsync(
+            guildId,
+            new RequestOutcome(change, await RecordAsync(row, cancellationToken)),
+            actor,
+            now,
+            cancellationToken
+        );
     }
 
     /// <summary>Cancels an open request of the guild.</summary>
@@ -293,10 +301,26 @@ public sealed partial class ProductionRequests(
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         LogChanged(logger, requestId, guildId, "cancelled", actor.UserId, actor.Origin);
-        return new(
+        return await PublishAsync(
+            guildId,
             new RequestOutcome(RequestChange.Cancelled, await RecordAsync(row, cancellationToken)),
-            null
+            actor,
+            now,
+            cancellationToken
         );
+    }
+
+    private async Task<TargetResult<RequestOutcome>> PublishAsync(
+        long guildId,
+        RequestOutcome outcome,
+        TargetActor actor,
+        DateTimeOffset time,
+        CancellationToken cancellationToken
+    )
+    {
+        if (events is not null)
+            await events.PublishAsync(guildId, time, [outcome], actor.UserId, cancellationToken);
+        return new(outcome, null);
     }
 
     /// <summary>

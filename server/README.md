@@ -215,6 +215,7 @@ A guild sets goals for the Mass Production Factory: a number of full queues of o
 - The server keeps each batch that counted, with the Discord user of its upload. Thus a request gives its contributors: the members and their queues. A batch from an upload without a Discord user counts, without a member.
 - The item is a code name of the Mass Production Factory, a display name, or a part of one, as for the search tools. The server refuses an item that matches no item of the Mass Production Factory, or more than one.
 - A change needs the access `targets` ([Guild settings](#guild-settings)). The server writes one audit line to the log for each change.
+- A new request, a counted queue, a fulfilled request, and a cancelled request each give an event ([Requests](#requests)).
 
 ## Leaderboard
 
@@ -303,7 +304,7 @@ The development realm has the optional client scopes `custos:read` and `custos:w
 
 ## Events
 
-An upload can change a stockpile, unlock a tech item, change the settings of a maintenance tunnel, show a resource field that spawned, is depleted, or is full, or show a full refinery output. For each such change, the server publishes an event to the event broker. The contract is [optio/docs/producers.md](../optio/docs/producers.md), and the decision is [ADR 0007](../docs/adr/0007-a-broker-carries-domain-events.md).
+An upload can change a stockpile, unlock a tech item, change the settings of a maintenance tunnel, show a resource field that spawned, is depleted, or is full, or show a full refinery output. A production request also gives events. For each such change, the server publishes an event to the event broker. The contract is [optio/docs/producers.md](../optio/docs/producers.md), and the decision is [ADR 0007](../docs/adr/0007-a-broker-carries-domain-events.md).
 
 - Without `ConnectionStrings:events`, the server publishes no events.
 - The server publishes after the commit of the upload, with the JetStream publish of NATS. The subject is `events.custos.<guild>.<type>`, for example `events.custos.<guild>.stockpile.changed`.
@@ -426,6 +427,29 @@ The factory workflow publishes `factory.queues.free` for each Mass Production Fa
 | `guild_id`, `origin_guild`, `structure_id`, `structure_label`, `war`, `observed_at` | As for `stockpile.changed`. |
 | `version` | The factory version of the structure, for example `mass_production.1`. |
 | `categories` | Each category with `name`, `batches`, and `free`, as in `details.factory` of `find_structures`. |
+
+### Requests
+
+The [production requests](#production-requests) give four event types. An event goes to the guild of the request only, and its policy names that guild and its `Access.ReadRoleIds`. A change of the queues or the rank of an open request gives no event.
+
+- `request.created` when a member creates a request.
+- `request.progress` when a full queue of an upload counts, and the request is not done.
+- `request.fulfilled` when the last queue counts, or when a member sets a goal at or below the done queues.
+- `request.cancelled` when a member cancels a request.
+
+| Member | Content |
+|---|---|
+| `message.text` | The item and the state, for example `Request Rifle: 3 queues of 9 crates, rank 1`, `Request Rifle: 2/3 queues (+1 Alpha)`, `Request Rifle: done, 3/3 queues (Alpha 2, Bravo 1)`, or `Request Rifle: cancelled at 1/3 queues`. The text of `request.fulfilled` names at most 5 contributors, with `unknown` for a member without a name, then `+N more`. |
+| `message.reference` | `request:<request ID>`, for the four types. Thus each event of a request replaces its message in Custos. |
+| `message.kind` | `alert` for `request.created`, and `event` for the other types. |
+| `guild_id` | The guild of the request. |
+| `war` | The war number. |
+| `request_id`, `category`, `code_name`, `name` | The request and its item. |
+| `queues`, `done`, `rank`, `state` | The goal, the full queues that counted, the priority rank or `null`, and `open`, `fulfilled`, or `cancelled`. |
+| `user_id` | The member of the change, or of the counted queue. `null` for an upload without a Discord user. |
+| `contributors` | Each member with full queues that counted: `user_id` (`null` without a Discord user) and `queues`, most queues first. |
+
+The `time` of `request.progress` and of a `request.fulfilled` by a queue is the time when the server received the upload. For a change of a member, it is the time of the change.
 
 ## Pin workflows
 
