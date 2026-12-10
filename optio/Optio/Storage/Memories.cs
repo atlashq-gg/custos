@@ -111,13 +111,15 @@ internal sealed partial class MemoryStore(
     )
     {
         var rows = await Visible(reader).AsNoTracking().ToListAsync(cancellationToken);
-        return
+        return Ordered(rows);
+    }
+
+    private static List<MemoryRow> Ordered(IEnumerable<MemoryRow> rows) =>
         [
             .. rows.OrderBy(m => m.Scope)
                 .ThenBy(m => m.RoleId)
                 .ThenBy(m => m.Title, StringComparer.OrdinalIgnoreCase),
         ];
-    }
 
     /// <summary>The memories with the IDs that the reader sees. A read starts the window of a
     /// sliding memory again.</summary>
@@ -139,6 +141,34 @@ internal sealed partial class MemoryStore(
         }
         await db.SaveChangesAsync(cancellationToken);
         return rows;
+    }
+
+    /// <summary>The memories of the guild before their end, of all members or made by
+    /// <paramref name="creator"/>, whose title or text holds <paramref name="text"/> when it is
+    /// not null. Case does not matter. In the order of <see cref="VisibleAsync"/>.</summary>
+    public async Task<List<MemoryRow>> ListAsync(
+        ulong guild,
+        ulong? creator,
+        string? text,
+        CancellationToken cancellationToken
+    )
+    {
+        var now = time.GetUtcNow();
+        var lower = text?.Trim().ToLowerInvariant();
+        var rows = await db
+            .Memories.AsNoTracking()
+            .Where(m =>
+                m.GuildId == (long)guild
+                && m.ExpiresAt > now
+                && (creator == null || m.CreatedBy == (long)creator)
+                && (
+                    lower == null
+                    || m.Title.ToLower().Contains(lower)
+                    || m.Text.ToLower().Contains(lower)
+                )
+            )
+            .ToListAsync(cancellationToken);
+        return Ordered(rows);
     }
 
     /// <summary>The memory with the ID in the guild before its end, or null.</summary>
