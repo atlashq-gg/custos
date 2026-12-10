@@ -7,8 +7,9 @@ namespace Optio.Events;
 
 /// <summary>
 /// An event of a producer, as Optio reads it from the stream (optio/docs/producers.md).
-/// <paramref name="Sequence"/> is its sequence in the stream. <paramref name="Kind"/> is the kind
-/// of the stream message: <c>event</c>, <c>reminder</c>, or <c>alert</c>.
+/// <paramref name="Sequence"/> is its sequence in the stream. <paramref name="Type"/> is the
+/// CloudEvents type, for example <c>stockpile.changed</c>. <paramref name="Kind"/> is the kind of
+/// the stream message: <c>event</c>, <c>reminder</c>, or <c>alert</c>.
 /// </summary>
 internal sealed partial record ProducerEvent(
     string Source,
@@ -17,6 +18,7 @@ internal sealed partial record ProducerEvent(
     EventPolicy Policy,
     string Text,
     string? Reference,
+    string Type,
     string Kind = ProducerEvent.EventKind
 )
 {
@@ -90,6 +92,7 @@ internal sealed partial record ProducerEvent(
                 message.TryGetProperty("reference", out var reference)
                     ? reference.GetString()
                     : null,
+                match.Groups["type"].Value,
                 kind
             );
         }

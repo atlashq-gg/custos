@@ -198,7 +198,11 @@ public sealed class ReminderTests
 
         var parsed = ProducerEvent.Parse("events.optio.1.reminder.sent", 1, body);
 
-        Assert.That(parsed?.Kind, Is.EqualTo(read));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(parsed?.Kind, Is.EqualTo(read));
+            Assert.That(parsed?.Type, Is.EqualTo(read is null ? null : "reminder.sent"));
+        }
     }
 
     private Task<ToolOutput> Notify(string arguments, ulong user = Reader) =>

@@ -222,7 +222,7 @@ internal static partial class StreamEndpoint
                             await WriteAsync(
                                 response,
                                 position,
-                                new StreamMessage(e.Kind, e.Text, e.Reference, e.Source),
+                                new StreamMessage(e.Kind, e.Text, e.Reference, e.Source, e.Type),
                                 open.Token
                             );
                         }
@@ -409,12 +409,14 @@ internal static partial class StreamEndpoint
         }
     }
 
-    /// <summary>A message of spec/05-stream.md.</summary>
+    /// <summary>A message of spec/05-stream.md. Only an event of a producer has a
+    /// <paramref name="Type"/>.</summary>
     private sealed record StreamMessage(
         string Kind,
         string? Text,
         string? Reference,
-        string Source
+        string Source,
+        string? Type = null
     );
 
     [LoggerMessage(
