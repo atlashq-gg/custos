@@ -424,6 +424,71 @@ public sealed class FactoryBatch
     public required Guid UploadId { get; init; }
 }
 
+/// <summary>Current state. A production request of a guild (issue #290): a goal of full queues
+/// of one item of the Mass Production Factory, in one war. A guild has one open request for each
+/// item in a war.</summary>
+public sealed class ProductionRequest
+{
+    public required long GuildId { get; init; }
+
+    /// <summary>A UUID version 7.</summary>
+    public required Guid RequestId { get; init; }
+
+    public required Guid WarId { get; init; }
+
+    /// <summary>The name of the category in the version of the Mass Production Factory.</summary>
+    public required string Category { get; init; }
+
+    public required string CodeName { get; init; }
+
+    /// <summary>The goal: the count of full queues.</summary>
+    public required int Queues { get; set; }
+
+    /// <summary>The full queues that counted.</summary>
+    public int Done { get; set; }
+
+    /// <summary>The priority rank, 1 first.</summary>
+    public int? Rank { get; set; }
+
+    /// <summary><c>open</c>, <c>fulfilled</c>, or <c>cancelled</c>.</summary>
+    public required string State { get; set; }
+
+    public required DateTimeOffset CreatedAt { get; init; }
+
+    /// <summary>The Discord user ID of the creator.</summary>
+    public required long CreatedBy { get; init; }
+
+    public required DateTimeOffset UpdatedAt { get; set; }
+
+    /// <summary>The Discord user ID of the last change.</summary>
+    public required long UpdatedBy { get; set; }
+
+    public DateTimeOffset? ClosedAt { get; set; }
+
+    /// <summary>The Discord user ID of the change that closed the request, or <c>null</c> when
+    /// the last queue closed it.</summary>
+    public long? ClosedBy { get; set; }
+}
+
+/// <summary>A full queue that counted for a production request: one batch (<see
+/// cref="FactoryBatch"/>), with the member of the upload.</summary>
+public sealed class ProductionRequestBatch
+{
+    public required long GuildId { get; init; }
+    public required Guid RequestId { get; init; }
+    public required Guid StructureId { get; init; }
+
+    /// <summary>The user who uploaded the batch: <see cref="Upload.UserId"/>.</summary>
+    public required string UserId { get; init; }
+
+    public required DateTimeOffset StartedAt { get; init; }
+
+    /// <summary>The Discord user ID of the upload, or <c>null</c> without one.</summary>
+    public long? DiscordUserId { get; init; }
+
+    public required Guid UploadId { get; init; }
+}
+
 /// <summary>Current state. The queue and the outputs of one player at one refinery (<see
 /// cref="Pins.Refineries.RefineryWorkflow"/>).</summary>
 public sealed class RefineryQueue

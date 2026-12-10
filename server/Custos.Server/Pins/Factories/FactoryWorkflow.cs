@@ -92,7 +92,8 @@ internal sealed class FactoryWorkflow(
     TimeProvider time,
     McpCallContext? call = null,
     EventAudience? audience = null,
-    EventPublisher? publisher = null
+    EventPublisher? publisher = null,
+    ProductionRequests? requests = null
 ) : PinWorkflow<FactoryContent>
 {
     public const string FreeType = "factory.queues.free";
@@ -197,6 +198,8 @@ internal sealed class FactoryWorkflow(
             if (ObserveBatch(context, version, entry) is not { Count: > 0 } started)
                 continue;
             await AddPointsAsync(context.Upload, started, cancellationToken);
+            if (requests is not null && IsFullQueue(item.CodeName, version, entry, started))
+                await requests.CountAsync(upload, _war, started[0], cancellationToken);
         }
 
         var hash = Observations.Hash($"{version?.Id}\n{string.Join(',', batches)}");
@@ -338,6 +341,20 @@ internal sealed class FactoryWorkflow(
         _batches[key] = started;
         return started;
     }
+
+    /// <summary>A full queue of a production request (issue #290): a batch of a Mass Production
+    /// Factory with the crates of a full batch of one known item.</summary>
+    private static bool IsFullQueue(
+        string codeName,
+        FactoryVersion? version,
+        FactoryEntry entry,
+        List<FactoryBatch> started
+    ) =>
+        codeName == MassProduction
+        && version is not null
+        && entry.Category < version.Categories.Count
+        && started is [{ CodeName: not null } batch]
+        && batch.Crates == version.FullBatch(entry.Category);
 
     /// <summary>Adds the crates of a new batch to the production board of the player, in total
     /// and for its category. An upload without a Discord user ID gives no points.</summary>

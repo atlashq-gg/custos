@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Upgrade
+
+- The Server applies the migration `ProductionRequests` when it starts. It adds the tables `production_requests` and `production_request_batches`.
+
+### Changes
+
+- Factories: production requests. A guild sets a goal of full queues of one item of the Mass Production Factory, and the full batches of the members count toward it. The Server keeps who fulfilled each request ([Production requests](README.md#production-requests), [#290](https://github.com/atlashq-gg/custos/issues/290)).
+
 ## 0.5.1
 
 The metrics of the production and the stockpiles: the production gives the crates of the war, and each stockpile category has its gauge. No migration.

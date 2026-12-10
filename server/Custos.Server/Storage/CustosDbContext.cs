@@ -34,6 +34,8 @@ public sealed class CustosDbContext(DbContextOptions<CustosDbContext> options) :
     public DbSet<FactoryQueues> FactoryQueues => Set<FactoryQueues>();
     public DbSet<FactoryQueuesChange> FactoryQueuesChanges => Set<FactoryQueuesChange>();
     public DbSet<FactoryBatch> FactoryBatches => Set<FactoryBatch>();
+    public DbSet<ProductionRequest> ProductionRequests => Set<ProductionRequest>();
+    public DbSet<ProductionRequestBatch> ProductionRequestBatches => Set<ProductionRequestBatch>();
     public DbSet<RefineryQueue> RefineryQueues => Set<RefineryQueue>();
     public DbSet<RefineryQueueChange> RefineryQueueChanges => Set<RefineryQueueChange>();
     public DbSet<RefinerySubmission> RefinerySubmissions => Set<RefinerySubmission>();
@@ -362,6 +364,42 @@ public sealed class CustosDbContext(DbContextOptions<CustosDbContext> options) :
                 o.StartedAt,
                 o.Item,
             });
+        });
+
+        // One open request for each item of a guild in a war.
+        model.Entity<ProductionRequest>(e =>
+        {
+            e.HasKey(r => new { r.GuildId, r.RequestId });
+            e.HasIndex(r => new
+                {
+                    r.GuildId,
+                    r.WarId,
+                    r.CodeName,
+                })
+                .IsUnique()
+                .HasFilter("state = 'open'");
+            e.HasOne<War>()
+                .WithMany()
+                .HasForeignKey(r => r.WarId)
+                .OnDelete(DeleteBehavior.NoAction);
+        });
+
+        // The name of the convention is longer than the 63 bytes of PostgreSQL.
+        model.Entity<ProductionRequestBatch>(e =>
+        {
+            e.HasKey(b => new
+            {
+                b.GuildId,
+                b.RequestId,
+                b.StructureId,
+                b.UserId,
+                b.StartedAt,
+            });
+            e.HasOne<ProductionRequest>()
+                .WithMany()
+                .HasForeignKey(b => new { b.GuildId, b.RequestId })
+                .HasConstraintName("fk_production_request_batches_production_requests")
+                .OnDelete(DeleteBehavior.Cascade);
         });
 
         model.Entity<RefineryQueue>(e =>
