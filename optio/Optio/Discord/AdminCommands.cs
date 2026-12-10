@@ -204,6 +204,50 @@ public sealed class AdminCommands(UsageReport report)
             );
     }
 
+    [SubSlashCommand("memories", "The roles that change the shared memories of Optio")]
+    public sealed class MemoryRoleCommands(GuildSettingsStore store)
+        : ApplicationCommandModule<ApplicationCommandContext>
+    {
+        [RequireUserPermissions<ApplicationCommandContext>(Permissions.Administrator)]
+        [SubSlashCommand("add", "Let the members with a role change the shared memories")]
+        public Task<InteractionMessageProperties> AddAsync(
+            [SlashCommandParameter(Name = "role", Description = "The role")] Role role
+        ) =>
+            SettingsReplies.UpdateAsync(
+                store,
+                Context,
+                s =>
+                    s with
+                    {
+                        Access = s.Access with
+                        {
+                            MemoryRoleIds = [.. s.Access.MemoryRoleIds, role.Id],
+                        },
+                    },
+                $"Members with the role <@&{role.Id}> can change the memories of the guild, and "
+                    + "of their own roles."
+            );
+
+        [RequireUserPermissions<ApplicationCommandContext>(Permissions.Administrator)]
+        [SubSlashCommand("remove", "Stop the changes of the shared memories by a role")]
+        public Task<InteractionMessageProperties> RemoveAsync(
+            [SlashCommandParameter(Name = "role", Description = "The role")] Role role
+        ) =>
+            SettingsReplies.UpdateAsync(
+                store,
+                Context,
+                s =>
+                    s with
+                    {
+                        Access = s.Access with
+                        {
+                            MemoryRoleIds = [.. s.Access.MemoryRoleIds.Where(id => id != role.Id)],
+                        },
+                    },
+                $"The role <@&{role.Id}> gives no change of the shared memories."
+            );
+    }
+
     [SubSlashCommand("limit", "The tokens in one hour for a role or a member")]
     public sealed class LimitCommands(GuildSettingsStore store)
         : ApplicationCommandModule<ApplicationCommandContext>

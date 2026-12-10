@@ -5,8 +5,9 @@ namespace Optio.Storage;
 
 /// <summary>
 /// The database of Optio, PostgreSQL. It holds the settings of Optio for each guild, the operator
-/// limits, the token use of the queries, the schedules of the members, and the encrypted offline
-/// grants of the users. It holds no records of a domain service. The names of tables and columns
+/// limits, the token use of the queries, the schedules, the timeouts, and the memories of the
+/// members, and the encrypted offline grants of the users. It holds no records of a domain
+/// service. The names of tables and columns
 /// are in snake_case.
 /// </summary>
 public sealed class OptioDbContext(DbContextOptions<OptioDbContext> options) : DbContext(options)
@@ -25,6 +26,8 @@ public sealed class OptioDbContext(DbContextOptions<OptioDbContext> options) : D
     public DbSet<Grants.UserGrantRow> UserGrants => Set<Grants.UserGrantRow>();
 
     public DbSet<MemberTimeoutRow> MemberTimeouts => Set<MemberTimeoutRow>();
+
+    public DbSet<MemoryRow> Memories => Set<MemoryRow>();
 
     /// <summary>Adds the options that Optio and the design-time factory share.</summary>
     public static void Configure(DbContextOptionsBuilder options) =>
@@ -60,7 +63,7 @@ public sealed class OptioDbContext(DbContextOptions<OptioDbContext> options) : D
         model.Entity<ScheduleRow>(e =>
         {
             e.ToTable("schedules");
-            e.Property(s => s.Id).HasMaxLength(8);
+            e.Property(s => s.Id).HasMaxLength(RandomIds.Length);
             e.Property(s => s.Kind).HasConversion<string>().HasMaxLength(10);
             e.Property(s => s.Text).HasMaxLength(ScheduleStore.MaxText);
             e.Property(s => s.TimeZone).HasMaxLength(64);
@@ -84,6 +87,16 @@ public sealed class OptioDbContext(DbContextOptions<OptioDbContext> options) : D
             e.ToTable("member_timeouts");
             e.HasKey(t => new { t.GuildId, t.UserId });
             e.Property(t => t.Reason).HasMaxLength(MemberTimeoutStore.MaxReason);
+        });
+        model.Entity<MemoryRow>(e =>
+        {
+            e.ToTable("memories");
+            e.Property(m => m.Id).HasMaxLength(RandomIds.Length);
+            e.Property(m => m.Scope).HasConversion<string>().HasMaxLength(10);
+            e.Property(m => m.Title).HasMaxLength(MemoryStore.MaxTitle);
+            e.Property(m => m.Text).HasMaxLength(MemoryStore.MaxText);
+            e.HasIndex(m => new { m.GuildId, m.Scope });
+            e.HasIndex(m => m.ExpiresAt);
         });
     }
 }

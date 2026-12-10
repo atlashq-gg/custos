@@ -249,6 +249,22 @@ A member lists, views, and cancels the own schedules in a guild with `/optio sch
 - A member in a [timeout](#moderation) can also use these commands.
 - Each cancel writes an audit line to the log, also a cancel with `optio_schedule_cancel`.
 
+## Memories
+
+A memory is a note of the agent in a guild ([#270](https://github.com/atlashq-gg/custos/issues/270)). Optio keeps the memories in the table `memories`.
+
+| Scope | Who sees it | Who changes it |
+|---|---|---|
+| `guild` | Each member who can ask Optio. | An administrator, or a member with a role in `Access.MemoryRoleIds` ([settings](#settings-of-a-guild)). |
+| `role` | Each member with the role. | An administrator, or a member with the role and with a role in `Access.MemoryRoleIds`. |
+| `user` | The member who made it. | The member who made it. |
+
+- Each memory has an ID of 8 lowercase letters and digits, a title of 1 to 80 characters on one line, and a text of 1 to 500 characters. It also holds the member who made it and the member of the last change.
+- Each memory has an end. A fixed end is a time at most `MaxMemoryDays` after now. A sliding memory has a window of 1 to `MaxMemorySlidingDays` days, else `MemorySlidingDays`. Each read of a sliding memory sets its end to now plus the window.
+- After its end, no one sees the memory, and no one changes it. Optio deletes such memories when it starts, and then each day.
+- A member has at most `MaxMemoriesPerUser` own memories in a guild. A guild has at most `MaxSharedMemories` memories of the guild and of its roles.
+- Each change writes an audit line to the log.
+
 ## Grant
 
 A scheduled query runs when its user is not there. Optio then needs a lasting grant of the user ([ADR 0009](../docs/adr/0009-optio-keeps-an-offline-grant-of-the-user.md)). Optio uses the grant only for the scheduled queries of the user.
@@ -299,7 +315,8 @@ The database of Optio holds one settings document for each guild. Its members ar
   "SchemaVersion": 1,
   "Access": {
     "QueryRoleIds": ["500000000000000001"],
-    "ModeratorRoleIds": ["500000000000000003"]
+    "ModeratorRoleIds": ["500000000000000003"],
+    "MemoryRoleIds": ["500000000000000004"]
   },
   "Prompts": {
     "Guild": "Answer in French.",
@@ -316,6 +333,7 @@ The database of Optio holds one settings document for each guild. Its members ar
 |---|---|
 | `Access.QueryRoleIds` | The roles that can ask Optio a question, 25 at most. Empty: an administrator only. |
 | `Access.ModeratorRoleIds` | The roles of the [moderators](#moderation), 25 at most. Empty: an administrator only. |
+| `Access.MemoryRoleIds` | The roles that change the shared [memories](#memories), 25 at most. A member with such a role changes the memories of the guild, and of the roles that the member has. Empty: an administrator only. An administrator changes each memory. |
 | `Prompts.Guild` | The text of the guild for the system prompt, 1000 characters at most. |
 | `Prompts.Roles` | The text of each role for the system prompt, 500 characters at most, 25 roles at most. |
 | `Limits.Roles` | The tokens in one hour for a member with the role, 25 roles at most. |
@@ -331,6 +349,7 @@ An administrator of the guild changes the settings with `/optioadmin` in Discord
 | `prompt role role:@R` | A form with the text of a role. An empty form removes the text. |
 | `access add role:@R`, `access remove role:@R` | Adds or removes a role in `Access.QueryRoleIds`. |
 | `moderators add role:@R`, `moderators remove role:@R` | Adds or removes a role in `Access.ModeratorRoleIds`. |
+| `memories add role:@R`, `memories remove role:@R` | Adds or removes a role in `Access.MemoryRoleIds`. |
 | `limit role role:@R [tokens]` | Sets the limit of a role. No value removes it. |
 | `limit user user:@U [tokens]` | Sets the limit of a member. No value removes it. |
 | `usage [user:@U]` | Shows the use of the guild against its pool in tokens. With a member, also the use of that member in this guild and the source of the member limit. It does not show the cap of the member, because the cap counts the use in other guilds. |
@@ -387,6 +406,11 @@ The section `Optio` in `appsettings.json` or environment variables (`Optio__Publ
 | `MaxSchedulesPerUser` | `10` | The active schedules of one member in one guild, from 1 to 1000. |
 | `MinRepeatMinutes` | `60` | The shortest interval of a recurring schedule, from 1 to 10080 minutes. |
 | `SchedulePollSeconds` | `30` | How often the scheduler looks for due runs, from 1 to 300 seconds. A run can start this late. |
+| `MaxMemoriesPerUser` | `25` | The own [memories](#memories) of one member in one guild, from 1 to 1000. |
+| `MaxSharedMemories` | `50` | The memories of a guild and of its roles, from 1 to 1000. |
+| `MemorySlidingDays` | `30` | The window of a sliding memory when the model gives none, from 1 day to `MaxMemorySlidingDays`. |
+| `MaxMemorySlidingDays` | `90` | The longest window of a sliding memory, from 1 to 3650 days. |
+| `MaxMemoryDays` | `365` | The latest fixed end of a memory, in days after now, from 1 to 3650. |
 | `GuildTokensPerHour` | (none) | The default pool of a guild: the tokens of all its members in one hour. |
 | `UserTokensPerHour` | (none) | The default cap of a user: the tokens of the user in all guilds in one hour. |
 | `OperatorGuildId` | (none) | The guild of the operators, the only guild with `/optioctl`. Without it, Optio has no `/optioctl`. |
