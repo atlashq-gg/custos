@@ -6,6 +6,9 @@
 
 - New table `[filter]`: the keys `mode` (`"blocklist"` by default, or `"allowlist"`), `blocklist`, and `allowlist`. An entry is the type of an event, for example `stockpile.changed`, or the kind of a message. The filter applies to the messages of the service in the overlay and in the desktop notifications. Errors and the messages of a question always show. The new configuration file has the known types in a comment (#304).
 - Custos reads the optional member `type` of a stream message, and writes it to `messages.jsonl` (#304).
+- New key `monitor` in `[overlay]`: `"game"` (the monitor of Foxhole, the default on Linux), `"primary"` (the default on Windows), or a number from 1. The numbers go from left to right, then from top to bottom. On Windows, `"game"` is the primary monitor (#305).
+- New key `hide_after_seconds` in `[overlay]`, from 0 to 3600 (default 0: always visible). The overlay hides after that time with nothing to show. A new message or the key of a question shows it again (#256, #305).
+- New key `toggle_key` in `[overlay]` (default `Ctrl+Alt+O`) and new tray item **Show the overlay**. They switch the overlay off and on, and do not change the configuration file. The next change of the file ends the switch. On Linux, the desktop can ask you to confirm the new key (#305).
 
 ## 0.4.0
 

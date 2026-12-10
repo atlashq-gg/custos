@@ -1,7 +1,7 @@
 //! The place, the size, and the colors of the overlay on a monitor. The same rules apply on Linux and
 //! on Windows.
 
-use crate::config::{Color, Overlay};
+use crate::config::{Color, Monitor, Overlay};
 
 /// The distance from the top or bottom edge, in logical pixels, in addition to the offset.
 pub const MARGIN: i32 = 16;
@@ -22,7 +22,7 @@ pub struct Rect {
 /// The distance of the overlay from its top or bottom edge: the margin, and the offset, which is a share
 /// of the monitor height. `scale` is the number of pixels of the monitor in one logical pixel.
 #[must_use]
-pub fn offset(height: i32, settings: Overlay, scale: f64) -> i32 {
+pub fn offset(height: i32, settings: &Overlay, scale: f64) -> i32 {
     scaled(MARGIN, scale) + height * i32::from(settings.offset) / 100
 }
 
@@ -30,7 +30,7 @@ pub fn offset(height: i32, settings: Overlay, scale: f64) -> i32 {
 /// offset, which is a share of the monitor width. The overlay stays on the monitor. `scale` is the
 /// number of pixels of the monitor in one logical pixel.
 #[must_use]
-pub fn side_offset(width: i32, settings: Overlay, scale: f64) -> i32 {
+pub fn side_offset(width: i32, settings: &Overlay, scale: f64) -> i32 {
     let offset = scaled(SIDE_MARGIN, scale) + width * i32::from(settings.horizontal_offset) / 100;
     offset.min(width - line_width(width))
 }
@@ -44,7 +44,7 @@ fn line_width(width: i32) -> i32 {
 /// to the margin at the other edge. Its anchor corner is at the offsets from the same corner of the
 /// monitor.
 #[must_use]
-pub fn area(monitor: Rect, settings: Overlay, scale: f64) -> Rect {
+pub fn area(monitor: Rect, settings: &Overlay, scale: f64) -> Rect {
     let anchor = settings.anchor;
     let (offset, margin, side) = (
         offset(monitor.height, settings, scale),
@@ -64,11 +64,44 @@ pub fn area(monitor: Rect, settings: Overlay, scale: f64) -> Rect {
     }
 }
 
+/// The indexes of the monitors, from left to right and from top to bottom.
+#[must_use]
+pub fn order(monitors: &[Rect]) -> Vec<usize> {
+    let mut indexes: Vec<_> = (0..monitors.len()).collect();
+    indexes.sort_by_key(|&i| (monitors[i].x, monitors[i].y));
+    indexes
+}
+
+/// The index in `monitors` of the monitor of the overlay for `monitor` of the configuration.
+/// `primary` is the index of the primary monitor, when the desktop names one. `game` finds the
+/// monitor of the game. A number counts the monitors from left to right, then from top to bottom. A
+/// number above the count gives the primary monitor. `None` lets the desktop select the monitor.
+#[must_use]
+pub fn choose_monitor(
+    monitor: Monitor,
+    monitors: &[Rect],
+    primary: Option<usize>,
+    game: impl FnOnce() -> Option<usize>,
+) -> Option<usize> {
+    let primary = primary.or_else(|| (!monitors.is_empty()).then_some(0));
+    match monitor {
+        Monitor::Game => game(),
+        Monitor::Primary => primary,
+        Monitor::Number(number) => order(monitors).get(usize::from(number.get()) - 1).copied().or_else(|| {
+            tracing::debug!(
+                "no monitor {number} of {}: the overlay uses the primary monitor",
+                monitors.len()
+            );
+            primary
+        }),
+    }
+}
+
 /// The colors of the configuration as CSS for GTK on Linux, after `dist/overlay.css`: the color of
 /// each kind of line, with a glow of the same color, and a dark shadow that keeps the text readable on
 /// a light scene. It uses only properties that GTK knows.
 #[must_use]
-pub fn style(settings: Overlay) -> String {
+pub fn style(settings: &Overlay) -> String {
     let rule = |selector: &str, color: Color| {
         format!(
             "#custos-overlay label{selector} {{ color: {color}; text-shadow: 0 0 4px {}, 1px 1px 2px rgba(0, 0, 0, \
@@ -88,7 +121,7 @@ pub fn style(settings: Overlay) -> String {
 /// on its body (`dist/overlay.js`). The rules of `dist/overlay-layout.css` use them as [`style`] does.
 /// The content security policy of the page refuses a style sheet from a script, but not a property.
 #[must_use]
-pub fn colors(settings: Overlay) -> [(&'static str, String); 6] {
+pub fn colors(settings: &Overlay) -> [(&'static str, String); 6] {
     [
         ("--text-color", settings.text_color.to_string()),
         ("--text-glow", glow(settings.text_color)),
@@ -135,7 +168,7 @@ mod tests {
             error_color: Color::rgb(1, 2, 3),
             ..Overlay::default()
         };
-        let style = style(settings);
+        let style = style(&settings);
         assert!(style.contains("#custos-overlay label { color: #00ff41; text-shadow: 0 0 4px rgba(0, 255, 65, 0.7)"));
         assert!(style.contains("label.custos-error { color: #010203; text-shadow: 0 0 4px rgba(1, 2, 3, 0.7)"));
         assert!(style.contains("label.custos-input { color: #ffb000;"));
@@ -147,7 +180,7 @@ mod tests {
             input_color: Color::rgb(1, 2, 3),
             ..Overlay::default()
         };
-        let colors = colors(settings);
+        let colors = colors(&settings);
         assert!(colors.contains(&("--text-color", "#00ff41".to_owned())));
         assert!(colors.contains(&("--text-glow", "rgba(0, 255, 65, 0.7)".to_owned())));
         assert!(colors.contains(&("--error-color", "#ff4141".to_owned())));
@@ -157,7 +190,7 @@ mod tests {
 
     #[test]
     fn top_left_area_starts_at_the_offset() {
-        let area = area(MONITOR, settings(Anchor::TopLeft), 1.0);
+        let area = area(MONITOR, &settings(Anchor::TopLeft), 1.0);
         assert_eq!(
             area,
             Rect {
@@ -171,12 +204,12 @@ mod tests {
 
     #[test]
     fn bottom_right_area_ends_at_the_offset() {
-        let area = area(MONITOR, settings(Anchor::BottomRight), 1.0);
+        let area = area(MONITOR, &settings(Anchor::BottomRight), 1.0);
         assert_eq!(area.x + area.width, MONITOR.x + MONITOR.width - SIDE_MARGIN);
         assert_eq!(area.y, MARGIN);
         assert_eq!(
             area.y + area.height,
-            MONITOR.height - offset(MONITOR.height, settings(Anchor::BottomRight), 1.0)
+            MONITOR.height - offset(MONITOR.height, &settings(Anchor::BottomRight), 1.0)
         );
     }
 
@@ -186,14 +219,14 @@ mod tests {
             horizontal_offset: 10,
             ..settings(anchor)
         };
-        let left = area(MONITOR, moved(Anchor::TopLeft), 1.0);
+        let left = area(MONITOR, &moved(Anchor::TopLeft), 1.0);
         assert_eq!(left.x, MONITOR.x + SIDE_MARGIN + 200);
-        let right = area(MONITOR, moved(Anchor::BottomRight), 1.0);
+        let right = area(MONITOR, &moved(Anchor::BottomRight), 1.0);
         assert_eq!(right.x + right.width, MONITOR.x + MONITOR.width - SIDE_MARGIN - 200);
         // The largest offset keeps the area on the monitor.
         let most = area(
             MONITOR,
-            Overlay {
+            &Overlay {
                 horizontal_offset: crate::config::MAX_HORIZONTAL_OFFSET,
                 ..settings(Anchor::TopLeft)
             },
@@ -204,7 +237,31 @@ mod tests {
 
     #[test]
     fn margins_follow_the_scale() {
-        let area = area(MONITOR, settings(Anchor::TopLeft), 1.5);
+        let area = area(MONITOR, &settings(Anchor::TopLeft), 1.5);
         assert_eq!((area.x, area.y), (1920 + 12, 24 + 300));
+    }
+
+    #[test]
+    fn monitor_number_counts_from_left_to_right() {
+        let rect = |x, y| Rect {
+            x,
+            y,
+            width: 1920,
+            height: 1080,
+        };
+        let monitors = [rect(1920, 0), rect(0, 0), rect(0, 1080)];
+        let number = |n| Monitor::Number(std::num::NonZeroU8::new(n).unwrap());
+        let choose = |monitor, primary| choose_monitor(monitor, &monitors, primary, || Some(2));
+        assert_eq!(choose(number(1), None), Some(1));
+        assert_eq!(choose(number(2), None), Some(2));
+        assert_eq!(choose(number(3), None), Some(0));
+        assert_eq!(
+            choose(number(4), Some(2)),
+            Some(2),
+            "a number above the count is the primary"
+        );
+        assert_eq!(choose(Monitor::Primary, None), Some(0), "with no primary, the first");
+        assert_eq!(choose(Monitor::Game, None), Some(2));
+        assert_eq!(choose_monitor(Monitor::Primary, &[], None, || None), None);
     }
 }

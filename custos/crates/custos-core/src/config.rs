@@ -44,7 +44,7 @@ pub fn template() -> String {
 # quit_with_game = false
 {platform}{rest}{log}"#,
         platform = platform_template(),
-        rest = REST_OF_TEMPLATE,
+        rest = REST_OF_TEMPLATE.replace("{monitor}", &Monitor::default().to_string()),
         log = log_template(),
     )
 }
@@ -133,6 +133,15 @@ const REST_OF_TEMPLATE: &str = r##"
 # text_color = "#00ff41"
 # error_color = "#ff4141"
 # input_color = "#ffb000"
+# The monitor: "game" (the monitor of Foxhole, on Linux only), "primary", or a number from 1. The
+# number counts the monitors from left to right, then from top to bottom.
+# monitor = {monitor}
+# The time with nothing to show after which the overlay hides, in seconds, from 0 to 3600. A new
+# message or the key of a question shows it again. 0 keeps the overlay visible.
+# hide_after_seconds = 0
+# The key that switches the overlay off and on, until the next change of this file. The tray menu has
+# the same function.
+# toggle_key = "Ctrl+Alt+O"
 
 # The filter of the messages of the service, in the overlay and in the desktop notifications. An entry
 # is the type of an event, or the kind of a message: "event", "notice", "reminder", or "alert". Errors
@@ -334,7 +343,7 @@ impl Query {
 }
 
 /// The `[overlay]` table.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Overlay {
     pub enabled: bool,
@@ -356,6 +365,82 @@ pub struct Overlay {
     pub error_color: Color,
     /// The color of the lines of the input: the prompt of a question, and the key.
     pub input_color: Color,
+    /// The monitor of the overlay.
+    pub monitor: Monitor,
+    /// The time with nothing to show after which the overlay hides, in seconds. 0 for never.
+    pub hide_after_seconds: u16,
+    /// The key that switches the overlay off and on, for example `Ctrl+Alt+O`.
+    pub toggle_key: String,
+}
+
+impl Overlay {
+    /// The time with nothing to show after which the overlay hides. `None` for never.
+    #[must_use]
+    pub fn hide_after(&self) -> Option<Duration> {
+        (self.hide_after_seconds > 0).then(|| Duration::from_secs(u64::from(self.hide_after_seconds)))
+    }
+
+    /// The key that switches the overlay off and on. [`load`] makes sure that it is valid.
+    #[must_use]
+    pub fn toggle_shortcut(&self) -> crate::shortcut::Shortcut {
+        crate::shortcut::Shortcut::parse(&self.toggle_key).unwrap_or_default()
+    }
+}
+
+/// The monitor of the overlay.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(try_from = "MonitorValue")]
+pub enum Monitor {
+    /// The monitor that shows Foxhole. Custos finds it only on Linux.
+    Game,
+    Primary,
+    /// The monitor with this number, from left to right, then from top to bottom.
+    Number(std::num::NonZeroU8),
+}
+
+impl Default for Monitor {
+    /// The monitor of the game on Linux. Windows has no way to find it, so the primary monitor there.
+    fn default() -> Self {
+        if cfg!(windows) { Self::Primary } else { Self::Game }
+    }
+}
+
+impl std::fmt::Display for Monitor {
+    /// The value as TOML.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Game => write!(f, "\"game\""),
+            Self::Primary => write!(f, "\"primary\""),
+            Self::Number(number) => write!(f, "{number}"),
+        }
+    }
+}
+
+/// The value of `monitor` in the file: a name or a number.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum MonitorValue {
+    Name(String),
+    Number(i64),
+}
+
+impl TryFrom<MonitorValue> for Monitor {
+    type Error = String;
+
+    fn try_from(value: MonitorValue) -> Result<Self, Self::Error> {
+        match value {
+            MonitorValue::Name(name) if name == "game" => Ok(Self::Game),
+            MonitorValue::Name(name) if name == "primary" => Ok(Self::Primary),
+            MonitorValue::Number(number) => u8::try_from(number)
+                .ok()
+                .and_then(std::num::NonZeroU8::new)
+                .map(Self::Number)
+                .ok_or_else(|| format!("{number} is not a monitor: use a number from 1 to 255")),
+            MonitorValue::Name(name) => Err(format!(
+                "{name:?} is not a monitor: use \"game\", \"primary\", or a number"
+            )),
+        }
+    }
 }
 
 /// The largest value of [`Overlay::offset`].
@@ -365,6 +450,8 @@ pub const MAX_OVERLAY_OFFSET: u8 = 90;
 pub const MAX_HORIZONTAL_OFFSET: u8 = 85;
 /// The largest value of [`Overlay::messages`] and [`Overlay::lines`].
 pub const MAX_OVERLAY_LIMIT: u8 = 30;
+/// The largest value of [`Overlay::hide_after_seconds`].
+pub const MAX_HIDE_AFTER_SECONDS: u16 = 3600;
 
 impl Default for Overlay {
     fn default() -> Self {
@@ -379,6 +466,9 @@ impl Default for Overlay {
             text_color: Color::rgb(0x00, 0xff, 0x41),
             error_color: Color::rgb(0xff, 0x41, 0x41),
             input_color: Color::rgb(0xff, 0xb0, 0x00),
+            monitor: Monitor::default(),
+            hide_after_seconds: 0,
+            toggle_key: "Ctrl+Alt+O".into(),
         }
     }
 }
@@ -483,6 +573,12 @@ pub enum ConfigError {
     OverlayLimit(&'static str, u8),
     #[error("filter.{0} must not have an empty entry")]
     FilterEntry(&'static str),
+    #[error("overlay.hide_after_seconds must be at most {MAX_HIDE_AFTER_SECONDS}: {0}")]
+    HideAfter(u16),
+    #[error("overlay.toggle_key is {0}")]
+    ToggleKey(String),
+    #[error("overlay.toggle_key and query.key must be different keys: {0}")]
+    SameKeys(String),
     #[error("query.key is {0}")]
     QueryKey(String),
     #[error("query.answer_seconds must be from 1 to {MAX_ANSWER_SECONDS}: {0}")]
@@ -597,8 +693,17 @@ fn parse(text: &str) -> Result<Config, ParseError> {
         }
     }
 
-    if let Err(e) = crate::shortcut::Shortcut::parse(&config.query.key) {
-        return Err(ParseError::Rule(ConfigError::QueryKey(e)));
+    if config.overlay.hide_after_seconds > MAX_HIDE_AFTER_SECONDS {
+        return Err(ParseError::Rule(ConfigError::HideAfter(
+            config.overlay.hide_after_seconds,
+        )));
+    }
+    let toggle = crate::shortcut::Shortcut::parse(&config.overlay.toggle_key)
+        .map_err(|e| ParseError::Rule(ConfigError::ToggleKey(e)))?;
+    let ask =
+        crate::shortcut::Shortcut::parse(&config.query.key).map_err(|e| ParseError::Rule(ConfigError::QueryKey(e)))?;
+    if toggle == ask {
+        return Err(ParseError::Rule(ConfigError::SameKeys(ask.to_string())));
     }
     if !(1..=MAX_ANSWER_SECONDS).contains(&config.query.answer_seconds) {
         return Err(ParseError::Rule(ConfigError::AnswerSeconds(
@@ -944,6 +1049,40 @@ mod tests {
         assert!(matches!(
             parse("[filter]\nblocklist = [\"\"]"),
             Err(ParseError::Rule(ConfigError::FilterEntry("blocklist")))
+        ));
+    }
+
+    #[test]
+    fn monitor_is_a_name_or_a_number() {
+        let monitor = |value: &str| parse(&format!("[overlay]\nmonitor = {value}")).map(|c| c.overlay.monitor);
+        assert!(matches!(monitor("\"game\""), Ok(Monitor::Game)));
+        assert!(matches!(monitor("\"primary\""), Ok(Monitor::Primary)));
+        assert!(matches!(monitor("2"), Ok(Monitor::Number(n)) if n.get() == 2));
+        for bad in ["0", "256", "-1", "\"left\""] {
+            assert!(matches!(monitor(bad), Err(ParseError::Toml(_))), "{bad}");
+        }
+        assert_eq!(Monitor::default() == Monitor::Primary, cfg!(windows));
+    }
+
+    #[test]
+    fn hide_after_and_toggle_key_are_checked() {
+        let Ok(config) = parse("[overlay]\nhide_after_seconds = 30\ntoggle_key = \"ctrl+shift+h\"") else {
+            panic!()
+        };
+        assert_eq!(config.overlay.hide_after(), Some(Duration::from_secs(30)));
+        assert_eq!(config.overlay.toggle_shortcut().to_string(), "Ctrl+Shift+H");
+        assert_eq!(Overlay::default().hide_after(), None);
+        assert!(matches!(
+            parse("[overlay]\nhide_after_seconds = 3601"),
+            Err(ParseError::Rule(ConfigError::HideAfter(3601)))
+        ));
+        assert!(matches!(
+            parse("[overlay]\ntoggle_key = \"O\""),
+            Err(ParseError::Rule(ConfigError::ToggleKey(_)))
+        ));
+        assert!(matches!(
+            parse("[overlay]\ntoggle_key = \"Ctrl+Alt+K\""),
+            Err(ParseError::Rule(ConfigError::SameKeys(_)))
         ));
     }
 

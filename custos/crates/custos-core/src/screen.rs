@@ -9,7 +9,7 @@ use x11rb::protocol::randr::ConnectionExt as _;
 use x11rb::protocol::xproto::{AtomEnum, ConnectionExt as _, Window};
 use x11rb::rust_connection::RustConnection;
 
-use crate::layout::Rect;
+use crate::layout::{Rect, order};
 use crate::locate::APP_ID;
 use crate::process::EXECUTABLE;
 
@@ -51,13 +51,6 @@ fn select(game: Rect, x_monitors: &[Rect], monitors: &[Rect]) -> Option<usize> {
     let found = x_monitors.iter().position(|&m| contains_center_of(m, game))?;
     let rank = order(x_monitors).iter().position(|&i| i == found)?;
     order(monitors).get(rank).copied()
-}
-
-/// The indexes of the monitors, from left to right and from top to bottom.
-fn order(monitors: &[Rect]) -> Vec<usize> {
-    let mut indexes: Vec<_> = (0..monitors.len()).collect();
-    indexes.sort_by_key(|&i| (monitors[i].x, monitors[i].y));
-    indexes
 }
 
 /// The game window, if there is one, and the monitors of the X server.
