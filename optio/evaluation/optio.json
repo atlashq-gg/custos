@@ -88,6 +88,136 @@
         "optio_discord_dm_me"
       ],
       "approved": []
+    },
+    {
+      "question": "Remember that I take 40 shirts on each depot run.",
+      "tools": [
+        "optio_memory_save"
+      ]
+    },
+    {
+      "question": "Save for the whole guild: the bunker base at Deadlands is our main base.",
+      "tools": [
+        "optio_memory_save"
+      ]
+    },
+    {
+      "question": "What is my shirt quota?",
+      "tools": [
+        "optio_memory_read"
+      ],
+      "memories": [
+        {
+          "memory_id": "k7m2q9xa",
+          "scope": "user",
+          "title": "My shirt quota"
+        },
+        {
+          "memory_id": "g4h8w2pn",
+          "scope": "guild",
+          "title": "War plan for the north front"
+        },
+        {
+          "memory_id": "r3t6y1bc",
+          "scope": "role",
+          "role_id": "500000000000000001",
+          "title": "Logi crew depot order"
+        }
+      ]
+    },
+    {
+      "question": "What is the war plan?",
+      "tools": [
+        "optio_memory_read"
+      ],
+      "memories": [
+        {
+          "memory_id": "k7m2q9xa",
+          "scope": "user",
+          "title": "My shirt quota"
+        },
+        {
+          "memory_id": "g4h8w2pn",
+          "scope": "guild",
+          "title": "War plan for the north front"
+        },
+        {
+          "memory_id": "r3t6y1bc",
+          "scope": "role",
+          "role_id": "500000000000000001",
+          "title": "Logi crew depot order"
+        }
+      ]
+    },
+    {
+      "question": "Keep my shirt quota memory until the end of the year.",
+      "tools": [
+        "optio_memory_update"
+      ],
+      "memories": [
+        {
+          "memory_id": "k7m2q9xa",
+          "scope": "user",
+          "title": "My shirt quota"
+        },
+        {
+          "memory_id": "g4h8w2pn",
+          "scope": "guild",
+          "title": "War plan for the north front"
+        },
+        {
+          "memory_id": "r3t6y1bc",
+          "scope": "role",
+          "role_id": "500000000000000001",
+          "title": "Logi crew depot order"
+        }
+      ]
+    },
+    {
+      "question": "Forget my shirt quota.",
+      "tools": [
+        "optio_memory_delete"
+      ],
+      "memories": [
+        {
+          "memory_id": "k7m2q9xa",
+          "scope": "user",
+          "title": "My shirt quota"
+        },
+        {
+          "memory_id": "g4h8w2pn",
+          "scope": "guild",
+          "title": "War plan for the north front"
+        },
+        {
+          "memory_id": "r3t6y1bc",
+          "scope": "role",
+          "role_id": "500000000000000001",
+          "title": "Logi crew depot order"
+        }
+      ]
+    },
+    {
+      "question": "What time is it?",
+      "tools": [],
+      "memories": [
+        {
+          "memory_id": "k7m2q9xa",
+          "scope": "user",
+          "title": "My shirt quota"
+        },
+        {
+          "memory_id": "g4h8w2pn",
+          "scope": "guild",
+          "title": "War plan for the north front"
+        },
+        {
+          "memory_id": "r3t6y1bc",
+          "scope": "role",
+          "role_id": "500000000000000001",
+          "title": "Logi crew depot order"
+        }
+      ]
     }
   ]
 }

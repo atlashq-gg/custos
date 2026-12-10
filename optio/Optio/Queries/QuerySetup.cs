@@ -51,6 +51,10 @@ internal static class QuerySetup
         );
         builder.Services.AddSingleton<IInternalTool, ScheduleTools.List>();
         builder.Services.AddSingleton<IInternalTool, ScheduleTools.Cancel>();
+        builder.Services.AddSingleton<IInternalTool, MemoryTools.Read>();
+        builder.Services.AddSingleton<IInternalTool, MemoryTools.Save>();
+        builder.Services.AddSingleton<IInternalTool, MemoryTools.Update>();
+        builder.Services.AddSingleton<IInternalTool, MemoryTools.Delete>();
         builder.Services.AddSingleton<ScheduledQuery>();
         builder.Services.AddSingleton<ScheduleReplies>();
         builder.Services.AddSingleton<IScheduleRunner, ScheduleRunner>();

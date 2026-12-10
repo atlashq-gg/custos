@@ -161,19 +161,29 @@ internal sealed partial class QueryLimits(
         }
     }
 
-    /// <summary>The texts of the guild and of the roles that the member has now, for the system
-    /// prompt. Each part of a query reads them again. Without them, the query fails.</summary>
+    /// <summary>The texts of the guild and of the roles that the member has now, and the memories
+    /// that the member sees, for the system prompt. Each part of a query reads them again.
+    /// Without them, the query fails.</summary>
     public async Task<MemberPrompts> PromptsAsync(
         QueryClient client,
         CancellationToken cancellationToken
     )
     {
+        // The query does not run without the rules of the roles of the member.
+        var member = await members.AccessAsync(client.Guild, client.User, cancellationToken);
+        if (member.State != MemberState.Member)
+            throw new QueryFailedException("Your roles are not available. Try again later.");
         await using var scope = scopes.CreateAsyncScope();
-        var store = scope.ServiceProvider.GetRequiredService<GuildSettingsStore>();
         GuildSettings settings;
+        List<MemoryRow> memories;
         try
         {
-            settings = await store.GetAsync(client.Guild, cancellationToken);
+            settings = await scope
+                .ServiceProvider.GetRequiredService<GuildSettingsStore>()
+                .GetAsync(client.Guild, cancellationToken);
+            memories = await scope
+                .ServiceProvider.GetRequiredService<MemoryStore>()
+                .VisibleAsync(new(client.Guild, client.User, member.RoleIds), cancellationToken);
         }
         catch (Exception e) when (!cancellationToken.IsCancellationRequested)
         {
@@ -183,18 +193,12 @@ internal sealed partial class QueryLimits(
                 "The settings of your guild are not available. Try again later."
             );
         }
-        if (settings.Prompts.Roles.Count == 0)
-            return new MemberPrompts(settings.Prompts.Guild, settings.Prompts.Roles);
-
-        // The query also does not run without the rules of the roles of the member.
-        var member = await members.AccessAsync(client.Guild, client.User, cancellationToken);
-        if (member.State != MemberState.Member)
-            throw new QueryFailedException("Your roles are not available. Try again later.");
         return new MemberPrompts(
             settings.Prompts.Guild,
             settings
                 .Prompts.Roles.Where(r => member.RoleIds.Contains(r.Key))
-                .ToDictionary(r => r.Key, r => r.Value)
+                .ToDictionary(r => r.Key, r => r.Value),
+            memories
         );
     }
 

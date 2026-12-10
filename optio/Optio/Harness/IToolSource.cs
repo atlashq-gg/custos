@@ -19,7 +19,8 @@ internal sealed record ServiceCard(string Name, string Title, string? Card, bool
 /// A call of a write tool, as the service gets it after the user accepts. <paramref name="Call"/>
 /// has the name of the tool at the service and the arguments for the service: the guild, and
 /// <c>confirm</c> true. <paramref name="Shown"/> holds the text values that the question must
-/// show, and <paramref name="Ids"/> the IDs of the arguments.
+/// show, and <paramref name="Ids"/> the IDs of the arguments. A call with
+/// <paramref name="Ask"/> false runs with no question.
 /// </summary>
 internal sealed record WriteCall(
     string Service,
@@ -27,7 +28,8 @@ internal sealed record WriteCall(
     string Status,
     ToolCall Call,
     List<string?> Shown,
-    List<string> Ids
+    List<string> Ids,
+    bool Ask = true
 );
 
 /// <summary>The services and the tools of one part of a query.</summary>

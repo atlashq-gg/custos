@@ -289,7 +289,8 @@ public sealed class QueryHarnessTests
                     [FakeMembers.OtherRole] = "Answer about the front.",
                     [FakeMembers.ReadRole] = " Answer about logistics. ",
                     [7] = "  ",
-                }
+                },
+                []
             )
         );
 
@@ -321,6 +322,122 @@ public sealed class QueryHarnessTests
             );
         }
     }
+
+    [Test]
+    public void System_prompt_ends_with_the_index_of_the_memories()
+    {
+        var prompt = QueryHarness.SystemPrompt(
+            Options,
+            [],
+            Record().Guild,
+            MemberPrompts.None with
+            {
+                Memories =
+                [
+                    Memory("g1234567", MemoryScope.Guild, null, "War <plan>"),
+                    Memory("r1234567", MemoryScope.Role, FakeMembers.ReadRole, "Crew"),
+                ],
+            }
+        );
+
+        Assert.That(
+            prompt.Member,
+            Does.EndWith(
+                "read the memory with optio_memory_read.\n<memories>\n"
+                    + "<memory id=\"g1234567\" scope=\"guild\" expires=\"2026-12-31T00:00:00Z\">"
+                    + "War &lt;plan&gt;</memory>\n<memory id=\"r1234567\" scope=\"role\" "
+                    + "role_id=\"500000000000000001\" expires=\"2026-12-31T00:00:00Z\">"
+                    + "Crew</memory>\n</memories>"
+            )
+        );
+    }
+
+    [Test]
+    public async Task Write_call_with_no_question_runs_at_once_with_its_status()
+    {
+        var note = new InternalToolSourceTests.Note(asks: false);
+        _model.Turns.Enqueue(FakeModel.Call("optio_note", """{"text":"Bring shirts"}"""));
+        _model.Turns.Enqueue(FakeModel.Answer("Noted."));
+
+        var result = await RunAsync(Internal(note));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result, Is.TypeOf<PartAnswer>());
+            Assert.That(note.Calls, Is.EqualTo(1));
+            Assert.That(_status, Is.EqualTo(new[] { "Optio: Note" }));
+        }
+    }
+
+    [Test]
+    public async Task Step_with_a_write_call_that_asks_runs_no_call_with_no_question()
+    {
+        var note = new InternalToolSourceTests.Note(asks: false);
+        _model.Turns.Enqueue(FakeModel.Call(FakeTools.FindItems));
+        _model.Turns.Enqueue(
+            new ModelTurn(
+                "",
+                [
+                    new ToolCall("c-1", "optio_note", Json("""{"text":"Bring shirts"}""")),
+                    new ToolCall(
+                        "c-2",
+                        FakeTools.SetLabel,
+                        Json("""{"structure_id":"s-1","label":"Main Depot"}""")
+                    ),
+                ],
+                ModelStop.ToolCalls
+            )
+        );
+
+        var result = await RunAsync(Internal(note));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result, Is.TypeOf<PartQuestion>());
+            Assert.That(note.Calls, Is.Zero);
+        }
+    }
+
+    [Test]
+    public async Task Write_call_can_name_a_memory_of_the_prompt()
+    {
+        var note = new InternalToolSourceTests.Note(asks: false);
+        _model.Turns.Enqueue(
+            FakeModel.Call("optio_note", """{"target_id":"m1234567","text":"x"}""")
+        );
+        _model.Turns.Enqueue(FakeModel.Answer("Done."));
+
+        await RunAsync(
+            Internal(note),
+            prompts: MemberPrompts.None with
+            {
+                Memories = [Memory("m1234567", MemoryScope.User, null, "Shirts")],
+            }
+        );
+
+        Assert.That(note.Calls, Is.EqualTo(1));
+    }
+
+    private static MemoryRow Memory(string id, MemoryScope scope, ulong? role, string title) =>
+        new()
+        {
+            Id = id,
+            GuildId = (long)FakeMembers.Guild,
+            Scope = scope,
+            RoleId = (long?)role,
+            Title = title,
+            Text = "Text",
+            CreatedBy = (long)FakeMembers.Reader,
+            CreatedAt = DateTimeOffset.UnixEpoch,
+            UpdatedBy = (long)FakeMembers.Reader,
+            UpdatedAt = DateTimeOffset.UnixEpoch,
+            ExpiresAt = new DateTimeOffset(2026, 12, 31, 0, 0, 0, TimeSpan.Zero),
+        };
+
+    private static Dictionary<string, System.Text.Json.JsonElement> Json(string json) =>
+        System.Text.Json.JsonSerializer.Deserialize<
+            Dictionary<string, System.Text.Json.JsonElement>
+        >(json)!;
 
     [Test]
     public void Long_answer_is_cut_to_the_limit_of_the_message()
@@ -380,14 +497,15 @@ public sealed class QueryHarnessTests
     private Task<PartResult> RunAsync(
         IToolSource? tools = null,
         string? timeZone = null,
-        string[]? approved = null
+        string[]? approved = null,
+        MemberPrompts? prompts = null
     ) =>
         Harness(tools)
             .RunAsync(
                 Record(),
                 new ToolUser("token", FakeMembers.Guild, FakeMembers.Reader, timeZone),
                 [],
-                MemberPrompts.None,
+                prompts ?? MemberPrompts.None,
                 _time.GetUtcNow() + TimeSpan.FromSeconds(60),
                 text =>
                 {

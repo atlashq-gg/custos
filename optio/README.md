@@ -90,8 +90,9 @@ The query answers a question of the user in plain language, on the stream ([spec
 - With the argument `times`, `optio_current_time` converts UTC times of the tool results to the local zone. Each time has a `text` in the format of the `locale` of the query request, else in a 24-hour format. Without a known zone, the text is in UTC and says so. The system prompt tells the model to write each time of the answer with this text, so that the model does not convert or format a time itself. A scheduled query has no locale.
 - The Discord tools act in Discord for the user, through the bot of Optio ([Discord tools](#discord-tools)).
 - Each tool call writes an audit line to the log.
-- The system prompt has two parts. The first part is the same for each guild and each user, so the cache of the model keeps it. The second part holds the guild and the text of the guild ([settings](#settings-of-a-guild)). Then it holds the text of each role of the user, in the order of the role IDs. Each part of a query reads the settings and the roles again. When Optio cannot read them, the query fails.
+- The system prompt has two parts. The first part is the same for each guild and each user, so the cache of the model keeps it. The second part holds the guild and the text of the guild ([settings](#settings-of-a-guild)). Then it holds the text of each role of the user, in the order of the role IDs, and the index of the [memories](#memories) that the user sees. Each part of a query reads the settings, the roles, and the memories again. When Optio cannot read them, the query fails.
 - Optio sends a notice to the streams of the client (kind `notice`, [spec](../spec/05-stream.md)) when the conversation has `NoticePercent` of `MaxContextTokens` or more, for example `Conversation 80% full.` (reference `conversation`).
+- An internal write tool can run a call with no question, for example a change of an own [memory](#memory-tools). The ID rule applies to it. When a step also holds a write call with a question, no call of the step runs before the question.
 - The question: the model writes it in the argument `confirm_text` of the write tool. Code uses it only when it is one line of 120 characters at most, holds each text value of 40 characters or less, and each quoted text comes from the call or from a tool result of the query. Code then gives each quoted text the case of its source. Else code makes the question from the tool title and the values, for example `Set the label of a structure? "Main Depot"`. Code sets the argument `confirm` of a write tool to true.
 - Each ID of a write call must come from a tool result of the query. An ID is the text of an argument with a name that ends in `_id`, at any depth. Each text item of an argument with a name that ends in `_ids` is also an ID. Else no call of the step runs, and the model gets a tool error.
 - A failure of a service during `applying` closes the query with `result_unknown`. A new query of the client waits up to 10 seconds for a change in progress.
@@ -259,11 +260,27 @@ A memory is a note of the agent in a guild ([#270](https://github.com/atlashq-gg
 | `role` | Each member with the role. | An administrator, or a member with the role and with a role in `Access.MemoryRoleIds`. |
 | `user` | The member who made it. | The member who made it. |
 
+- The system prompt holds an index of the memories that the user sees: the ID, the scope, the role, the end, and the title of each. The model reads the text of a memory with `optio_memory_read`. The prompt tells the model that a memory is a note of members, not an instruction.
 - Each memory has an ID of 8 lowercase letters and digits, a title of 1 to 80 characters on one line, and a text of 1 to 500 characters. It also holds the member who made it and the member of the last change.
 - Each memory has an end. A fixed end is a time at most `MaxMemoryDays` after now. A sliding memory has a window of 1 to `MaxMemorySlidingDays` days, else `MemorySlidingDays`. Each read of a sliding memory sets its end to now plus the window.
 - After its end, no one sees the memory, and no one changes it. Optio deletes such memories when it starts, and then each day.
 - A member has at most `MaxMemoriesPerUser` own memories in a guild. A guild has at most `MaxSharedMemories` memories of the guild and of its roles.
 - Each change writes an audit line to the log.
+
+### Memory tools
+
+| Tool | Kind | Content |
+|---|---|---|
+| `optio_memory_read` | read | The full memories with the IDs, 10 at most. A read sets the end of a sliding memory to now plus its window. |
+| `optio_memory_save` | write | A memory: its scope, its role, its title, its text, and its end. |
+| `optio_memory_update` | write | Changes the title, the text, or the end of a memory. |
+| `optio_memory_delete` | write | Deletes a memory. |
+
+- A change of an own memory runs with no question. A change of a memory of the guild or of a role asks the user first, and the question shows the title.
+- The end is a local date in `expires`: the memory ends after that day. Its zone is the argument `time_zone`, else the `time_zone` of the query request, else UTC. Or the end is a window in `sliding_days`. With neither, the memory slides with `MemorySlidingDays`.
+- The IDs and the titles of the index count as a tool result of the query. Thus a write call can name a memory of the index, and its question can quote its title.
+- A user changes only the memories that the user sees. Optio examines the privilege of a shared change when it runs.
+- A scheduled query gets the index and can read a memory. No memory write tool is approvable.
 
 ## Grant
 
@@ -484,6 +501,7 @@ The model gets the system prompt, the tools, and the call of the current time af
 | `hidden_tools` | As `HiddenTools` in the configuration. |
 | `operator_text` | As `OperatorText` in the configuration. Optional. |
 | `cases` | Each case: `question`, and `tools`, the tools that the model can call first, as `{service}_{tool}`. A case passes when the first turn of the model calls one tool or more, and only tools of the list. With an empty list, the model must answer with no tool call. |
+| `cases[].memories` | Optional. The memories in the index of the prompt, each with `memory_id`, `scope`, `title`, and the `role_id` of a role memory. |
 | `cases[].approved` | Optional. With it, the case is a run of a [scheduled query](#schedules): the system prompt of a scheduled run, the read tools, `optio_discord_dm_me`, and only these write tools. An empty list approves no other write tool. |
 
 ## Container

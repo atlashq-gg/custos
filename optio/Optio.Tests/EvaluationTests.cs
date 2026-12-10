@@ -1,10 +1,12 @@
 using System.Collections.Concurrent;
+using System.Globalization;
 using System.Text.Json;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Options;
 using Optio.Harness;
 using Optio.Queries;
 using Optio.Schedules;
+using Optio.Storage;
 using Optio.Tests.Infrastructure;
 
 namespace Optio.Tests;
@@ -40,7 +42,8 @@ public sealed class EvaluationTests
 
     /// <summary>The internal tools of Optio. The model gets them in each case, as in a
     /// query.</summary>
-    // The cases read only the catalog of the Discord and schedule tools, and never call them.
+    // The cases read only the catalog of the Discord, schedule, and memory tools, and never call
+    // them.
     private static readonly IInternalTool[] InternalTools =
     [
         new CurrentTime(TimeProvider.System),
@@ -53,6 +56,10 @@ public sealed class EvaluationTests
         new ScheduleTools.Create(null!, null!, null!, null!, null!),
         new ScheduleTools.List(null!, null!),
         new ScheduleTools.Cancel(null!),
+        new MemoryTools.Read(null!, null!),
+        new MemoryTools.Save(null!, null!),
+        new MemoryTools.Update(null!, null!),
+        new MemoryTools.Delete(null!, null!),
     ];
 
     public static IEnumerable<TestCaseData> Cases()
@@ -90,7 +97,12 @@ public sealed class EvaluationTests
         var set = Set(file);
         var question = set.Cases[index];
 
-        var turn = await FirstTurnAsync(set, question.Question, question.Approved);
+        var turn = await FirstTurnAsync(
+            set,
+            question.Question,
+            question.Approved,
+            question.Memories
+        );
 
         // The model can call one tool more than one time in a turn.
         var calls = turn.ToolCalls.Select(c => c.Name).Distinct().ToList();
@@ -253,11 +265,13 @@ public sealed class EvaluationTests
     /// <summary>The first turn of the real model for the <paramref name="question"/>, with the
     /// tools of the <paramref name="set"/> and the opening of a query. With
     /// <paramref name="approved"/>, the request is the first request of a run of a scheduled
-    /// query: its prompt, its reference, and only the write tools of a scheduled run.</summary>
+    /// query: its prompt, its reference, and only the write tools of a scheduled run. The
+    /// <paramref name="memories"/> go to the index of the prompt.</summary>
     private static async Task<ModelTurn> FirstTurnAsync(
         EvaluationSet set,
         string question,
-        string[]? approved
+        string[]? approved,
+        EvaluationMemory[]? memories = null
     )
     {
         var options = await OptionsAsync(set.OperatorText);
@@ -266,7 +280,10 @@ public sealed class EvaluationTests
             options,
             services,
             Guild,
-            MemberPrompts.None,
+            MemberPrompts.None with
+            {
+                Memories = [.. (memories ?? []).Select(m => m.Row())],
+            },
             scheduled: approved is not null,
             times: tools.Any(t => t.Name == CurrentTime.ModelName)
         );
@@ -386,10 +403,38 @@ public sealed class EvaluationTests
     /// <summary>A question, and the tools that the model can call first, as
     /// <c>{service}_{tool}</c>. With no tool, the model must answer with no tool call. With
     /// <paramref name="Approved"/>, the case is a run of a scheduled query with these approved
-    /// write tools.</summary>
+    /// write tools. <paramref name="Memories"/> are in the index of the prompt.</summary>
     private sealed record EvaluationCase(
         string Question,
         string[] Tools,
-        string[]? Approved = null
+        string[]? Approved = null,
+        EvaluationMemory[]? Memories = null
     );
+
+    /// <summary>A memory in the index of the prompt of a case: <c>memory_id</c>,
+    /// <c>scope</c>, <c>title</c>, and the <c>role_id</c> of a role memory.</summary>
+    private sealed record EvaluationMemory(
+        string MemoryId,
+        string Scope,
+        string Title,
+        string? RoleId = null
+    )
+    {
+        public MemoryRow Row() =>
+            new()
+            {
+                Id = MemoryId,
+                GuildId = (long)Guild,
+                Scope = Enum.Parse<MemoryScope>(Scope, ignoreCase: true),
+                RoleId = RoleId is null ? null : long.Parse(RoleId, CultureInfo.InvariantCulture),
+                Title = Title,
+                Text = "",
+                CreatedBy = (long)FakeMembers.Reader,
+                CreatedAt = DateTimeOffset.UtcNow,
+                UpdatedBy = (long)FakeMembers.Reader,
+                UpdatedAt = DateTimeOffset.UtcNow,
+                ExpiresAt = DateTimeOffset.UtcNow.AddDays(30),
+                SlidingDays = 30,
+            };
+    }
 }

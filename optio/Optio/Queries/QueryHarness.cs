@@ -40,9 +40,13 @@ internal sealed record PartQuestion(
 
 /// <summary>The texts of the guild and of the roles of the member, for the system
 /// prompt.</summary>
-internal sealed record MemberPrompts(string? Guild, IReadOnlyDictionary<ulong, string> Roles)
+internal sealed record MemberPrompts(
+    string? Guild,
+    IReadOnlyDictionary<ulong, string> Roles,
+    IReadOnlyList<MemoryRow> Memories
+)
 {
-    public static readonly MemberPrompts None = new(null, new Dictionary<ulong, string>());
+    public static readonly MemberPrompts None = new(null, new Dictionary<ulong, string>(), []);
 }
 
 /// <summary>The continuation of a query after a decision: its messages with the results of the
@@ -136,7 +140,8 @@ internal sealed class QueryHarness(
                     .. await OpeningAsync(session, query.Reference, limit.Token),
                 ]
                 : [.. history, .. resume.Messages];
-            List<string> results = [.. resume?.Results ?? []];
+            // The memory IDs and titles of the prompt count as a tool result (#270).
+            List<string> results = [.. resume?.Results ?? MemoryTools.Known(prompts.Memories)];
             var first = history.Count;
             var calls = 0;
             long? context = null;
@@ -207,7 +212,7 @@ internal sealed class QueryHarness(
                         messages.Add(NotRun(turn.ToolCalls, writes, unknown));
                         continue;
                     }
-                    if (approved is null)
+                    if (approved is null && writes.Any(w => w.Ask))
                     {
                         var question = Questions.Text(ModelQuestion(turn), writes, known);
                         var own = messages[first..];
@@ -225,23 +230,24 @@ internal sealed class QueryHarness(
                     }
                 }
 
-                // Here a write call is a call of a scheduled query.
+                // Here a write call is a call of a scheduled query, or a call with no question.
                 List<ToolResult> step = [];
                 foreach (var call in turn.ToolCalls)
                 {
                     var tool = session.Tools.FirstOrDefault(t => t.Name == call.Name);
                     await status(tool?.Status ?? call.Name);
+                    var write = writes.FirstOrDefault(w => w.Call.Id == call.Id);
                     step.Add(
-                        writes.FirstOrDefault(w => w.Call.Id == call.Id) is { } write
-                            ? await ScheduledWriteAsync(
-                                call,
-                                write,
-                                user,
-                                approved!,
-                                limit.Token,
-                                cancellationToken
-                            )
-                            : await session.CallAsync(call, limit.Token)
+                        write is null ? await session.CallAsync(call, limit.Token)
+                        : approved is null ? await QuietWriteAsync(write, user, limit.Token)
+                        : await ScheduledWriteAsync(
+                            call,
+                            write,
+                            user,
+                            approved,
+                            limit.Token,
+                            cancellationToken
+                        )
                     );
                 }
                 messages.Add(new ToolResultsMessage(step));
@@ -314,6 +320,28 @@ internal sealed class QueryHarness(
         catch (Exception e) when (!stop.IsCancellationRequested)
         {
             throw new ChangeUnknownException(e);
+        }
+    }
+
+    /// <summary>A write call with no question (<see cref="WriteCall.Ask"/>). A failure gives a
+    /// tool error that tells the model that the result is not known.</summary>
+    private async Task<ToolResult> QuietWriteAsync(
+        WriteCall write,
+        ToolUser user,
+        CancellationToken cancellationToken
+    )
+    {
+        try
+        {
+            return await tools.CallWriteAsync(user, write, cancellationToken);
+        }
+        catch (Exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            return new ToolResult(
+                write.Call.Id,
+                "The tool failed. The result of the change is not known.",
+                true
+            );
         }
     }
 
@@ -483,6 +511,7 @@ internal sealed class QueryHarness(
                     .Append("\n</role_instructions>");
             }
         }
+        member.Append(MemoryTools.Index(prompts.Memories));
         return new SystemPrompt(shared.ToString(), member.ToString());
     }
 
