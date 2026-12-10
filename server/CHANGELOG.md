@@ -10,6 +10,7 @@
 
 - Factories: production requests. A guild sets a goal of full queues of one item of the Mass Production Factory, and the full batches of the members count toward it. The Server keeps who fulfilled each request ([Production requests](README.md#production-requests), [#290](https://github.com/atlashq-gg/custos/issues/290)).
 - Factories: the events `request.created` (kind `alert`), `request.progress`, `request.fulfilled`, and `request.cancelled` of the production requests, with the contributors ([Production requests](README.md#requests), [#290](https://github.com/atlashq-gg/custos/issues/290)).
+- Factories: the MCP tools `get_requests`, `set_request`, and `cancel_request`. The card says that Custos keeps the production requests, and no longer that it does not hold requests ([MCP endpoint](README.md#mcp-endpoint), [#290](https://github.com/atlashq-gg/custos/issues/290)).
 
 ## 0.5.1
 

@@ -27,6 +27,23 @@ internal sealed record RequestData(
     IReadOnlyList<RequestContributorData> Contributors
 ) : EventData(Policy, Message);
 
+/// <summary>Publishes the events of the changes of production requests. <see
+/// cref="ProductionRequests"/> is public, so it takes this interface, not the internal
+/// class.</summary>
+public interface IRequestEvents
+{
+    /// <summary>Publishes the events of the outcomes of one guild, after the commit. The member
+    /// of an event is <paramref name="actor"/>, or for an upload (<c>null</c>) the member of each
+    /// counted batch.</summary>
+    Task PublishAsync(
+        long guildId,
+        DateTimeOffset time,
+        IReadOnlyList<RequestOutcome> outcomes,
+        ulong? actor,
+        CancellationToken cancellationToken
+    );
+}
+
 /// <summary>
 /// The events of the production requests (issue #290): <see cref="CreatedType"/>, <see
 /// cref="ProgressType"/>, <see cref="FulfilledType"/>, and <see cref="CancelledType"/>. They go
@@ -41,7 +58,7 @@ internal sealed partial class RequestEvents(
     ILogger<RequestEvents> logger,
     MemberNames? names = null,
     EventPublisher? publisher = null
-)
+) : IRequestEvents
 {
     public const string CreatedType = "request.created";
     public const string ProgressType = "request.progress";
@@ -51,10 +68,8 @@ internal sealed partial class RequestEvents(
     /// <summary>The most contributors in the text of <see cref="FulfilledType"/>.</summary>
     public const int TextMaxContributors = 5;
 
-    /// <summary>Publishes the events of the outcomes of one guild, after the commit. A failure
-    /// does not fail the change, which is already committed. The metrics count it. The member of
-    /// an event is <paramref name="actor"/>, or for an upload (<c>null</c>) the member of each
-    /// counted batch.</summary>
+    /// <summary>A failure does not fail the change, which is already committed. The metrics
+    /// count it.</summary>
     public async Task PublishAsync(
         long guildId,
         DateTimeOffset time,
