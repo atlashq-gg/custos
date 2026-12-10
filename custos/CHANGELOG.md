@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Filter: the configuration template lists the event types of the production requests of the Server: `request.created`, `request.progress`, `request.fulfilled`, and `request.cancelled` ([#290](https://github.com/atlashq-gg/custos/issues/290)).
+
 ## 0.5.0
 
 A filter of the messages and three new settings of the overlay: its monitor, a time after which it hides, and a key that switches it off and on. Custos also tells you about a newer release.
