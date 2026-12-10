@@ -3,7 +3,7 @@
     {
       "name": "custos",
       "title": "Custos",
-      "card": "Custos holds the logistics records of Foxhole guilds. It knows the stockpiles, the items in each stockpile with their quantities, and the structures that hold the stockpiles, such as storage depots and seaports, with their labels. The records come from the map data files that players upload, and each record belongs to a war. A guild also keeps targets for its stockpiles: a minimum quantity and a priority rank for an item, and named templates of targets, with the history of each change. A leaderboard ranks the Discord members of a guild by the points of their activity, such as the stockpiles that their uploads update. Custos also counts the crates that the members queue at the factories, by item, category, and member. Custos does not hold player profiles, crews, tasks, requests, or plans. It does not know the war map or the front lines. find_structures gives more data of some structures in details: tech, tunnel (maintenance tunnels), production (assembly stations and dry docks), field (resource fields), factory (factories and mass production factories (mpf)), refinery (refinery queues and outputs).",
+      "card": "Custos holds the logistics records of Foxhole guilds. It knows the stockpiles, the items in each stockpile with their quantities, and the structures that hold the stockpiles, such as storage depots and seaports, with their labels. The records come from the map data files that players upload, and each record belongs to a war. A guild also keeps targets for its stockpiles: a minimum quantity and a priority rank for an item, and named templates of targets, with the history of each change. A leaderboard ranks the Discord members of a guild by the points of their activity, such as the stockpiles that their uploads update. Custos also counts the crates that the members queue at the factories, by item, category, and member, and keeps the production requests of a guild: goals of full queues of one item of the mass production factory, with the members who fulfilled them. Custos does not hold player profiles, crews, tasks, or plans. It does not know the war map or the front lines. find_structures gives more data of some structures in details: tech, tunnel (maintenance tunnels), production (assembly stations and dry docks), field (resource fields), factory (factories and mass production factories (mpf)), refinery (refinery queues and outputs).",
       "write": true,
       "tools": [
         {
@@ -152,6 +152,101 @@
             },
             "required": [
               "guild_id"
+            ]
+          }
+        },
+        {
+          "name": "get_requests",
+          "title": "Get the production requests",
+          "description": "The production requests of the guild in the current war: goals of full queues of one item of the mass production factory (mpf). A full queue is 9 crates, or 5 crates of vehicles and structures. Each request has the item, the goal (queues), the done queues, the priority rank, the state, who created and closed it, and the contributors: the members who fulfilled its queues, with the Discord user ID and the name. The open requests come first by rank. state: open (default), fulfilled, cancelled, or all. member: only the requests that the member fulfilled queues of.",
+          "read_only": true,
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "guild_id": {
+                "description": "The ID of the Discord guild.",
+                "type": "string"
+              },
+              "state": {
+                "description": "open (default), fulfilled, cancelled, or all.",
+                "type": "string",
+                "default": "open"
+              },
+              "member": {
+                "description": "The Discord user ID of a member.",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
+              }
+            },
+            "required": [
+              "guild_id"
+            ]
+          }
+        },
+        {
+          "name": "set_request",
+          "title": "Set a production request",
+          "description": "Create a production request of the guild for the current war: a goal of full queues of one item of the mass production factory (mpf). When the item has an open request, this sets its queues and its rank instead: without rank, the request has no rank. A goal at or below the done queues fulfils the request. The full queues that the members upload count by themselves.",
+          "read_only": false,
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "guild_id": {
+                "description": "The ID of the Discord guild.",
+                "type": "string"
+              },
+              "item": {
+                "description": "The item: a code name, a name, or a part of one.",
+                "type": "string"
+              },
+              "queues": {
+                "description": "The goal: the count of full queues, 1 to 100.",
+                "type": "integer"
+              },
+              "rank": {
+                "description": "The priority rank, 1 or more. 1 comes first.",
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "default": null
+              }
+            },
+            "required": [
+              "guild_id",
+              "item",
+              "queues"
+            ]
+          }
+        },
+        {
+          "name": "cancel_request",
+          "title": "Cancel a production request",
+          "description": "Cancel an open production request of the guild. The queues that counted stay. It needs confirm.",
+          "read_only": false,
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "guild_id": {
+                "description": "The ID of the Discord guild.",
+                "type": "string"
+              },
+              "request_id": {
+                "description": "The ID of the request, from get_requests.",
+                "type": "string"
+              },
+              "confirm": {
+                "description": "True after the user accepts the cancel.",
+                "type": "boolean",
+                "default": false
+              }
+            },
+            "required": [
+              "guild_id",
+              "request_id"
             ]
           }
         },
@@ -911,6 +1006,30 @@
       "tools": [
         "custos_get_production",
         "custos_get_leaderboard"
+      ]
+    },
+    {
+      "question": "Which production requests are open for the MPF?",
+      "tools": [
+        "custos_get_requests"
+      ]
+    },
+    {
+      "question": "Request 5 queues of Rifle crates at the MPF, rank 1.",
+      "tools": [
+        "custos_set_request"
+      ]
+    },
+    {
+      "question": "Who fulfilled the request for flatbed trucks?",
+      "tools": [
+        "custos_get_requests"
+      ]
+    },
+    {
+      "question": "Which requests did I fulfil queues of this war?",
+      "tools": [
+        "custos_get_requests"
       ]
     }
   ]
