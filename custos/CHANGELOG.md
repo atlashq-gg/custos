@@ -1,6 +1,14 @@
 # Changelog
 
-## Unreleased
+## 0.5.0
+
+A filter of the messages and three new settings of the overlay: its monitor, a time after which it hides, and a key that switches it off and on. Custos also tells you about a newer release.
+
+### Upgrade
+
+- The new key `toggle_key` in `[overlay]` is `Ctrl+Alt+O` by default. It must not be the key of the question. If `key` in `[query]` is `Ctrl+Alt+O`, set another `toggle_key`, else Custos refuses the configuration file (#305).
+- On Linux, the desktop can ask you to confirm the second key at the first start (#305).
+- When Custos starts, it sends a request to the GitHub API for the releases of Custos. The request sends only the version of Custos. Set `check_for_updates = false` to stop it (#306).
 
 ### Changes
 
