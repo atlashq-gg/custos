@@ -1,8 +1,13 @@
 namespace Custos.Server.Pins.Factories;
 
 /// <summary>A production category (<c>EFactoryQueueType</c>): its name, and the code names of its
-/// items. A batch names each crate by its position in <paramref name="Items"/>.</summary>
-internal sealed record FactoryQueueType(string Name, IReadOnlyList<string> Items);
+/// items. A batch names each crate by its position in <paramref name="Items"/>. <paramref
+/// name="BatchSize"/> replaces the crates of a full batch of the version.</summary>
+internal sealed record FactoryQueueType(
+    string Name,
+    IReadOnlyList<string> Items,
+    int? BatchSize = null
+);
 
 /// <summary>One version of the production queues of a factory: the order of the categories in
 /// <c>Values</c>, their items, and the size of each queue (<see cref="IPinVersion"/>).</summary>
@@ -11,14 +16,19 @@ internal sealed record FactoryQueueType(string Name, IReadOnlyList<string> Items
 /// <param name="FirstWar">See <see cref="IPinVersion.FirstWar"/>.</param>
 /// <param name="Categories">The categories, in the order of <c>Values</c>.</param>
 /// <param name="QueueSize">The maximum count of batches in the queue of one category.</param>
+/// <param name="BatchSize">The crates of a full batch, unless the category sets its own.</param>
 internal sealed record FactoryVersion(
     string Id,
     IReadOnlySet<string> CodeNames,
     int FirstWar,
     IReadOnlyList<FactoryQueueType> Categories,
-    int QueueSize
+    int QueueSize,
+    int BatchSize
 ) : IPinVersion
 {
+    /// <summary>The crates of a full batch in the category at <paramref name="index"/>.</summary>
+    public int FullBatch(int index) => Categories[index].BatchSize ?? BatchSize;
+
     /// <summary>The name of a category. A category that the version does not know is
     /// <c>category N</c>.</summary>
     public static string CategoryName(FactoryVersion? version, int index) =>
@@ -269,7 +279,8 @@ internal static class FactoryVersions
             "TruckResourceC",
             "TruckResourceW",
             "TruckW",
-        ]
+        ],
+        5
     );
 
     /// <summary>The structures of the Mass Production Factory: each structure with a crate, in the
@@ -293,7 +304,8 @@ internal static class FactoryVersions
             "ConcreteMixer",
             "ConstructionEquipment",
             "LiquidContainer",
-        ]
+        ],
+        5
     );
 
     public static readonly IReadOnlyList<FactoryVersion> All =
@@ -303,16 +315,23 @@ internal static class FactoryVersions
             new HashSet<string>(StringComparer.Ordinal) { "Factory" },
             0,
             [SmallArms, HeavyArms, HeavyAmmunition, Utility, Supplies, Medical, Uniforms],
-            6
+            6,
+            4
         ),
         new(
             "mass_production.1",
             new HashSet<string>(StringComparer.Ordinal) { FactoryWorkflow.MassProduction },
             0,
             [SmallArms, HeavyArms, HeavyAmmunition, Supplies, Uniforms, Vehicles, Structures],
-            25
+            25,
+            9
         ),
     ];
+
+    /// <summary>The newest version of the Mass Production Factory: its items are the items of a
+    /// production request.</summary>
+    public static FactoryVersion MassProductionVersion { get; } =
+        All.Last(v => v.CodeNames.Contains(FactoryWorkflow.MassProduction));
 
     /// <summary>The code names of all versions.</summary>
     public static readonly IReadOnlySet<string> CodeNames = All.SelectMany(v => v.CodeNames)

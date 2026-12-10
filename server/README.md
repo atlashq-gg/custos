@@ -204,6 +204,18 @@ A file is a JSON array of entries, as `view` attaches it. `crated` is `false` wh
 ]
 ```
 
+## Production requests
+
+A guild sets goals for the Mass Production Factory: a number of full queues of one item. The batches of the members count toward the goal, and the server keeps who fulfilled each request. Issue #290 holds the design.
+
+- A request names one item of the Mass Production Factory, a number of full queues from 1 to 100, and an optional priority rank (1 first). It is for the current war. A guild has one open request for each item: a new request of the item changes the queues and the rank of the open request.
+- A full queue is 9 crates of the item, or 5 crates for `Vehicles` and `Structures`. Only a batch of a Mass Production Factory with the crates of a full queue of the one item counts, as one queue ([Factories](#factories)). A smaller batch, a batch with more than one item, and a batch of a Factory count 0.
+- A batch counts at its first sighting, when the first sighting is after the creation of the request. A request counts the batches of the uploads of its guild only.
+- The last queue fulfils the request. A goal at or below the done queues also fulfils it. A member can cancel an open request. A closed request does not count more batches.
+- The server keeps each batch that counted, with the Discord user of its upload. Thus a request gives its contributors: the members and their queues. A batch from an upload without a Discord user counts, without a member.
+- The item is a code name of the Mass Production Factory, a display name, or a part of one, as for the search tools. The server refuses an item that matches no item of the Mass Production Factory, or more than one.
+- A change needs the access `targets` ([Guild settings](#guild-settings)). The server writes one audit line to the log for each change.
+
 ## Leaderboard
 
 The leaderboard ranks the members of a guild by their points, as an incentive to keep the records current. Issues #152 and #289 hold the design.
@@ -492,6 +504,7 @@ The factory workflow ([Pins/Factories/](Custos.Server/Pins/Factories/)) reads th
 - `Values` holds the count of batches in the queue of each category. A factory version gives the categories and the queue size. [FactoryVersions.cs](Custos.Server/Pins/Factories/FactoryVersions.cs) holds the versions, with their sources in the game files. The rules are as for the [tech versions](#tech). Without a version, the categories show as `category 1`, `category 2`, and so on, with no free places.
 - `structure_factory_queues` keeps the current queues, and `structure_factory_queue_changes` each change.
 - `FactoryEntries` holds the batches of the player who uploads (#289): the category, the seconds left, and the item of each crate. A batch is the crates that one player queues in one category of a factory at one time. A factory version also gives the items of each category. `structure_factory_batches` keeps one row for each item of a batch, with the player and an estimate of the end: the first sighting plus the seconds left. A later sighting of the same items with seconds left that did not go up is the same batch, and does not change the estimate. Otherwise it is a new batch. The MCP tool `get_production` gives the crates of the batches by item, category, or member ([MCP endpoint](#mcp-endpoint)). The metrics `custos.production.crates` and `custos.production.batches.active` give the crates of the war and the active batches ([Telemetry and health](#telemetry-and-health)).
+- A factory version also gives the crates of a full batch: 4 in a Factory, 9 in a Mass Production Factory, and 5 for its `Vehicles` and `Structures`. A new full batch of one item of a Mass Production Factory counts for the open request of the item ([Production requests](#production-requests)). `production_requests` keeps the requests, and `production_request_batches` the batches that counted.
 - In `find_structures`, `details.factory` holds `version`, `batches`, `categories` (each with `name`, `batches`, and `free`), and `observed_at`. For the caller of the tool, `mine` holds the batches that are active by their estimate: `category`, `items` (each with `code_name`, `name`, and `crates`), `started_at`, and `estimated_finish_at`.
 
 ### Refineries
