@@ -217,7 +217,8 @@ public sealed class InternalToolSourceTests
 
     /// <summary>A write tool that counts its calls. With <paramref name="shown"/>, it gives the
     /// values of the question.</summary>
-    internal sealed class Note(string[]? shown = null, bool fails = false) : IInternalTool
+    internal sealed class Note(string[]? shown = null, bool fails = false, bool asks = true)
+        : IInternalTool
     {
         public int Calls { get; private set; }
 
@@ -248,5 +249,11 @@ public sealed class InternalToolSourceTests
             fails
                 ? throw new InvalidOperationException("The names broke.")
                 : Task.FromResult<IReadOnlyList<string?>?>(shown);
+
+        public Task<bool> AsksAsync(
+            ToolUser user,
+            IReadOnlyDictionary<string, JsonElement> arguments,
+            CancellationToken cancellationToken
+        ) => Task.FromResult(asks);
     }
 }

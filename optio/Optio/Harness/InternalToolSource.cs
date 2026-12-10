@@ -33,6 +33,14 @@ internal interface IInternalTool
         IReadOnlyDictionary<string, JsonElement> arguments,
         CancellationToken cancellationToken
     ) => Task.FromResult<IReadOnlyList<string?>?>(null);
+
+    /// <summary>False when a call of a write tool runs with no question, for example a change of
+    /// an own memory (#270). The ID rule still applies to it.</summary>
+    Task<bool> AsksAsync(
+        ToolUser user,
+        IReadOnlyDictionary<string, JsonElement> arguments,
+        CancellationToken cancellationToken
+    ) => Task.FromResult(true);
 }
 
 /// <summary>
@@ -133,8 +141,9 @@ internal sealed class InternalToolSource : IToolSource
             }
         }
 
-        /// <summary>The write call with the values of <see cref="IInternalTool.ShownAsync"/>.
-        /// A failure of the tool gives the text arguments of the call.</summary>
+        /// <summary>The write call with the values of <see cref="IInternalTool.ShownAsync"/> and
+        /// <see cref="IInternalTool.AsksAsync"/>. A failure of the tool gives the text arguments
+        /// of the call and a question.</summary>
         public async Task<WriteCall?> AsWriteAsync(
             ToolCall call,
             CancellationToken cancellationToken
@@ -145,10 +154,10 @@ internal sealed class InternalToolSource : IToolSource
             var write = ToolCatalog.AsWrite(route, call, user.Guild);
             try
             {
-                var shown = await source
-                    ._tools[route.Tool.Name]
-                    .ShownAsync(user, write.Call.Arguments, cancellationToken);
-                return shown is null ? write : write with { Shown = [.. shown] };
+                var tool = source._tools[route.Tool.Name];
+                var shown = await tool.ShownAsync(user, write.Call.Arguments, cancellationToken);
+                var asks = await tool.AsksAsync(user, write.Call.Arguments, cancellationToken);
+                return write with { Shown = shown is null ? write.Shown : [.. shown], Ask = asks };
             }
             catch (Exception e) when (!cancellationToken.IsCancellationRequested)
             {

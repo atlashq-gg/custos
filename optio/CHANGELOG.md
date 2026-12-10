@@ -5,6 +5,8 @@
 ### Changes
 
 - The memories of the agent ([#270](https://github.com/atlashq-gg/custos/issues/270)): notes of a guild, of a role, or of one member, each with an end. Optio keeps them in the new table `memories`, and deletes them after their end. The new options are `MaxMemoriesPerUser`, `MaxSharedMemories`, `MemorySlidingDays`, `MaxMemorySlidingDays`, and `MaxMemoryDays`.
+- The memory tools `optio_memory_read`, `optio_memory_save`, `optio_memory_update`, and `optio_memory_delete`. The system prompt holds the index of the memories that the user sees. A change of an own memory runs with no question, and a change of a shared memory asks first.
+- An evaluation case can have `memories` for the index of the prompt.
 - The guild settings have `Access.MemoryRoleIds`: the roles that change the shared memories. `/optioadmin memories add` and `/optioadmin memories remove` change it.
 
 - The stream message of an event has the member `type` with the CloudEvents type of the event, for example `stockpile.changed` or `reminder.sent` ([#309](https://github.com/atlashq-gg/custos/issues/309)). A client can filter on it. A message of the kind `query` has no type.
