@@ -15,7 +15,8 @@ internal sealed record QueryRequest(
     string Text,
     bool NewConversation,
     string? TimeZone = null,
-    string? Locale = null
+    string? Locale = null,
+    string? ClientVersion = null
 );
 
 /// <summary>The outcome of a request: a status, and the state document or a problem. A problem
@@ -151,7 +152,7 @@ internal sealed partial class QueryService(
                     cancellationToken
                 );
                 if (replaced is not null)
-                    metrics.QueryClosed(QueryStates.Replaced);
+                    metrics.QueryClosed(QueryStates.Replaced, replaced.ClientVersion);
                 EndWork(client.Key, record.Reference);
             }
 
@@ -171,7 +172,8 @@ internal sealed partial class QueryService(
                 _owner,
                 now,
                 TimeZone: request.TimeZone,
-                Locale: request.Locale
+                Locale: request.Locale,
+                ClientVersion: request.ClientVersion
             );
             var (_, revision) = await store.GetAsync(client.Key, cancellationToken);
             if (await store.TryPutAsync(query, revision, cancellationToken) is null)
@@ -294,7 +296,7 @@ internal sealed partial class QueryService(
         }
 
         EndWork(client.Key, reference);
-        metrics.QueryClosed(changed.Cause!);
+        metrics.QueryClosed(changed.Cause!, changed.ClientVersion);
         await store.ReleaseUserAsync(client, cancellationToken);
         if (changed.Cause == QueryStates.Refused && before?.Pending is { } step)
         {
@@ -405,7 +407,7 @@ internal sealed partial class QueryService(
         );
         if (closed is null)
             return;
-        metrics.QueryClosed(closed.Cause!);
+        metrics.QueryClosed(closed.Cause!, closed.ClientVersion);
         await store.ReleaseUserAsync(Client(record), cancellationToken);
     }
 
@@ -693,7 +695,7 @@ internal sealed partial class QueryService(
         if (closed is null)
             return;
         _live.TryRemove(record.Reference, out _);
-        metrics.QueryClosed(QueryStates.Expired);
+        metrics.QueryClosed(QueryStates.Expired, closed.ClientVersion);
         await store.ReleaseUserAsync(Client(record), cancellationToken);
         if (before?.Pending is { } step)
         {
@@ -745,7 +747,7 @@ internal sealed partial class QueryService(
         );
         if (closed is null)
             return false;
-        metrics.QueryClosed(cause);
+        metrics.QueryClosed(cause, closed.ClientVersion);
         await store.ReleaseUserAsync(client, cancellationToken);
         return true;
     }

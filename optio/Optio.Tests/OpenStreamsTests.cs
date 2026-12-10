@@ -7,16 +7,34 @@ using static Optio.Tests.Infrastructure.FakeMembers;
 
 namespace Optio.Tests;
 
-/// <summary>The count of the open streams, and the metric of the users with a stream.</summary>
+/// <summary>The count of the open streams, and the metrics of the streams and of the users with
+/// a stream.</summary>
 public sealed class OpenStreamsTests
 {
     [Test]
+    public void Stream_counts_with_the_version_of_Custos()
+    {
+        using var services = Services();
+        var metrics = services.GetRequiredService<OptioMetrics>();
+        using var streams = new MetricCollector<long>(metrics.Meter, OptioMetrics.Streams);
+        var open = new OpenStreams(Options.Create(new OptioOptions()), metrics);
+
+        open.TryOpen(Guild, Reader, "0.5.0");
+        open.TryOpen(Guild, Reader, null);
+        open.Close(Guild, Reader, "0.5.0");
+
+        Assert.That(
+            streams
+                .GetMeasurementSnapshot()
+                .Select(m => (m.Tags.GetValueOrDefault(OptioMetrics.UserAgentVersionTag), m.Value)),
+            Is.EqualTo(new (object?, long)[] { ("0.5.0", 1), (null, 1), ("0.5.0", -1) })
+        );
+    }
+
+    [Test]
     public void User_counts_one_time_in_each_guild_and_the_limit_counts_all_guilds()
     {
-        using var services = new ServiceCollection()
-            .AddMetrics()
-            .AddSingleton<OptioMetrics>()
-            .BuildServiceProvider();
+        using var services = Services();
         var metrics = services.GetRequiredService<OptioMetrics>();
         using var users = new MetricCollector<long>(metrics.Meter, OptioMetrics.StreamUsers);
         var open = new OpenStreams(
@@ -26,14 +44,14 @@ public sealed class OpenStreamsTests
 
         var opened = new[]
         {
-            open.TryOpen(Guild, Reader),
-            open.TryOpen(Guild, Reader),
-            open.TryOpen(OtherGuild, Reader),
-            open.TryOpen(OtherGuild, Reader),
+            open.TryOpen(Guild, Reader, null),
+            open.TryOpen(Guild, Reader, null),
+            open.TryOpen(OtherGuild, Reader, null),
+            open.TryOpen(OtherGuild, Reader, null),
         };
-        open.Close(Guild, Reader);
-        open.Close(Guild, Reader);
-        open.Close(OtherGuild, Reader);
+        open.Close(Guild, Reader, null);
+        open.Close(Guild, Reader, null);
+        open.Close(OtherGuild, Reader, null);
 
         using (Assert.EnterMultipleScope())
         {
@@ -54,4 +72,7 @@ public sealed class OpenStreamsTests
             );
         }
     }
+
+    private static ServiceProvider Services() =>
+        new ServiceCollection().AddMetrics().AddSingleton<OptioMetrics>().BuildServiceProvider();
 }

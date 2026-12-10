@@ -89,7 +89,8 @@ internal static partial class StreamEndpoint
                     .ExecuteAsync(http);
                 return;
             }
-            if (!open.TryOpen(guild, userId))
+            var version = ClientVersion.Of(http.Request);
+            if (!open.TryOpen(guild, userId, version))
             {
                 http.Response.Headers.RetryAfter = RetryAfterSeconds.ToString(
                     CultureInfo.InvariantCulture
@@ -138,7 +139,7 @@ internal static partial class StreamEndpoint
             }
             finally
             {
-                open.Close(guild, userId);
+                open.Close(guild, userId, version);
             }
         }
         finally
