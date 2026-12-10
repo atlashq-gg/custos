@@ -21,6 +21,7 @@ pub mod screen;
 pub mod shortcut;
 pub mod sse;
 pub mod stream;
+pub mod update;
 pub mod upload;
 pub mod url_rules;
 pub mod watch;

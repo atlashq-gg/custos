@@ -15,6 +15,7 @@ Custos is a tray application for Linux and Windows. It watches the map data file
 - If the service has a stream, Custos keeps it open while Foxhole runs, the user is signed in, and Custos is not paused. The stream gives the events of the service, for example a change of a stockpile. Custos shows each event in the overlay.
 - Custos keeps the position of the stream in memory. When it connects again, the service sends the events that Custos did not get. After a restart of Custos, the stream starts from now.
 - Custos gets a new access token before the old one expires. A network error does not sign the user out.
+- When Custos starts, it asks GitHub for a newer stable release of Custos. If there is one, Custos shows a message, and the tray menu gets an item that opens the page of the release. The request sends no data of the user, only the version of Custos in the `User-Agent` header. Set `check_for_updates = false` to stop the request.
 - If the service has a query, the user pushes a key and types a question in plain language at the prompt of the overlay. The overlay shows the progress and the answer. Before the service changes data, the user must accept the change.
 
 ## Requirements
@@ -77,6 +78,9 @@ upload_start_delay_seconds = 60
 
 # Quit Custos when Foxhole stops. Custos quits only after it saw Foxhole run. Default: false.
 quit_with_game = false
+
+# Ask GitHub for a newer stable release of Custos when Custos starts. Default: true.
+check_for_updates = true
 
 # Optional. The folder that holds the save files of Foxhole.
 # save_dir = "/home/user/.local/share/Steam/steamapps/compatdata/505460/pfx/drive_c/users/steamuser/AppData/Local/Foxhole/Saved/SaveGames"
@@ -168,6 +172,7 @@ In each library, the save folder is `steamapps/compatdata/505460/pfx/drive_c/use
 | Item | Function |
 |---|---|
 | Custos and the version | The version of Custos, for example `Custos 0.4.0`. You cannot select it. |
+| **Get Custos** and the version | Opens the page of a newer stable release in the browser, for example `Get Custos 0.6.0`. The item is in the menu only when Custos found a newer release at its start. |
 | The state | The state of Custos, for example `Idle: Foxhole is not running`. You cannot select it. |
 | **Pause**, **Resume** | Stops the uploads and the stream, and starts them again. |
 | **Sign in**, **Sign out** | See [Login](#login). |

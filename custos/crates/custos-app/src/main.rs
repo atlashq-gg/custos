@@ -15,6 +15,7 @@ use std::sync::{Mutex, OnceLock};
 use custos_core::agent::{Agent, Command, Event, Settings, State};
 use custos_core::config;
 use custos_core::rotating_file::RotatingFile;
+use custos_core::update::{self, Release};
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::TrayIconBuilder;
 use tauri::{AppHandle, Manager, RunEvent, Wry};
@@ -39,6 +40,8 @@ struct Tray {
     /// In the menu only while the service has a page of documentation, which it opens.
     docs: MenuItem<Wry>,
     docs_url: Mutex<Option<tauri::Url>>,
+    /// The page of a newer release, when Custos found one. Its item is then in the menu.
+    update_url: Mutex<Option<tauri::Url>>,
     /// The channel to the agent, and the configuration that it runs with. `None` until the
     /// configuration is valid.
     agent: Mutex<Option<(mpsc::UnboundedSender<Command>, config::Config)>>,
@@ -234,6 +237,7 @@ fn setup(app: &AppHandle, loaded: Result<config::Config, config::ConfigError>) -
         overlay,
         docs,
         docs_url: Mutex::new(None),
+        update_url: Mutex::new(None),
         agent: Mutex::new(None),
         state: Mutex::new(None),
         game_running: AtomicBool::new(false),
@@ -241,6 +245,9 @@ fn setup(app: &AppHandle, loaded: Result<config::Config, config::ConfigError>) -
         overlay_switch: Mutex::new(None),
     });
 
+    if loaded.as_ref().is_ok_and(|config| config.check_for_updates) {
+        check_for_update(app);
+    }
     match loaded {
         Ok(config) => apply(app, config),
         Err(e) => {
@@ -266,6 +273,46 @@ fn setup(app: &AppHandle, loaded: Result<config::Config, config::ConfigError>) -
     }
 
     Ok(())
+}
+
+/// Asks GitHub for a newer stable release of Custos, one time. A failure goes only to the log.
+fn check_for_update(app: &AppHandle) {
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        match update::check().await {
+            Ok(Some(release)) => {
+                if let Err(e) = show_update(&app, &release) {
+                    tracing::warn!("cannot show the new release: {e}");
+                }
+            }
+            Ok(None) => tracing::debug!("Custos {} is the newest stable release", update::VERSION),
+            Err(e) => tracing::info!("cannot ask GitHub for a newer release of Custos: {e}"),
+        }
+    });
+}
+
+/// Tells the user about a newer release: a message, and an item below the version in the tray menu
+/// that opens the page of the release.
+fn show_update(app: &AppHandle, release: &Release) -> tauri::Result<()> {
+    tracing::info!("Custos {} is available: {}", release.version, release.url);
+    let tray = app.state::<Tray>();
+    let item = MenuItem::with_id(
+        app,
+        "update",
+        format!("Get Custos {}", release.version),
+        true,
+        None::<&str>,
+    )?;
+    let position = tray.menu.items()?.iter().position(|item| item.id() == "version");
+    tray.menu.insert(&item, position.map_or(0, |i| i + 1))?;
+    *tray.update_url.lock().expect("the update lock is not poisoned") = Some(release.url.clone());
+    let notification = release.notification();
+    let handle = app.clone();
+    app.run_on_main_thread(move || {
+        if let Some(n) = overlay::put(notification) {
+            notify(&handle, &n.title, &n.body);
+        }
+    })
 }
 
 /// Applies each change of the configuration file. Custos keeps the last valid configuration when the
@@ -514,6 +561,12 @@ fn on_menu_event(app: &AppHandle, event: &tauri::menu::MenuEvent) {
                 .lock()
                 .expect("the documentation lock is not poisoned")
                 .clone();
+            if let Some(url) = url {
+                open_url(app, &url);
+            }
+        }
+        "update" => {
+            let url = tray.update_url.lock().expect("the update lock is not poisoned").clone();
             if let Some(url) = url {
                 open_url(app, &url);
             }
