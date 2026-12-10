@@ -682,6 +682,15 @@ impl Agent {
                 if let Some(update) = message.query_update() {
                     return self.on_query_update(update);
                 }
+                // A message with no text removes a message, so the filter does not apply to it.
+                let filter = &self.settings.config.filter;
+                if message.text.is_some() && !filter.shows(&message.kind, message.event_type.as_deref()) {
+                    return tracing::debug!(
+                        "the filter hides a message of the kind {} and the type {:?}",
+                        message.kind,
+                        message.event_type
+                    );
+                }
                 match message.action(&self.service_name()) {
                     Some(Action::Show(notification)) => self.notify(notification),
                     Some(Action::Remove(reference)) => self.emit(Event::Expire(reference)),
@@ -1575,6 +1584,33 @@ mod tests {
         // The service closed the stream, so Custos connects again from its position.
         f.request(|r| r.headers.get("last-event-id").is_some_and(|v| v == "1-2"))
             .await;
+    }
+
+    #[tokio::test]
+    async fn filter_hides_a_message_and_the_log_keeps_it() {
+        let mut f = Fixture::start_streaming(Some(tokens("a1"))).await;
+        let mut config = config(&f.server, f.save_dir.path(), 0);
+        config.filter.blocklist = vec!["stockpile.changed".into()];
+        f.commands.send(Command::Reconfigure(Box::new(config))).unwrap();
+        Mock::given(method("GET"))
+            .and(path(STREAM))
+            .respond_with(event_stream(
+                "id: 1\ndata: {\"kind\":\"event\",\"type\":\"stockpile.changed\",\"text\":\"hidden\"}\n\n\
+                 id: 2\ndata: {\"kind\":\"alert\",\"type\":\"stockpile.low\",\"text\":\"shown\"}\n\n",
+            ))
+            .mount(&f.server)
+            .await;
+
+        let Event::Notify(n) = f.next(|e| matches!(e, Event::Notify(n) if n.title == "Test")).await else {
+            unreachable!()
+        };
+        assert_eq!(n.body, "shown");
+        let log = std::fs::read_to_string(f.save_dir.path().join("messages.jsonl")).unwrap();
+        let logged: serde_json::Value = serde_json::from_str(log.lines().next().unwrap()).unwrap();
+        assert_eq!(
+            (&logged["type"], &logged["text"]),
+            (&"stockpile.changed".into(), &"hidden".into())
+        );
     }
 
     #[tokio::test]

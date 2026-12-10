@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Changes
+
+- New table `[filter]`: the keys `mode` (`"blocklist"` by default, or `"allowlist"`), `blocklist`, and `allowlist`. An entry is the type of an event, for example `stockpile.changed`, or the kind of a message. The filter applies to the messages of the service in the overlay and in the desktop notifications. Errors and the messages of a question always show. The new configuration file has the known types in a comment (#304).
+- Custos reads the optional member `type` of a stream message, and writes it to `messages.jsonl` (#304).
+
 ## 0.4.0
 
 The history of the overlay, the alignment and the offset of the overlay, a log file of the application, the documentation of the service in the tray, a page in the browser at the end of the login, the time zone and the locale of a question, the message kinds `reminder` and `alert`, and the colors of the overlay on Windows again.

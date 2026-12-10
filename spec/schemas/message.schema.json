@@ -9,6 +9,7 @@
     "text": { "type": "string", "minLength": 1, "maxLength": 2000 },
     "reference": { "type": "string", "minLength": 1 },
     "source": { "type": "string", "minLength": 1 },
+    "type": { "type": "string", "minLength": 1 },
     "state": { "$ref": "query-state.schema.json#/$defs/state" },
     "deadline": { "type": "string", "format": "date-time" },
     "cause": { "type": "string", "minLength": 1 }

@@ -32,6 +32,10 @@ pub struct Message {
     /// The part of the service that made the message.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub source: Option<String>,
+    /// The type of the event at the part of the service that made it, for example
+    /// `stockpile.changed`. The filter of the configuration uses it.
+    #[serde(rename = "type", skip_serializing_if = "Option::is_none")]
+    pub event_type: Option<String>,
     /// The state of a query message.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub state: Option<String>,
