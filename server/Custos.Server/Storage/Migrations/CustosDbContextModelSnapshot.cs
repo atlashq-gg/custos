@@ -499,6 +499,121 @@ namespace Custos.Server.Storage.Migrations
                     b.ToTable("member_points", (string)null);
                 });
 
+            modelBuilder.Entity("Custos.Server.Storage.ProductionRequest", b =>
+                {
+                    b.Property<long>("GuildId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("guild_id");
+
+                    b.Property<Guid>("RequestId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("request_id");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("category");
+
+                    b.Property<DateTimeOffset?>("ClosedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("closed_at");
+
+                    b.Property<long?>("ClosedBy")
+                        .HasColumnType("bigint")
+                        .HasColumnName("closed_by");
+
+                    b.Property<string>("CodeName")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("code_name");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<long>("CreatedBy")
+                        .HasColumnType("bigint")
+                        .HasColumnName("created_by");
+
+                    b.Property<int>("Done")
+                        .HasColumnType("integer")
+                        .HasColumnName("done");
+
+                    b.Property<int>("Queues")
+                        .HasColumnType("integer")
+                        .HasColumnName("queues");
+
+                    b.Property<int?>("Rank")
+                        .HasColumnType("integer")
+                        .HasColumnName("rank");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("state");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<long>("UpdatedBy")
+                        .HasColumnType("bigint")
+                        .HasColumnName("updated_by");
+
+                    b.Property<Guid>("WarId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("war_id");
+
+                    b.HasKey("GuildId", "RequestId")
+                        .HasName("pk_production_requests");
+
+                    b.HasIndex("WarId")
+                        .HasDatabaseName("ix_production_requests_war_id");
+
+                    b.HasIndex("GuildId", "WarId", "CodeName")
+                        .IsUnique()
+                        .HasDatabaseName("ix_production_requests_guild_id_war_id_code_name")
+                        .HasFilter("state = 'open'");
+
+                    b.ToTable("production_requests", (string)null);
+                });
+
+            modelBuilder.Entity("Custos.Server.Storage.ProductionRequestBatch", b =>
+                {
+                    b.Property<long>("GuildId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("guild_id");
+
+                    b.Property<Guid>("RequestId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("request_id");
+
+                    b.Property<Guid>("StructureId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("structure_id");
+
+                    b.Property<string>("UserId")
+                        .HasColumnType("text")
+                        .HasColumnName("user_id");
+
+                    b.Property<DateTimeOffset>("StartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("started_at");
+
+                    b.Property<long?>("DiscordUserId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("discord_user_id");
+
+                    b.Property<Guid>("UploadId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("upload_id");
+
+                    b.HasKey("GuildId", "RequestId", "StructureId", "UserId", "StartedAt")
+                        .HasName("pk_production_request_batches");
+
+                    b.ToTable("production_request_batches", (string)null);
+                });
+
             modelBuilder.Entity("Custos.Server.Storage.RefineryQueue", b =>
                 {
                     b.Property<long>("GuildId")
@@ -1405,6 +1520,26 @@ namespace Custos.Server.Storage.Migrations
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired()
                         .HasConstraintName("fk_map_regions_wars_war_id");
+                });
+
+            modelBuilder.Entity("Custos.Server.Storage.ProductionRequest", b =>
+                {
+                    b.HasOne("Custos.Server.Storage.War", null)
+                        .WithMany()
+                        .HasForeignKey("WarId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("fk_production_requests_wars_war_id");
+                });
+
+            modelBuilder.Entity("Custos.Server.Storage.ProductionRequestBatch", b =>
+                {
+                    b.HasOne("Custos.Server.Storage.ProductionRequest", null)
+                        .WithMany()
+                        .HasForeignKey("GuildId", "RequestId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_production_request_batches_production_requests");
                 });
 
             modelBuilder.Entity("Custos.Server.Storage.RefineryQueue", b =>
