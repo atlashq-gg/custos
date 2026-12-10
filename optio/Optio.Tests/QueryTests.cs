@@ -900,8 +900,6 @@ public sealed class QueryTests
         return stream;
     }
 
-    /// <summary>The query messages of <paramref name="reference"/> until its closing
-    /// message.</summary>
     /// <summary>The notices of the stream until it is quiet for one second.</summary>
     private static async Task<List<JsonElement>> ReadNoticesAsync(SseReader stream)
     {
@@ -923,6 +921,8 @@ public sealed class QueryTests
 
     private static ModelUsage Usage(long input) => new("model-1", "msg_1", input, 0, 0, 0);
 
+    /// <summary>The query messages of <paramref name="reference"/> until its closing message.
+    /// A query message has no event type.</summary>
     private static async Task<List<JsonElement>> ReadQueryAsync(SseReader stream, string reference)
     {
         List<JsonElement> messages = [];
@@ -936,6 +936,7 @@ public sealed class QueryTests
             {
                 continue;
             }
+            Assert.That(data.TryGetProperty("type", out _), Is.False);
             messages.Add(data);
             if (data.GetProperty("state").GetString() == "closed")
                 break;

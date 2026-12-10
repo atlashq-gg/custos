@@ -107,6 +107,10 @@ public sealed class StreamTests
             );
             Assert.That(item.Data.Value.GetProperty("kind").GetString(), Is.EqualTo("event"));
             Assert.That(
+                item.Data.Value.GetProperty("type").GetString(),
+                Is.EqualTo("stockpile.changed")
+            );
+            Assert.That(
                 item.Data.Value.GetProperty("text").GetString(),
                 Is.EqualTo("Depot, Main\nRifle crates +20 (40)")
             );

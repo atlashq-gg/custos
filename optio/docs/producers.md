@@ -27,7 +27,7 @@ The schema is [schemas/event.schema.json](../schemas/event.schema.json).
 | `specversion` | yes | `1.0`. |
 | `id` | yes | A unique value for each event of the source, for example a UUID. |
 | `source` | yes | The name of the producer, for example `custos`. It is also the second token of the [subject](#message). |
-| `type` | yes | The event type, for example `stockpile.changed`. Lowercase words with a `.` between them. |
+| `type` | yes | The event type, for example `stockpile.changed`. Lowercase words with a `.` between them. Optio sends it as the member `type` of the stream message ([spec/05-stream.md](../../spec/05-stream.md)). |
 | `time` | yes | The time when the producer recorded the change, as RFC 3339. |
 | `datacontenttype` | no | `application/json`. |
 | `data` | yes | The [data](#data) of the event. |

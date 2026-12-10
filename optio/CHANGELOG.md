@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Changes
+
+- The stream message of an event has the member `type` with the CloudEvents type of the event, for example `stockpile.changed` or `reminder.sent` ([#309](https://github.com/atlashq-gg/custos/issues/309)). A client can filter on it. A message of the kind `query` has no type.
+
 ## 0.2.0
 
 A release with the guild settings, the token limits, the offline grant, the internal tools, the schedules, and the scheduled queries.
