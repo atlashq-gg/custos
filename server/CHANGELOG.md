@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.6.0
+
+The production requests: a guild sets goals of full queues of one item of the Mass Production Factory, and the full batches of the members count toward them. The Server keeps who fulfilled each request, and gives the requests through events, MCP tools, and Discord commands.
 
 ### Upgrade
 
@@ -12,6 +14,7 @@
 - Factories: the events `request.created` (kind `alert`), `request.progress`, `request.fulfilled`, and `request.cancelled` of the production requests, with the contributors ([Requests](README.md#requests), [#290](https://github.com/atlashq-gg/custos/issues/290)).
 - Factories: the MCP tools `get_requests`, `set_request`, and `cancel_request`. The card says that Custos keeps the production requests, and no longer that it does not hold requests ([MCP endpoint](README.md#mcp-endpoint), [#290](https://github.com/atlashq-gg/custos/issues/290)).
 - Factories: the commands `/custos requests view`, `/custos requests set`, and `/custos requests cancel` ([Request commands](README.md#request-commands), [#290](https://github.com/atlashq-gg/custos/issues/290)).
+- Dependencies: Microsoft.Bcl.Cryptography 10.0.16 (the fix of [GHSA-jhxf-6qff-p2jg](https://github.com/advisories/GHSA-jhxf-6qff-p2jg)), NetCord 1.0.0-beta.32, and ModelContextProtocol.AspNetCore 2.4.1 ([#315](https://github.com/atlashq-gg/custos/pull/315)).
 
 ## 0.5.1
 
