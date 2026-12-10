@@ -108,4 +108,33 @@ public sealed class MemberCommands(
             Func<ScheduleReplies, Task<string>> work
         ) => SettingsReplies.Text(await ScheduleReplies.ReplyAsync(services, work));
     }
+
+    /// <summary>The memories that the member sees (#270). A member in a timeout can also list,
+    /// view, and delete them.</summary>
+    [SubSlashCommand("memories", "The memories of Optio that you see in this guild")]
+    public sealed class MemoryCommands(IServiceProvider services)
+        : ApplicationCommandModule<ApplicationCommandContext>
+    {
+        [SubSlashCommand("list", "The memories that you see in this guild")]
+        public Task<InteractionMessageProperties> ListAsync() =>
+            ReplyAsync(r => r.OwnerListAsync(Guild, Context.User.Id, Access, default));
+
+        [SubSlashCommand("view", "A memory in full")]
+        public Task<InteractionMessageProperties> ViewAsync(
+            [SlashCommandParameter(Name = "id", Description = "The ID of the memory")] string id
+        ) => ReplyAsync(r => r.OwnerViewAsync(Guild, Context.User.Id, Access, id, default));
+
+        [SubSlashCommand("delete", "Delete a memory that you can change")]
+        public Task<InteractionMessageProperties> DeleteAsync(
+            [SlashCommandParameter(Name = "id", Description = "The ID of the memory")] string id
+        ) => ReplyAsync(r => r.OwnerDeleteAsync(Guild, Context.User.Id, Access, id, default));
+
+        private ulong Guild => Context.Interaction.GuildId!.Value;
+
+        private MemberAccess Access => MemberAccess.Of(Context.User);
+
+        private async Task<InteractionMessageProperties> ReplyAsync(
+            Func<MemoryReplies, Task<string>> work
+        ) => SettingsReplies.Text(await MemoryReplies.ReplyAsync(services, work));
+    }
 }

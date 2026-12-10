@@ -22,9 +22,6 @@ internal sealed partial class ScheduleReplies(
     /// <summary>The most schedules in a list.</summary>
     public const int MaxListed = 20;
 
-    /// <summary>The longest text of a schedule in a line of a list.</summary>
-    private const int MaxLineText = 80;
-
     /// <summary>The reply of <paramref name="work"/>. Without the query, Optio has no
     /// schedules.</summary>
     public static async Task<string> ReplyAsync(
@@ -186,7 +183,7 @@ internal sealed partial class ScheduleReplies(
                 owner,
                 MessageTargets.DiscordText(
                     $"A moderator cancelled your schedule {id} in the guild {guildName}: "
-                        + $"{Line(row.Text)}\nReason: {reason}"
+                        + $"{SettingsReplies.Line(row.Text)}\nReason: {reason}"
                 ),
                 cancellationToken
             );
@@ -219,10 +216,10 @@ internal sealed partial class ScheduleReplies(
                 + $"Time zone: {row.TimeZone}."
         );
         if (row.State == ScheduleState.Active)
-            text.Append("\nNext run: ").Append(Time(row.NextRun));
+            text.Append("\nNext run: ").Append(SettingsReplies.Time(row.NextRun));
         if (row.LastRun is { } last)
         {
-            text.Append("\nLast run: ").Append(Time(last));
+            text.Append("\nLast run: ").Append(SettingsReplies.Time(last));
             if (row.LastOutcome is { } outcome)
                 text.Append(", ").Append(outcome);
         }
@@ -259,11 +256,12 @@ internal sealed partial class ScheduleReplies(
         foreach (var row in rows.Take(MaxListed))
         {
             text.Append(
-                $"\n- `{row.Id}` {ScheduleTools.KindName(row.Kind)}, next run {Time(row.NextRun)}"
+                $"\n- `{row.Id}` {ScheduleTools.KindName(row.Kind)}, "
+                    + $"next run {SettingsReplies.Time(row.NextRun)}"
             );
             if (owners)
                 text.Append(CultureInfo.InvariantCulture, $", <@{row.UserId}>");
-            text.Append(": ").Append(Line(row.Text));
+            text.Append(": ").Append(SettingsReplies.Line(row.Text));
         }
         if (rows.Count > MaxListed)
         {
@@ -274,16 +272,6 @@ internal sealed partial class ScheduleReplies(
         }
         return MessageTargets.DiscordText(text.ToString());
     }
-
-    /// <summary>A text on one line, cut to <see cref="MaxLineText"/> characters.</summary>
-    private static string Line(string text)
-    {
-        text = text.ReplaceLineEndings(" ");
-        return text.Length <= MaxLineText ? text : text[..(MaxLineText - 1)] + "…";
-    }
-
-    private static string Time(DateTimeOffset time) =>
-        string.Create(CultureInfo.InvariantCulture, $"<t:{time.ToUnixTimeSeconds()}:f>");
 
     private static bool Holds(string value, string text) =>
         value.Contains(text, StringComparison.OrdinalIgnoreCase);

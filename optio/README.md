@@ -282,6 +282,19 @@ A memory is a note of the agent in a guild ([#270](https://github.com/atlashq-gg
 - A user changes only the memories that the user sees. Optio examines the privilege of a shared change when it runs.
 - A scheduled query gets the index and can read a memory. No memory write tool is approvable.
 
+### Memory commands
+
+A member lists, views, and deletes the memories that the member sees with `/optio memories` in Discord. Each reply is ephemeral.
+
+| Command | Result |
+|---|---|
+| `memories list` | The memories that the member sees in this guild, 20 at most: the own memories, and the memories of the guild and of the roles of the member when the member can ask Optio. |
+| `memories view id:M` | The full memory: the scope, the title, the text, the end, the member who made it, and the last change. A view is not a read: it does not move the end of a sliding memory. |
+| `memories delete id:M` | Deletes a memory that the member can change, with no question, because the command is an explicit action of the member. |
+
+- A member in a [timeout](#moderation) can also use these commands.
+- Moderators have `/optiomod memories` ([moderation](#moderation)).
+
 ## Grant
 
 A scheduled query runs when its user is not there. Optio then needs a lasting grant of the user ([ADR 0009](../docs/adr/0009-optio-keeps-an-offline-grant-of-the-user.md)). Optio uses the grant only for the scheduled queries of the user.
@@ -315,6 +328,10 @@ A moderator of Optio in a guild is an administrator, or a member with a role in 
 | `schedules search text:T` | The active schedules whose text or question holds `T`, or whose targets hold a channel, a role, or a member whose name holds `T`. A member name must start with `T`. Case does not matter. |
 | `schedules view id:S` | The full schedule, with its owner. |
 | `schedules cancel id:S reason:R` | Cancels the schedule. The owner gets a direct message with the schedule and the reason. The message does not name the moderator. |
+| `memories list [user:@U]` | The [memories](#memories) of the guild, or the memories that one member made, with the creator of each, 20 at most. |
+| `memories search text:T` | The memories whose title or text holds `T`. Case does not matter. |
+| `memories view id:M` | The full memory, with its creator. |
+| `memories delete id:M reason:R` | Deletes the memory. The creator gets a direct message with the title and the reason. The message does not name the moderator. |
 
 - A member in a timeout cannot ask Optio and cannot make a schedule. The schedules of the member stay, but they do not run.
 - A timeout of the member in Discord (`communication_disabled_until`) applies in Optio too. Optio reads it at each query, schedule creation, and run.
