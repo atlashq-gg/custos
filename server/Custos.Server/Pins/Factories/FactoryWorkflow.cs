@@ -94,7 +94,7 @@ internal sealed class FactoryWorkflow(
     EventAudience? audience = null,
     EventPublisher? publisher = null,
     ProductionRequests? requests = null,
-    RequestEvents? requestEvents = null
+    IRequestEvents? requestEvents = null
 ) : PinWorkflow<FactoryContent>
 {
     public const string FreeType = "factory.queues.free";

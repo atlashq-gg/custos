@@ -45,7 +45,7 @@ public sealed record RequestList(
 /// <summary>The tools of the production requests (issue #290). They call <see
 /// cref="ProductionRequests"/>, which holds the rules. A cancel needs <c>confirm</c>.</summary>
 [McpServerToolType]
-internal sealed class RequestTools(
+public sealed class RequestTools(
     McpCallContext context,
     IServiceProvider services,
     ProductionRequests requests,
