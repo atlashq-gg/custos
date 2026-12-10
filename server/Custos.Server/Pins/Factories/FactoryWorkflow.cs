@@ -93,13 +93,15 @@ internal sealed class FactoryWorkflow(
     McpCallContext? call = null,
     EventAudience? audience = null,
     EventPublisher? publisher = null,
-    ProductionRequests? requests = null
+    ProductionRequests? requests = null,
+    RequestEvents? requestEvents = null
 ) : PinWorkflow<FactoryContent>
 {
     public const string FreeType = "factory.queues.free";
     public const string MassProduction = "MassProduction";
 
     private readonly List<FactoryFree> _free = [];
+    private readonly List<RequestOutcome> _requests = [];
     private Dictionary<Guid, FactoryQueues> _current = [];
     private Dictionary<(Guid StructureId, string Category), List<FactoryBatch>> _batches = [];
     private int _war;
@@ -198,8 +200,13 @@ internal sealed class FactoryWorkflow(
             if (ObserveBatch(context, version, entry) is not { Count: > 0 } started)
                 continue;
             await AddPointsAsync(context.Upload, started, cancellationToken);
-            if (requests is not null && IsFullQueue(item.CodeName, version, entry, started))
-                await requests.CountAsync(upload, _war, started[0], cancellationToken);
+            if (
+                requests is not null
+                && IsFullQueue(item.CodeName, version, entry, started)
+                && await requests.CountAsync(upload, _war, started[0], cancellationToken)
+                    is { } counted
+            )
+                _requests.Add(counted);
         }
 
         var hash = Observations.Hash($"{version?.Id}\n{string.Join(',', batches)}");
@@ -380,22 +387,33 @@ internal sealed class FactoryWorkflow(
             );
     }
 
-    /// <summary>Publishes the free places, after the commit.</summary>
-    public override Task PublishAsync(Upload upload, CancellationToken cancellationToken) =>
-        audience is null || publisher is null || _free.Count == 0
-            ? Task.CompletedTask
-            : audience.PublishAsync(
-                upload,
-                _free.Select(f => f.StructureId),
-                found =>
-                {
-                    foreach (var reader in found.Readers)
-                    foreach (var free in _free)
-                        Publish(upload, found, reader, free);
-                    return Task.CompletedTask;
-                },
+    /// <summary>Publishes the free places and the counted queues of the requests, after the
+    /// commit.</summary>
+    public override async Task PublishAsync(Upload upload, CancellationToken cancellationToken)
+    {
+        if (requestEvents is not null)
+            await requestEvents.PublishAsync(
+                upload.GuildId,
+                upload.ReceivedAt,
+                _requests,
+                null,
                 cancellationToken
             );
+        if (audience is null || publisher is null || _free.Count == 0)
+            return;
+        await audience.PublishAsync(
+            upload,
+            _free.Select(f => f.StructureId),
+            found =>
+            {
+                foreach (var reader in found.Readers)
+                foreach (var free in _free)
+                    Publish(upload, found, reader, free);
+                return Task.CompletedTask;
+            },
+            cancellationToken
+        );
+    }
 
     public override async Task<IReadOnlyDictionary<Guid, object>> SectionsAsync(
         Guid warId,
