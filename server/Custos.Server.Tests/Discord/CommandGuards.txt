@@ -17,6 +17,9 @@
 
 /custos label | CustosCommands.LabelAsync | RequireGuildAccess(Label)
 /custos leaderboard | CustosCommands.LeaderboardAsync | RequireGuildAccess(Read)
+/custos requests cancel | CustosCommands.RequestCommands.CancelAsync | RequireGuildAccess(Targets)
+/custos requests set | CustosCommands.RequestCommands.SetAsync | RequireGuildAccess(Targets)
+/custos requests view | CustosCommands.RequestCommands.ViewAsync | RequireGuildAccess(Read)
 /custos targets apply | CustosCommands.TargetCommands.ApplyAsync | RequireGuildAccess(Targets)
 /custos targets history | CustosCommands.TargetCommands.HistoryAsync | RequireGuildAccess(Read)
 /custos targets set | CustosCommands.TargetCommands.SetAsync | RequireGuildAccess(Targets)
