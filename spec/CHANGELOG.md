@@ -21,3 +21,4 @@ First version. It has no minor or patch versions.
 - Query response `403` for a user with a timeout, with the problem type `urn:custos:problem:member-timeout`.
 - Stream message of the kind `alert`: a message that needs the attention of the user, for example a stockpile entry below its minimum.
 - Optional discovery member `redirect_uri`: a page of the service that is the redirect URI of the login. The page sends the browser on to `custos://oauth2callback`, and tells the user that the login is complete.
+- Optional member `type` of the stream message: the type of the event, for example `stockpile.changed`, so that a client can filter the messages.

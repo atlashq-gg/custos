@@ -107,6 +107,15 @@ text_color = "#00ff41"
 error_color = "#ff4141"
 input_color = "#ffb000"
 
+# Optional. The filter of the messages of the service (see Filter).
+[filter]
+# "blocklist" or "allowlist". Default: "blocklist".
+mode = "blocklist"
+# The messages that do not show in the mode "blocklist". Default: [] (all messages show).
+blocklist = ["stockpile.changed"]
+# The only messages that show in the mode "allowlist". Default: [].
+allowlist = ["stockpile.low", "reminder"]
+
 # Optional. The query, if the service has one.
 [query]
 # The key that starts a question at the prompt of the overlay. It needs Ctrl, Alt, or Super. Default: "Ctrl+Alt+K".
@@ -250,6 +259,14 @@ Custos shows these messages in the overlay while it is open, and as desktop noti
 
 Custos shows the same error at most one time in 15 minutes.
 
+## Filter
+
+The `[filter]` table sets which messages of the service show, in the overlay and as desktop notifications. An entry of a list is the type of an event, for example `stockpile.changed`, or the kind of a message: `event`, `notice`, `reminder`, or `alert`. With `mode = "blocklist"`, all messages show, except the messages that `blocklist` names. With `mode = "allowlist"`, only the messages that `allowlist` names show. The default is the mode `blocklist` with an empty list, so all messages show.
+
+Errors and the messages of a question always show. The filter does not apply to the messages of Custos, for example `Uploaded 120kB`. A hidden message still goes to the [message log](#message-log). A change of the filter applies at once.
+
+The file that Custos writes at the first start has the known types in a comment of `allowlist`. The service sends the type in the member `type` of a message ([spec/05-stream.md](../spec/05-stream.md#message)). A message with no type matches only the entries with its kind.
+
 ## History
 
 The overlay keeps the last `messages` entries (`[overlay]`, default 6): the messages that it showed, and the questions that closed, each with its full answer. An entry stays after its lifetime, and also after the service or Custos removed it. A new message with the reference of a kept message replaces it in place. While you type a question, the overlay shows these entries in place of the current lines, the oldest first, then the question that is still open, the help after `/help`, and the line `Awaiting input...`. The lines do not type.
@@ -260,7 +277,7 @@ The history is in memory. It goes when the overlay closes, for example when Foxh
 
 ## Message log
 
-Custos writes each message of the stream to a log file, also the messages of a question and its answer. The file is `~/.local/share/custos/messages.jsonl` on Linux, and `%LOCALAPPDATA%\custos\messages.jsonl` on Windows. Each line is one JSON object: `time` (when Custos got the message, in UTC as RFC 3339), and the members of the message (`kind`, `reference`, `text`, `source`, and for a question `state`, `deadline`, and `cause`). A member that the message does not have is not in the line. For example:
+Custos writes each message of the stream to a log file, also the messages of a question and its answer. The file is `~/.local/share/custos/messages.jsonl` on Linux, and `%LOCALAPPDATA%\custos\messages.jsonl` on Windows. Each line is one JSON object: `time` (when Custos got the message, in UTC as RFC 3339), and the members of the message (`kind`, `reference`, `text`, `source`, `type`, and for a question `state`, `deadline`, and `cause`). A member that the message does not have is not in the line. For example:
 
 ```json
 {"time":"2026-12-01T12:00:00.123Z","kind":"event","reference":"stockpile:5f0c","text":"Fort Barley Seaport: 4 items changed.","source":"custos"}
