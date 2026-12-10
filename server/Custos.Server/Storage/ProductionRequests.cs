@@ -66,13 +66,13 @@ public sealed record RequestOutcome(
 /// done, or when a member cancels it. The server keeps the batches that counted, with their
 /// member, and writes an audit line to the log for each change of a member.
 /// </summary>
-internal sealed partial class ProductionRequests(
+public sealed partial class ProductionRequests(
     CustosDbContext db,
     WarRegistry wars,
     GameCatalog catalog,
     TimeProvider time,
     ILogger<ProductionRequests> logger,
-    RequestEvents? events = null
+    IRequestEvents? events = null
 )
 {
     /// <summary>The most queues of one request.</summary>
