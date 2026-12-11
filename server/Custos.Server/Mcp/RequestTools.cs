@@ -19,7 +19,7 @@ public sealed record RequestRow(
     string RequestId,
     ItemName Item,
     string Category,
-    int Queues,
+    int? Queues,
     int QueueCrates,
     int Done,
     int? Rank,
@@ -43,7 +43,8 @@ public sealed record RequestList(
 );
 
 /// <summary>The tools of the production requests (issue #290). They call <see
-/// cref="ProductionRequests"/>, which holds the rules. A cancel needs <c>confirm</c>.</summary>
+/// cref="ProductionRequests"/>, which holds the rules. A close and a cancel need
+/// <c>confirm</c>.</summary>
 [McpServerToolType]
 public sealed class RequestTools(
     McpCallContext context,
@@ -63,7 +64,8 @@ public sealed class RequestTools(
     [Description(
         "The production requests of the guild in the current war: goals of full queues of one "
             + "item of the mass production factory (mpf). A full queue is 9 crates, or 5 crates of "
-            + "vehicles and structures. Each request has the item, the goal (queues), the done "
+            + "vehicles and structures. An indefinite request has no goal (no queues): it counts "
+            + "the queues until a member closes it. Each request has the item, the goal, the done "
             + "queues, the priority rank, the state, who created and closed it, and the "
             + "contributors: the members who fulfilled its queues, with the Discord user ID and "
             + "the name. The open requests come first by rank. state: open (default), fulfilled, "
@@ -100,15 +102,17 @@ public sealed class RequestTools(
     [McpGuard(McpScope.Write, GuildAccess.Targets)]
     [Description(
         "Create a production request of the guild for the current war: a goal of full queues of "
-            + "one item of the mass production factory (mpf). When the item has an open request, "
-            + "this sets its queues and its rank instead: without rank, the request has no rank. "
-            + "A goal at or below the done queues fulfils the request. The full queues that the "
-            + "members upload count by themselves."
+            + "one item of the mass production factory (mpf). Without queues, the request is "
+            + "indefinite: it counts the queues and has no goal. When the item has an open request, "
+            + "this sets its goal and its rank instead: without queues, it becomes indefinite, and "
+            + "without rank, it has no rank. A goal at or below the done queues fulfils the "
+            + "request. The full queues that the members upload count by themselves."
     )]
     public Task<CallToolResult> SetRequest(
         [Description("The ID of the Discord guild.")] string guild_id,
         [Description("The item: a code name, a name, or a part of one.")] string item,
-        [Description("The goal: the count of full queues, 1 to 100.")] int queues,
+        [Description("The goal: the count of full queues, 1 or more. Absent: no goal.")]
+            int? queues = null,
         [Description("The priority rank, 1 or more. 1 comes first.")] int? rank = null,
         CancellationToken cancellationToken = default
     ) => RunAsync("set_request", async () =>
@@ -118,6 +122,27 @@ public sealed class RequestTools(
             );
             return await RowAsync(outcome, cancellationToken);
         });
+
+    [McpServerTool(
+        Name = "close_request",
+        Title = "Close a production request",
+        ReadOnly = false,
+        Idempotent = false,
+        Destructive = true,
+        OpenWorld = false
+    )]
+    [McpGuard(McpScope.Write, GuildAccess.Targets)]
+    [Description(
+        "Close an open production request of the guild as fulfilled: its goal becomes the done "
+            + "queues. This ends an indefinite request, or a request that needs no more queues. A "
+            + "request without done queues cannot close: cancel it. It needs confirm."
+    )]
+    public Task<CallToolResult> CloseRequest(
+        [Description("The ID of the Discord guild.")] string guild_id,
+        [Description("The ID of the request, from get_requests.")] string request_id,
+        [Description("True after the user accepts the close.")] bool confirm = false,
+        CancellationToken cancellationToken = default
+    ) => EndAsync("close_request", request_id, confirm, requests.CloseAsync, cancellationToken);
 
     [McpServerTool(
         Name = "cancel_request",
@@ -137,15 +162,22 @@ public sealed class RequestTools(
         [Description("The ID of the request, from get_requests.")] string request_id,
         [Description("True after the user accepts the cancel.")] bool confirm = false,
         CancellationToken cancellationToken = default
-    ) => RunAsync("cancel_request", async () =>
+    ) => EndAsync("cancel_request", request_id, confirm, requests.CancelAsync, cancellationToken);
+
+    /// <summary>Closes or cancels a request, after the user accepts it.</summary>
+    private Task<CallToolResult> EndAsync(
+        string tool,
+        string requestId,
+        bool confirm,
+        Func<long, Guid, TargetActor, CancellationToken, Task<TargetResult<RequestOutcome>>> end,
+        CancellationToken cancellationToken
+    ) => RunAsync(tool, async () =>
         {
-            if (!Guid.TryParse(request_id, out var requestId))
+            if (!Guid.TryParse(requestId, out var id))
                 throw new McpException(NoRequest);
             if (!confirm)
-                throw new McpException("A cancel needs confirm true after the user accepts it.");
-            var outcome = Value(
-                await requests.CancelAsync(Guild, requestId, Actor, cancellationToken)
-            );
+                throw new McpException("This needs confirm true after the user accepts it.");
+            var outcome = Value(await end(Guild, id, Actor, cancellationToken));
             return await RowAsync(outcome, cancellationToken);
         });
 

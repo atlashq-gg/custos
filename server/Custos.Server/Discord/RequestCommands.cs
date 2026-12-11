@@ -67,11 +67,10 @@ public sealed partial class CustosCommands
                 string item,
             [SlashCommandParameter(
                 Name = "queues",
-                Description = "The goal: full queues (9 crates, or 5 of vehicles and structures)",
-                MinValue = 1,
-                MaxValue = ProductionRequests.MaxQueues
+                Description = "The goal in full queues (9 crates, 5 of vehicles). Without it, no limit.",
+                MinValue = 1
             )]
-                int queues,
+                int? queues = null,
             [SlashCommandParameter(
                 Name = "rank",
                 Description = "The priority rank, 1 first. Without it, no rank.",
@@ -89,23 +88,46 @@ public sealed partial class CustosCommands
         }
 
         [RequireGuildAccess<ApplicationCommandContext>(GuildAccess.Targets)]
-        [SubSlashCommand("cancel", "Cancel an open request. The queues that counted stay.")]
-        public async Task<InteractionMessageProperties> CancelAsync(
+        [SubSlashCommand("close", "Close an open request as fulfilled at its done queues")]
+        public Task<InteractionMessageProperties> CloseAsync(
             [SlashCommandParameter(
                 Name = RequestOption,
                 Description = "The open request",
                 AutocompleteProviderType = typeof(RequestAutocomplete)
             )]
                 string request
+        ) => EndAsync(request, requests.CloseAsync, "close");
+
+        [RequireGuildAccess<ApplicationCommandContext>(GuildAccess.Targets)]
+        [SubSlashCommand("cancel", "Cancel an open request. The queues that counted stay.")]
+        public Task<InteractionMessageProperties> CancelAsync(
+            [SlashCommandParameter(
+                Name = RequestOption,
+                Description = "The open request",
+                AutocompleteProviderType = typeof(RequestAutocomplete)
+            )]
+                string request
+        ) => EndAsync(request, requests.CancelAsync, "cancel");
+
+        private async Task<InteractionMessageProperties> EndAsync(
+            string request,
+            Func<
+                long,
+                Guid,
+                TargetActor,
+                CancellationToken,
+                Task<TargetResult<RequestOutcome>>
+            > end,
+            string verb
         )
         {
             if (!Guid.TryParse(request, out var requestId))
                 return TargetReplies.Text(NoRequest);
-            var result = await requests.CancelAsync(Guild, requestId, Actor, default);
+            var result = await end(Guild, requestId, Actor, default);
             return TargetReplies.Text(
                 result.Value is { } outcome
                     ? RequestReplies.Changed(outcome, catalog)
-                    : $"The server did not cancel the request. {result.Refusal}"
+                    : $"The server did not {verb} the request. {result.Refusal}"
             );
         }
 
@@ -137,14 +159,15 @@ internal static class RequestReplies
             : TargetReplies.Lines(title, found.Select(r => Line(r, catalog)));
 
     /// <summary>One request, for example <c>Rifle (Small Arms): 2/3 queues, rank 1, open. By
-    /// @Alpha 2, @Bravo 1.</c></summary>
+    /// @Alpha 2, @Bravo 1.</c> An indefinite request gives <c>2 queues, no limit</c>.</summary>
     public static string Line(RequestRecord request, GameCatalog catalog)
     {
         var rank = request.Rank is { } r ? $", rank {Number(r)}" : "";
         var contributors = request.Contributors.Select(c =>
             $"{(c.DiscordUserId is { } id ? $"<@{Number(id)}>" : "unknown")} {Number(c.Queues)}"
         );
-        return $"{Name(request, catalog)} ({request.Category}): {Progress(request)}{rank}, "
+        var limit = request.Queues is null ? ", no limit" : "";
+        return $"{Name(request, catalog)} ({request.Category}): {request.Progress}{limit}{rank}, "
             + ProductionRequests.Name(request.State)
             + (request.Contributors.Count > 0 ? $". By {string.Join(", ", contributors)}." : ".");
     }
@@ -157,21 +180,23 @@ internal static class RequestReplies
         return outcome.Change switch
         {
             RequestChange.Created => $"The server created the request {name}: "
-                + $"{Number(request.Queues)} queues of {Number(request.QueueCrates)} crates"
+                + (
+                    request.Queues is { } goal
+                        ? $"{Number(goal)} queues of {Number(request.QueueCrates)} crates"
+                        : $"queues of {Number(request.QueueCrates)} crates, no limit"
+                )
                 + (request.Rank is { } r ? $", rank {Number(r)}." : "."),
-            RequestChange.Fulfilled => $"The request {name} is fulfilled: {Progress(request)}.",
-            RequestChange.Cancelled => $"The server cancelled the request {name} at "
-                + $"{Progress(request)}.",
-            _ => $"The server changed the request {name}: {Progress(request)}"
+            RequestChange.Fulfilled => $"The request {name} is fulfilled: {request.Progress}.",
+            RequestChange.Cancelled =>
+                $"The server cancelled the request {name} at {request.Progress}.",
+            _ => $"The server changed the request {name}: {request.Progress}"
+                + (request.Queues is null ? ", no limit" : "")
                 + (request.Rank is { } rank ? $", rank {Number(rank)}." : ", no rank."),
         };
     }
 
     private static string Name(RequestRecord request, GameCatalog catalog) =>
         catalog.DisplayName(request.CodeName);
-
-    private static string Progress(RequestRecord request) =>
-        $"{Number(request.Done)}/{Number(request.Queues)} queues";
 
     private static string Number(int value) => value.ToString(CultureInfo.InvariantCulture);
 
@@ -226,10 +251,7 @@ public sealed class RequestAutocomplete(
         var open = await requests.ListAsync((long)guildId, RequestState.Open, null, default) ?? [];
         return Choices.Of(
             open.Select(r =>
-                (
-                    $"{catalog.DisplayName(r.CodeName)}: {r.Done}/{r.Queues} queues",
-                    r.RequestId.ToString()
-                )
+                ($"{catalog.DisplayName(r.CodeName)}: {r.Progress}", r.RequestId.ToString())
             ),
             option.Value
         );

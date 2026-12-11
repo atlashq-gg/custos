@@ -48,8 +48,26 @@ public sealed class RequestRepliesTests
         Assert.That(RequestReplies.Changed(new(change, request), Catalog), Is.EqualTo(text));
     }
 
+    [Test]
+    public void An_indefinite_request_has_no_limit_in_its_line_and_its_reply()
+    {
+        var request = Request(null, 4, null, RequestState.Open, [new(Alpha, 4)]);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(
+                RequestReplies.Line(request, Catalog),
+                Is.EqualTo($"Rifle (Small Arms): 4 queues, no limit, open. By <@{Alpha}> 4.")
+            );
+            Assert.That(
+                RequestReplies.Changed(new(RequestChange.Created, request), Catalog),
+                Is.EqualTo("The server created the request Rifle: queues of 9 crates, no limit.")
+            );
+        }
+    }
+
     private static RequestRecord Request(
-        int queues,
+        int? queues,
         int done,
         int? rank,
         RequestState state,
