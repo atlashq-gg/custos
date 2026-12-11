@@ -39,7 +39,7 @@ internal static class DiscordTools
 
     /// <summary>True when the argument is the boolean true.</summary>
     internal static bool Flag(IReadOnlyDictionary<string, JsonElement> arguments, string name) =>
-        arguments.TryGetValue(name, out var value) && value.ValueKind == JsonValueKind.True;
+        ToolJson.Boolean(arguments, name) == true;
 
     /// <summary>The role IDs of a call, with no duplicate, or null when one is not an ID.</summary>
     internal static List<ulong>? Roles(IReadOnlyDictionary<string, JsonElement> arguments)

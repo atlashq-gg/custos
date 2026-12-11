@@ -50,12 +50,18 @@ public sealed class MemoryCommandsTests : IDisposable
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(list, Does.StartWith($"Memories: 3.\n- `{guild}` guild, ends <t:"));
-            Assert.That(list, Does.Contain($"role <@&{Role}>, ends"));
+            Assert.That(
+                list,
+                Does.StartWith($"Memories: 3.\n- `{guild}` guild, this war, ends <t:")
+            );
+            Assert.That(list, Does.Contain($"role <@&{Role}>, this war, ends"));
             Assert.That(list, Does.EndWith(": Shirt quota"));
             Assert.That(list, Does.Not.Contain("Owner notes").And.Not.Contain("Front order"));
-            Assert.That(view, Does.StartWith($"Memory `{own}`: own.\nTitle: Shirt quota\nText: "));
-            Assert.That(view, Does.Contain("(30 days after the last read)"));
+            Assert.That(
+                view,
+                Does.StartWith($"Memory `{own}`: own, this war.\nTitle: Shirt quota\nText: ")
+            );
+            Assert.That(view, Does.Contain("(6 hours after the last read)"));
             Assert.That(view, Does.Contain($"Made by <@{Reader}> on <t:"));
             Assert.That(other, Is.EqualTo("You have no memory with this ID in this guild."));
             Assert.That(shared, Is.EqualTo("You cannot change this memory."));
@@ -106,7 +112,7 @@ public sealed class MemoryCommandsTests : IDisposable
             Assert.That(all, Does.StartWith("Memories: 2."));
             Assert.That(mine, Does.StartWith("Memories: 1.").And.Contain($", <@{Reader}>: "));
             Assert.That(search, Does.StartWith("Memories: 2."));
-            Assert.That(view, Does.StartWith($"Memory `{own}`: own."));
+            Assert.That(view, Does.StartWith($"Memory `{own}`: own, this war."));
             Assert.That(deleted, Is.EqualTo($"Optio deleted the memory `{own}` of <@{Reader}>."));
             Assert.That(again, Is.EqualTo("This guild has no memory with this ID."));
             Assert.That(
@@ -124,6 +130,12 @@ public sealed class MemoryCommandsTests : IDisposable
             );
         }
     }
+
+    [TestCase(60, "1 minute")]
+    [TestCase(21_600, "6 hours")]
+    [TestCase(93_784, "1 day, 2 hours, 3 minutes, 4 seconds")]
+    public void Window_reads_as_a_duration(int seconds, string text) =>
+        Assert.That(MemoryReplies.Duration(seconds), Is.EqualTo(text));
 
     private async Task<string> SaveAsync(
         ulong user,

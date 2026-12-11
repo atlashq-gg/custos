@@ -17,8 +17,8 @@ public enum MemoryScope
 }
 
 /// <summary>A memory of the agent in a guild (#270): a note that the model keeps for later
-/// queries. Each memory has an end: a fixed time, or a window that each read starts
-/// again.</summary>
+/// queries. Each memory has an end: a fixed time, or a window that each read starts again. A
+/// memory of a war ends with the war.</summary>
 public sealed class MemoryRow
 {
     /// <summary>8 lowercase letters and digits, for example <c>k7m2q9xa</c>.</summary>
@@ -50,24 +50,29 @@ public sealed class MemoryRow
     /// it.</summary>
     public required DateTimeOffset ExpiresAt { get; set; }
 
-    /// <summary>The window of a sliding memory in days: each read sets the end to now plus the
+    /// <summary>The window of a sliding memory in seconds: each read sets the end to now plus the
     /// window. Null for a fixed end.</summary>
-    public int? SlidingDays { get; set; }
+    public int? SlidingSeconds { get; set; }
+
+    /// <summary>The war of the memory, from the War API. After this war, no one sees the memory,
+    /// and the purge deletes it. Null for a memory of all wars.</summary>
+    public Guid? WarId { get; set; }
 }
 
-/// <summary>The end of a memory: a fixed time, or a sliding window in days.</summary>
-internal sealed record MemoryLifetime(DateTimeOffset? Expires, int? SlidingDays)
+/// <summary>The lifetime of a memory in seconds: a window that each read starts again, or with
+/// <paramref name="Fixed"/>, a fixed end.</summary>
+internal sealed record MemoryLifetime(int Seconds, bool Fixed = false)
 {
-    public static MemoryLifetime Fixed(DateTimeOffset expires) => new(expires, null);
-
-    public static MemoryLifetime Sliding(int days) => new(null, days);
+    /// <summary>The shortest lifetime of a memory.</summary>
+    public const int MinSeconds = 60;
 }
 
 /// <summary>A member, with the roles of now, who reads the memories of a guild.</summary>
 internal sealed record MemoryReader(ulong Guild, ulong User, IReadOnlyCollection<ulong> RoleIds);
 
 /// <summary>A memory that a member makes. With no lifetime, the memory slides with
-/// <see cref="OptioOptions.MemorySlidingDays"/>.</summary>
+/// <see cref="OptioOptions.MemorySlidingSeconds"/>. Without <paramref name="AllWars"/>, the
+/// memory is of the current war.</summary>
 internal sealed record NewMemory(
     ulong Guild,
     ulong User,
@@ -75,25 +80,30 @@ internal sealed record NewMemory(
     ulong? Role,
     string Title,
     string Text,
-    MemoryLifetime? Lifetime = null
+    MemoryLifetime? Lifetime = null,
+    bool AllWars = false
 );
 
-/// <summary>A change of a memory. A null member does not change.</summary>
+/// <summary>A change of a memory. A null member does not change. <paramref name="AllWars"/>
+/// false makes the memory one of the current war.</summary>
 internal sealed record MemoryChange(
     string? Title = null,
     string? Text = null,
-    MemoryLifetime? Lifetime = null
+    MemoryLifetime? Lifetime = null,
+    bool? AllWars = null
 );
 
 /// <summary>
-/// Reads and writes the memories. A memory after its end is not visible, and
-/// <see cref="StoragePurge"/> deletes it. A member has at most
-/// <see cref="OptioOptions.MaxMemoriesPerUser"/> own memories in a guild, and a guild at most
-/// <see cref="OptioOptions.MaxSharedMemories"/> memories of the guild and of its roles. The
-/// store does not examine the privileges of the member. Each change writes an audit line.
+/// Reads and writes the memories. A memory after its end, or of an earlier war, is not visible,
+/// and <see cref="StoragePurge"/> deletes it. With no known war, the memories of a war stay
+/// visible. A member has at most <see cref="OptioOptions.MaxMemoriesPerUser"/> own memories in a
+/// guild, and a guild at most <see cref="OptioOptions.MaxSharedMemories"/> memories of the guild
+/// and of its roles. The store does not examine the privileges of the member. Each change writes
+/// an audit line.
 /// </summary>
 internal sealed partial class MemoryStore(
     OptioDbContext db,
+    ICurrentWar war,
     IOptions<OptioOptions> options,
     TimeProvider time,
     ILogger<MemoryStore> logger
@@ -103,6 +113,9 @@ internal sealed partial class MemoryStore(
 
     public const int MaxText = 500;
 
+    private const string NoWar =
+        "Optio does not know the current war. Try later, or keep the memory for all wars.";
+
     /// <summary>The memories that the reader sees: of the guild, of the roles of the reader, and
     /// of the reader. In this order, then by the role and the title.</summary>
     public async Task<List<MemoryRow>> VisibleAsync(
@@ -110,7 +123,8 @@ internal sealed partial class MemoryStore(
         CancellationToken cancellationToken
     )
     {
-        var rows = await Visible(reader).AsNoTracking().ToListAsync(cancellationToken);
+        var current = await war.GetAsync(cancellationToken);
+        var rows = await Visible(reader, current).AsNoTracking().ToListAsync(cancellationToken);
         return Ordered(rows);
     }
 
@@ -122,28 +136,29 @@ internal sealed partial class MemoryStore(
         ];
 
     /// <summary>The memories with the IDs that the reader sees. A read starts the window of a
-    /// sliding memory again.</summary>
+    /// sliding memory again. It is not a change: it keeps the member of the last change.</summary>
     public async Task<List<MemoryRow>> ReadAsync(
         MemoryReader reader,
         IReadOnlyCollection<string> ids,
         CancellationToken cancellationToken
     )
     {
+        var current = await war.GetAsync(cancellationToken);
         var now = time.GetUtcNow();
         var wanted = ids.ToArray();
-        var rows = await Visible(reader)
+        var rows = await Visible(reader, current)
             .Where(m => wanted.Contains(m.Id))
             .ToListAsync(cancellationToken);
         foreach (var row in rows)
         {
-            if (row.SlidingDays is { } days)
-                row.ExpiresAt = now.AddDays(days);
+            if (row.SlidingSeconds is { } seconds)
+                row.ExpiresAt = now.AddSeconds(seconds);
         }
         await db.SaveChangesAsync(cancellationToken);
         return rows;
     }
 
-    /// <summary>The memories of the guild before their end, of all members or made by
+    /// <summary>The visible memories of the guild, of all members or made by
     /// <paramref name="creator"/>, whose title or text holds <paramref name="text"/> when it is
     /// not null. Case does not matter. In the order of <see cref="VisibleAsync"/>.</summary>
     public async Task<List<MemoryRow>> ListAsync(
@@ -153,14 +168,12 @@ internal sealed partial class MemoryStore(
         CancellationToken cancellationToken
     )
     {
-        var now = time.GetUtcNow();
+        var current = await war.GetAsync(cancellationToken);
         var lower = text?.Trim().ToLowerInvariant();
-        var rows = await db
-            .Memories.AsNoTracking()
+        var rows = await Live(guild, current)
+            .AsNoTracking()
             .Where(m =>
-                m.GuildId == (long)guild
-                && m.ExpiresAt > now
-                && (creator == null || m.CreatedBy == (long)creator)
+                (creator == null || m.CreatedBy == (long)creator)
                 && (
                     lower == null
                     || m.Title.ToLower().Contains(lower)
@@ -171,16 +184,17 @@ internal sealed partial class MemoryStore(
         return Ordered(rows);
     }
 
-    /// <summary>The memory with the ID in the guild before its end, or null.</summary>
-    public Task<MemoryRow?> GetAsync(ulong guild, string id, CancellationToken cancellationToken)
+    /// <summary>The visible memory with the ID in the guild, or null.</summary>
+    public async Task<MemoryRow?> GetAsync(
+        ulong guild,
+        string id,
+        CancellationToken cancellationToken
+    )
     {
-        var now = time.GetUtcNow();
-        return db
-            .Memories.AsNoTracking()
-            .SingleOrDefaultAsync(
-                m => m.GuildId == (long)guild && m.Id == id && m.ExpiresAt > now,
-                cancellationToken
-            );
+        var current = await war.GetAsync(cancellationToken);
+        return await Live(guild, current)
+            .AsNoTracking()
+            .SingleOrDefaultAsync(m => m.Id == id, cancellationToken);
     }
 
     /// <summary>Makes a memory. Gives the row, or the cause of a refusal as a text for the
@@ -194,22 +208,22 @@ internal sealed partial class MemoryStore(
         var now = time.GetUtcNow();
         if ((memory.Scope == MemoryScope.Role) != memory.Role.HasValue)
             return (null, "A memory of a role needs the role, and only it has one.");
-        var lifetime = memory.Lifetime ?? MemoryLifetime.Sliding(o.MemorySlidingDays);
-        if (Refusal(memory.Title, memory.Text, lifetime, now) is { } refusal)
+        var lifetime = memory.Lifetime ?? new(o.MemorySlidingSeconds);
+        if (Refusal(memory.Title, memory.Text, lifetime) is { } refusal)
             return (null, refusal);
+        var current = await war.GetAsync(cancellationToken);
+        if (!memory.AllWars && current is null)
+            return (null, NoWar);
 
         var shared = memory.Scope != MemoryScope.User;
-        var count = await db.Memories.CountAsync(
-            m =>
-                m.GuildId == (long)memory.Guild
-                && m.ExpiresAt > now
-                && (
+        var count = await Live(memory.Guild, current)
+            .CountAsync(
+                m =>
                     shared
                         ? m.Scope != MemoryScope.User
-                        : m.Scope == MemoryScope.User && m.CreatedBy == (long)memory.User
-                ),
-            cancellationToken
-        );
+                        : m.Scope == MemoryScope.User && m.CreatedBy == (long)memory.User,
+                cancellationToken
+            );
         if (shared && count >= o.MaxSharedMemories)
         {
             return (
@@ -241,8 +255,9 @@ internal sealed partial class MemoryStore(
                 CreatedAt = now,
                 UpdatedBy = (long)memory.User,
                 UpdatedAt = now,
-                ExpiresAt = End(lifetime, now),
-                SlidingDays = lifetime.SlidingDays,
+                ExpiresAt = now.AddSeconds(lifetime.Seconds),
+                SlidingSeconds = lifetime.Fixed ? null : lifetime.Seconds,
+                WarId = memory.AllWars ? null : current,
             },
             cancellationToken
         );
@@ -250,9 +265,8 @@ internal sealed partial class MemoryStore(
         return (row, null);
     }
 
-    /// <summary>Changes a memory of the guild before its end. <paramref name="actor"/> is the
-    /// user who changes it. Gives the row, or the cause of a refusal as a text for the
-    /// user.</summary>
+    /// <summary>Changes a visible memory of the guild. <paramref name="actor"/> is the user who
+    /// changes it. Gives the row, or the cause of a refusal as a text for the user.</summary>
     public async Task<(MemoryRow? Row, string? Error)> UpdateAsync(
         ulong guild,
         string id,
@@ -262,12 +276,13 @@ internal sealed partial class MemoryStore(
     )
     {
         var now = time.GetUtcNow();
-        if (Refusal(change.Title, change.Text, change.Lifetime, now) is { } refusal)
+        if (Refusal(change.Title, change.Text, change.Lifetime) is { } refusal)
             return (null, refusal);
-        var row = await db.Memories.SingleOrDefaultAsync(
-            m => m.GuildId == (long)guild && m.Id == id && m.ExpiresAt > now,
-            cancellationToken
-        );
+        var current = await war.GetAsync(cancellationToken);
+        if (change.AllWars == false && current is null)
+            return (null, NoWar);
+        var row = await Live(guild, current)
+            .SingleOrDefaultAsync(m => m.Id == id, cancellationToken);
         if (row is null)
             return (null, $"The guild has no memory with the ID {id}.");
 
@@ -275,9 +290,11 @@ internal sealed partial class MemoryStore(
         row.Text = change.Text?.Trim() ?? row.Text;
         if (change.Lifetime is { } lifetime)
         {
-            row.ExpiresAt = End(lifetime, now);
-            row.SlidingDays = lifetime.SlidingDays;
+            row.ExpiresAt = now.AddSeconds(lifetime.Seconds);
+            row.SlidingSeconds = lifetime.Fixed ? null : lifetime.Seconds;
         }
+        if (change.AllWars is { } allWars)
+            row.WarId = allWars ? null : current;
         row.UpdatedBy = (long)actor;
         row.UpdatedAt = now;
         await db.SaveChangesAsync(cancellationToken);
@@ -285,8 +302,8 @@ internal sealed partial class MemoryStore(
         return (row, null);
     }
 
-    /// <summary>Deletes a memory of the guild. <paramref name="actor"/> is the user who deletes
-    /// it. False when the guild has no such memory.</summary>
+    /// <summary>Deletes a visible memory of the guild. <paramref name="actor"/> is the user who
+    /// deletes it. False when the guild has no such memory.</summary>
     public async Task<bool> DeleteAsync(
         ulong guild,
         string id,
@@ -294,39 +311,41 @@ internal sealed partial class MemoryStore(
         CancellationToken cancellationToken
     )
     {
-        var now = time.GetUtcNow();
+        var current = await war.GetAsync(cancellationToken);
         var deleted =
-            await db
-                .Memories.Where(m => m.GuildId == (long)guild && m.Id == id && m.ExpiresAt > now)
-                .ExecuteDeleteAsync(cancellationToken) == 1;
+            await Live(guild, current).Where(m => m.Id == id).ExecuteDeleteAsync(cancellationToken)
+            == 1;
         if (deleted)
             LogChanged(logger, id, guild, "deleted", actor);
         return deleted;
     }
 
-    private IQueryable<MemoryRow> Visible(MemoryReader reader)
+    /// <summary>The memories of the guild before their end, and not of a war before
+    /// <paramref name="current"/>.</summary>
+    private IQueryable<MemoryRow> Live(ulong guild, Guid? current)
     {
         var now = time.GetUtcNow();
-        var roles = reader.RoleIds.Select(r => (long)r).ToArray();
         return db.Memories.Where(m =>
-            m.GuildId == (long)reader.Guild
+            m.GuildId == (long)guild
             && m.ExpiresAt > now
-            && (
+            && (current == null || m.WarId == null || m.WarId == current)
+        );
+    }
+
+    private IQueryable<MemoryRow> Visible(MemoryReader reader, Guid? current)
+    {
+        var roles = reader.RoleIds.Select(r => (long)r).ToArray();
+        return Live(reader.Guild, current)
+            .Where(m =>
                 m.Scope == MemoryScope.Guild
                 || m.Scope == MemoryScope.Role && m.RoleId != null && roles.Contains(m.RoleId.Value)
                 || m.Scope == MemoryScope.User && m.CreatedBy == (long)reader.User
-            )
-        );
+            );
     }
 
     /// <summary>The cause of a refusal of the values, or null. A null value is no change, so it
     /// gives no refusal.</summary>
-    private string? Refusal(
-        string? title,
-        string? text,
-        MemoryLifetime? lifetime,
-        DateTimeOffset now
-    )
+    private string? Refusal(string? title, string? text, MemoryLifetime? lifetime)
     {
         var o = options.Value;
         if (title?.Trim() is { } t && (t.Length is 0 or > MaxTitle || t.Contains('\n')))
@@ -336,22 +355,15 @@ internal sealed partial class MemoryStore(
         return lifetime switch
         {
             null => null,
-            { Expires: { } expires, SlidingDays: null } when expires <= now =>
-                "The end of a memory must be in the future.",
-            { Expires: { } expires, SlidingDays: null }
-                when expires > now.AddDays(o.MaxMemoryDays) =>
-                $"The end of a memory is at most {o.MaxMemoryDays} days after now.",
-            { Expires: not null, SlidingDays: null } => null,
-            { Expires: null, SlidingDays: { } days }
-                when days >= 1 && days <= o.MaxMemorySlidingDays => null,
-            { Expires: null, SlidingDays: not null } =>
-                $"The window of a sliding memory has 1 to {o.MaxMemorySlidingDays} days.",
-            _ => "A memory has a fixed end or a sliding window, not both.",
+            { Seconds: < MemoryLifetime.MinSeconds } =>
+                $"A memory lasts at least {MemoryLifetime.MinSeconds} seconds.",
+            { Fixed: true, Seconds: var s } when s > o.MaxMemorySeconds =>
+                $"A fixed memory lasts at most {o.MaxMemorySeconds} seconds.",
+            { Fixed: false, Seconds: var s } when s > o.MaxMemorySlidingSeconds =>
+                $"The window of a sliding memory is at most {o.MaxMemorySlidingSeconds} seconds.",
+            _ => null,
         };
     }
-
-    private static DateTimeOffset End(MemoryLifetime lifetime, DateTimeOffset now) =>
-        lifetime.Expires ?? now.AddDays(lifetime.SlidingDays!.Value);
 
     [LoggerMessage(
         Level = LogLevel.Information,

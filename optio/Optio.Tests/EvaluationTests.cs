@@ -433,8 +433,9 @@ public sealed class EvaluationTests
                 CreatedAt = DateTimeOffset.UtcNow,
                 UpdatedBy = (long)FakeMembers.Reader,
                 UpdatedAt = DateTimeOffset.UtcNow,
-                ExpiresAt = DateTimeOffset.UtcNow.AddDays(30),
-                SlidingDays = 30,
+                ExpiresAt = DateTimeOffset.UtcNow.AddHours(6),
+                SlidingSeconds = 21_600,
+                WarId = Guid.NewGuid(),
             };
     }
 }

@@ -69,6 +69,9 @@ internal sealed class OptioFactory(
     /// <summary>The MCP services of the queries, with <paramref name="query"/>.</summary>
     public FakeTools Tools { get; } = new();
 
+    /// <summary>The current war of the memories.</summary>
+    public FakeWar War { get; } = new();
+
     /// <summary>Waits until Optio has made the stream on the broker.</summary>
     public async Task WaitForStreamAsync()
     {
@@ -127,6 +130,7 @@ internal sealed class OptioFactory(
             services
                 .AddHttpClient<UploadRelay>()
                 .ConfigurePrimaryHttpMessageHandler(() => UploadApi);
+            services.AddSingleton<ICurrentWar>(War);
             services.ConfigureAll<HttpStandardResilienceOptions>(resilience =>
                 resilience.Retry.Delay = TimeSpan.Zero
             );
@@ -360,4 +364,13 @@ internal sealed class QueryRoleSeed(IServiceScopeFactory scopes) : IHostedServic
     }
 
     public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+}
+
+/// <summary>The current war of the tests: a new war for each factory, or null for no known
+/// war.</summary>
+internal sealed class FakeWar : ICurrentWar
+{
+    public Guid? Id { get; set; } = Guid.NewGuid();
+
+    public Task<Guid?> GetAsync(CancellationToken cancellationToken) => Task.FromResult(Id);
 }

@@ -4,9 +4,11 @@ using Microsoft.Extensions.Options;
 namespace Optio.Storage;
 
 /// <summary>Removes the usage rows older than <see cref="OptioOptions.UsageRetentionDays"/>, and
-/// the memories after their end, when Optio starts and then each day.</summary>
+/// the memories after their end or of an earlier war, when Optio starts and then each day.
+/// With no known war, the memories of a war stay.</summary>
 internal sealed partial class StoragePurge(
     IServiceScopeFactory scopes,
+    ICurrentWar war,
     IOptions<OptioOptions> options,
     TimeProvider time,
     ILogger<StoragePurge> logger
@@ -38,8 +40,11 @@ internal sealed partial class StoragePurge(
         var usage = await db
             .QueryUsage.Where(u => u.At < before)
             .ExecuteDeleteAsync(cancellationToken);
+        var current = await war.GetAsync(cancellationToken);
         var memories = await db
-            .Memories.Where(m => m.ExpiresAt <= now)
+            .Memories.Where(m =>
+                m.ExpiresAt <= now || current != null && m.WarId != null && m.WarId != current
+            )
             .ExecuteDeleteAsync(cancellationToken);
         return (usage, memories);
     }
