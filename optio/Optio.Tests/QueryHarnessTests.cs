@@ -1,6 +1,8 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
+using Optio.Discord;
 using Optio.Harness;
 using Optio.Queries;
 using Optio.Schedules;
@@ -74,11 +76,36 @@ public sealed class QueryHarnessTests
     }
 
     [Test]
+    public async Task Query_opens_with_the_calls_of_the_time_and_of_the_user()
+    {
+        _model.Turns.Enqueue(FakeModel.Answer("Hello, Rita."));
+        var targets = new MessageTargets(new FakeMessenger(), NullLogger<MessageTargets>.Instance);
+
+        await RunAsync(Internal(new CurrentTime(TimeProvider.System), new CurrentUser(targets)));
+
+        var messages = _model.Requests.Single().Messages;
+        var calls = ((AssistantMessage)messages[1]).Turn.ToolCalls;
+        var results = ((ToolResultsMessage)messages[2]).Results;
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(
+                calls.Select(c => c.Name),
+                Is.EqualTo(new[] { "optio_current_time", "optio_current_user" })
+            );
+            Assert.That(calls[1].Id, Is.EqualTo("optio-user-query-0001"));
+            Assert.That(results.Select(r => r.CallId), Is.EqualTo(calls.Select(c => c.Id)));
+            Assert.That(results[1].Content, Does.Contain("\"display_name\":\"Rita\""));
+            Assert.That(_status, Is.Empty);
+        }
+    }
+
+    [Test]
     public void Opening_call_of_a_scheduled_query_has_an_ID_that_the_model_API_accepts()
     {
         var reference = ScheduledQuery.Reference("naxm38nu", DateTimeOffset.UtcNow);
 
         Assert.That(CurrentTime.OpeningCall(reference).Id, Does.Match("^[a-zA-Z0-9_-]+$"));
+        Assert.That(CurrentUser.OpeningCall(reference).Id, Does.Match("^[a-zA-Z0-9_-]+$"));
     }
 
     [Test]

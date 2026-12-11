@@ -9,12 +9,13 @@ A release with the memories of the agent, the event type in the stream message, 
 - Optio adds the table `memories` with a migration when it starts.
 - To let members who are not administrators change the memories of the guild and of their roles, add their roles with `/optioadmin memories add`. With no such role, only the administrators of a guild change the shared memories.
 - Optio reads the current war from the Foxhole War API for the war scope of the memories. Permit outgoing HTTPS to `WarApiBaseUrl`.
-- Run the evaluation set after the upgrade if the system prompt of the deployment is not the example: the prompt now ends with the index of the memories.
+- Run the evaluation set after the upgrade if the system prompt of the deployment is not the example: the prompt now ends with the index of the memories, and each query opens with the call of `optio_current_user`.
 
 ### Changes
 
 - The memories of the agent ([#270](https://github.com/atlashq-gg/custos/issues/270)): notes of a guild, of a role, or of one member. Each memory has a lifetime in seconds, sliding by default (6 hours) or fixed, and a war scope: this war (the default) or all wars. Optio reads the current war from the War API. It keeps the memories in the new table `memories`, and deletes them after their end or their war. The new options are `MaxMemoriesPerUser`, `MaxSharedMemories`, `MemorySlidingSeconds`, `MaxMemorySlidingSeconds`, `MaxMemorySeconds`, and `WarApiBaseUrl`.
 - The memory tools `optio_memory_read`, `optio_memory_save`, `optio_memory_update`, and `optio_memory_delete`. The system prompt holds the index of the memories that the user sees. A change of an own memory runs with no question, and a change of a shared memory asks first.
+- The internal tool `optio_current_user` ([#337](https://github.com/atlashq-gg/custos/issues/337)): the Discord user ID, the display name in the guild, the username, the roles, the administrator flag, and the name of the guild of the user who asks. Each query calls it after `optio_current_time`, so the model knows who asks.
 - An evaluation case can have `memories` for the index of the prompt.
 - `/optio memories list|view|delete` for the memories that a member sees, and `/optiomod memories list|search|view|delete` for the moderators. A delete by a moderator sends the creator a direct message with the reason.
 - The guild settings have `Access.MemoryRoleIds`: the roles that change the shared memories. `/optioadmin memories add` and `/optioadmin memories remove` change it.

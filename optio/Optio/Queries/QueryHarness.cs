@@ -357,9 +357,10 @@ internal sealed class QueryHarness(
         tool == DiscordTools.DirectMe.ModelName || approved.Contains(tool);
 
     /// <summary>
-    /// The opening of a query after its question: a call of <see cref="CurrentTime"/> and its
-    /// result, so that the model knows the time with no request (#141). The call has no status
-    /// and does not count in the budget of tool calls. Nothing when the tool is hidden.
+    /// The opening of a query after its question: the calls of <see cref="CurrentTime"/> and of
+    /// <see cref="CurrentUser"/> with their results, so that the model knows the time and the
+    /// user with no request (#141, #337). The calls have no status and do not count in the budget
+    /// of tool calls. A hidden tool has no call, and with both hidden, nothing.
     /// </summary>
     internal static async Task<ModelMessage[]> OpeningAsync(
         IToolSession session,
@@ -367,18 +368,31 @@ internal sealed class QueryHarness(
         CancellationToken cancellationToken
     )
     {
-        if (session.Tools.All(t => t.Name != CurrentTime.ModelName))
+        ToolCall[] calls =
+        [
+            .. new[]
+            {
+                CurrentTime.OpeningCall(reference),
+                CurrentUser.OpeningCall(reference),
+            }.Where(c => session.Tools.Any(t => t.Name == c.Name)),
+        ];
+        if (calls.Length == 0)
             return [];
-        var call = CurrentTime.OpeningCall(reference);
-        return Opening(call, await session.CallAsync(call, cancellationToken));
+        List<ToolResult> results = [];
+        foreach (var call in calls)
+            results.Add(await session.CallAsync(call, cancellationToken));
+        return Opening(calls, results);
     }
 
-    /// <summary>The messages of the opening of a query: the turn with the call, and the
-    /// result.</summary>
-    internal static ModelMessage[] Opening(ToolCall call, ToolResult result) =>
+    /// <summary>The messages of the opening of a query: the turn with the calls, and the
+    /// results.</summary>
+    internal static ModelMessage[] Opening(
+        IReadOnlyList<ToolCall> calls,
+        IReadOnlyList<ToolResult> results
+    ) =>
         [
-            new AssistantMessage(new ModelTurn("", [call], ModelStop.ToolCalls)),
-            new ToolResultsMessage([result]),
+            new AssistantMessage(new ModelTurn("", calls, ModelStop.ToolCalls)),
+            new ToolResultsMessage(results),
         ];
 
     /// <summary>The results of a step whose calls did not run, for the

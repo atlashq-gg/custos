@@ -65,7 +65,7 @@ internal sealed class CurrentTime(TimeProvider time) : IInternalTool
     public static ToolCall OpeningCall(string reference) =>
         new($"optio-time-{CallId(reference)}", ModelName, new Dictionary<string, JsonElement>());
 
-    private static string CallId(string text) =>
+    internal static string CallId(string text) =>
         string.Concat(text.Select(c => char.IsAsciiLetterOrDigit(c) || c is '_' or '-' ? c : '-'));
 
     public Task<ToolOutput> CallAsync(

@@ -47,6 +47,7 @@ public sealed class EvaluationTests
     private static readonly IInternalTool[] InternalTools =
     [
         new CurrentTime(TimeProvider.System),
+        new CurrentUser(null!),
         new DiscordTools.ListChannels(null!),
         new DiscordTools.ListRoles(null!),
         new DiscordTools.FindMember(null!, null!),
@@ -291,14 +292,15 @@ public sealed class EvaluationTests
             ? tools
             : QueryHarness.ScheduledTools(tools, approved);
 
-        // The opening of a query: the call of the current time after the question.
-        var opening = CurrentTime.OpeningCall(
-            approved is null
-                ? "evaluation"
-                : ScheduledQuery.Reference("evaluation", DateTimeOffset.UtcNow)
-        );
+        // The opening of a query: the calls of the current time and of the user after the
+        // question. The evaluation has no Discord, so the user is a fixed member.
+        var reference = approved is null
+            ? "evaluation"
+            : ScheduledQuery.Reference("evaluation", DateTimeOffset.UtcNow);
+        var timeCall = CurrentTime.OpeningCall(reference);
+        var userCall = CurrentUser.OpeningCall(reference);
         var time = await InternalTools[0]
-            .CallAsync(new ToolUser("", Guild, 0), opening.Arguments, default);
+            .CallAsync(new ToolUser("", Guild, 0), timeCall.Arguments, default);
         return await new AnthropicModelClient(Options.Create(options)).NextAsync(
             new ModelRequest(
                 system,
@@ -306,14 +308,24 @@ public sealed class EvaluationTests
                 [
                     new UserMessage(question),
                     .. QueryHarness.Opening(
-                        opening,
-                        new ToolResult(opening.Id, time.Content, time.IsError)
+                        [timeCall, userCall],
+                        [
+                            new ToolResult(timeCall.Id, time.Content, time.IsError),
+                            new ToolResult(userCall.Id, EvaluationUser, false),
+                        ]
                     ),
                 ]
             ),
             default
         );
     }
+
+    /// <summary>The output of <see cref="CurrentUser"/> for the evaluation.</summary>
+    private const string EvaluationUser = """
+        {"user_id":"400000000000000002","display_name":"Rita","username":"rita",
+        "roles":[{"role_id":"500000000000000001","name":"Logi"}],"administrator":false,
+        "guild_name":"Evaluation"}
+        """;
 
     private static EvaluationSet Set(string file) =>
         Sets.GetOrAdd(file, f =>

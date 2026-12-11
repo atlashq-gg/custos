@@ -52,12 +52,17 @@ internal static class DiscordModels
         );
 
     public static GuildUser User(ulong guild, ulong id, params ulong[] roles) =>
+        Member(guild, id, null, roles);
+
+    /// <summary>A member with the nickname <paramref name="nick"/> in the guild.</summary>
+    public static GuildUser Member(ulong guild, ulong id, string? nick, params ulong[] roles) =>
         new(
             JsonSerializer.Deserialize<JsonGuildUser>(
                 JsonSerializer.Serialize(
                     new
                     {
                         user = new { id = Id(id), username = "user" },
+                        nick,
                         roles = roles.Select(Id),
                         joined_at = "2026-01-01T00:00:00Z",
                         deaf = false,

@@ -34,6 +34,7 @@ internal static class QuerySetup
         builder.Services.AddSingleton<ToolAudit>();
         builder.Services.AddSingleton<McpToolSource>();
         builder.Services.AddSingleton<IInternalTool, CurrentTime>();
+        builder.Services.AddSingleton<IInternalTool, CurrentUser>();
         builder.Services.AddSingleton<IDiscordMessenger, DiscordMessenger>();
         builder.Services.AddSingleton<MessageTargets>();
         builder.Services.AddSingleton<IInternalTool, DiscordTools.ListChannels>();
