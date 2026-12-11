@@ -166,6 +166,10 @@ const REST_OF_TEMPLATE: &str = r##"
 #     "field.full",            # The harvesters of a field are full.
 #     "factory.queues.free",   # A Mass Production Factory has free queues.
 #     "refinery.output.full",  # An output slot of a refinery is full.
+#     "request.created",       # A new production request of the guild.
+#     "request.progress",      # A full queue counted for a production request.
+#     "request.fulfilled",     # A production request is done.
+#     "request.cancelled",     # A member cancelled a production request.
 #     "reminder.sent",         # A reminder of a user.
 # ]
 
@@ -1022,8 +1026,9 @@ mod tests {
     #[test]
     fn template_allowlist_has_the_known_types() {
         let config = uncommented_template();
-        assert_eq!(config.filter.allowlist.len(), 11);
+        assert_eq!(config.filter.allowlist.len(), 15);
         assert!(config.filter.allowlist.contains(&"stockpile.changed".to_owned()));
+        assert!(config.filter.allowlist.contains(&"request.fulfilled".to_owned()));
     }
 
     #[test]
