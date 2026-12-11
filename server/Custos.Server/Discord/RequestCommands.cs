@@ -27,18 +27,18 @@ public sealed partial class CustosCommands
     /// needs the access <c>targets</c>, and a view needs the access <c>read</c>. Each reply is
     /// ephemeral, and the mentions do not notify.
     /// </summary>
-    [SubSlashCommand("requests", "The production requests of the Mass Production Factory")]
+    [SubSlashCommand("requests", "The MPF orders of the Mass Production Factory")]
     public sealed class RequestCommands(ProductionRequests requests, GameCatalog catalog)
         : ApplicationCommandModule<ApplicationCommandContext>
     {
         [RequireGuildAccess<ApplicationCommandContext>(GuildAccess.Read)]
-        [SubSlashCommand("view", "Show the requests and the members who fulfilled them")]
+        [SubSlashCommand("view", "Show the MPF orders and the members who fulfilled them")]
         public async Task<InteractionMessageProperties> ViewAsync(
             [SlashCommandParameter(Name = "state", Description = "Open (default), or another")]
                 RequestFilter state = RequestFilter.Open,
             [SlashCommandParameter(
                 Name = "member",
-                Description = "Only the requests that the member fulfilled queues of"
+                Description = "Only the MPF orders that the member fulfilled queues of"
             )]
                 User? member = null
         )
@@ -57,7 +57,7 @@ public sealed partial class CustosCommands
         }
 
         [RequireGuildAccess<ApplicationCommandContext>(GuildAccess.Targets)]
-        [SubSlashCommand("set", "Request full queues of an item, or change its open request")]
+        [SubSlashCommand("set", "Order full queues of an item, or change its open MPF order")]
         public async Task<InteractionMessageProperties> SetAsync(
             [SlashCommandParameter(
                 Name = ItemOption,
@@ -84,27 +84,27 @@ public sealed partial class CustosCommands
             return TargetReplies.Text(
                 result.Value is { } outcome
                     ? RequestReplies.Changed(outcome, catalog)
-                    : $"The server did not change the request. {result.Refusal}"
+                    : $"The server did not change the MPF order. {result.Refusal}"
             );
         }
 
         [RequireGuildAccess<ApplicationCommandContext>(GuildAccess.Targets)]
-        [SubSlashCommand("close", "Close an open request as fulfilled at its done queues")]
+        [SubSlashCommand("close", "Close an open MPF order as fulfilled at its done queues")]
         public Task<InteractionMessageProperties> CloseAsync(
             [SlashCommandParameter(
                 Name = RequestOption,
-                Description = "The open request",
+                Description = "The open MPF order",
                 AutocompleteProviderType = typeof(RequestAutocomplete)
             )]
                 string request
         ) => EndAsync(request, requests.CloseAsync, "close");
 
         [RequireGuildAccess<ApplicationCommandContext>(GuildAccess.Targets)]
-        [SubSlashCommand("cancel", "Cancel an open request. The queues that counted stay.")]
+        [SubSlashCommand("cancel", "Cancel an open MPF order. The queues that counted stay.")]
         public Task<InteractionMessageProperties> CancelAsync(
             [SlashCommandParameter(
                 Name = RequestOption,
-                Description = "The open request",
+                Description = "The open MPF order",
                 AutocompleteProviderType = typeof(RequestAutocomplete)
             )]
                 string request
@@ -123,12 +123,12 @@ public sealed partial class CustosCommands
         )
         {
             if (!Guid.TryParse(request, out var requestId))
-                return TargetReplies.Text(NoRequest);
+                return TargetReplies.Text(ProductionRequests.NoRequest);
             var result = await end(Guild, requestId, Actor, default);
             return TargetReplies.Text(
                 result.Value is { } outcome
                     ? RequestReplies.Changed(outcome, catalog)
-                    : $"The server did not {verb} the request. {result.Refusal}"
+                    : $"The server did not {verb} the MPF order. {result.Refusal}"
             );
         }
 
@@ -137,7 +137,6 @@ public sealed partial class CustosCommands
         private TargetActor Actor => new(Context.User.Id, "discord");
 
         private const string NoWar = "No war is current.";
-        private const string NoRequest = "The guild has no request with this ID.";
     }
 }
 
@@ -146,8 +145,8 @@ internal static class RequestReplies
 {
     public static string Title(RequestFilter state) =>
         state == RequestFilter.All
-            ? "The production requests of the current war."
-            : $"The {state.ToString().ToLowerInvariant()} production requests of the current war.";
+            ? "The MPF orders of the current war."
+            : $"The {state.ToString().ToLowerInvariant()} MPF orders of the current war.";
 
     /// <summary>The title, then one line for each request.</summary>
     public static string View(
@@ -156,7 +155,7 @@ internal static class RequestReplies
         GameCatalog catalog
     ) =>
         found.Count == 0
-            ? $"{title}\nNo requests."
+            ? $"{title}\nNo MPF orders."
             : TargetReplies.Lines(title, found.Select(r => Line(r, catalog)));
 
     /// <summary>One request, for example <c>Rifle (Small Arms): 2/3 queues, rank 1, open. By
@@ -180,17 +179,17 @@ internal static class RequestReplies
         var name = Name(request, catalog);
         return outcome.Change switch
         {
-            RequestChange.Created => $"The server created the request {name}: "
+            RequestChange.Created => $"The server created the MPF order {name}: "
                 + (
                     request.Queues is { } goal
                         ? $"{Number(goal)} queues of {Number(request.QueueCrates)} crates"
                         : $"queues of {Number(request.QueueCrates)} crates, no limit"
                 )
                 + (request.Rank is { } r ? $", rank {Number(r)}." : "."),
-            RequestChange.Fulfilled => $"The request {name} is fulfilled: {request.Progress}.",
+            RequestChange.Fulfilled => $"The MPF order {name} is fulfilled: {request.Progress}.",
             RequestChange.Cancelled =>
-                $"The server cancelled the request {name} at {request.Progress}.",
-            _ => $"The server changed the request {name}: {request.Progress}"
+                $"The server cancelled the MPF order {name} at {request.Progress}.",
+            _ => $"The server changed the MPF order {name}: {request.Progress}"
                 + (request.Queues is null ? ", no limit" : "")
                 + (request.Rank is { } rank ? $", rank {Number(rank)}." : ", no rank."),
         };

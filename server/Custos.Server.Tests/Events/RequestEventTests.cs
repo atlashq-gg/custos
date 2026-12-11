@@ -45,10 +45,10 @@ public sealed class RequestEventTests
             SpecSchemas.AssertEvent(cancelled);
             AssertMessage(
                 first,
-                "Request Test Rifle: 3 queues of 9 crates, rank 1",
+                "MPF Order Test Rifle: 3 queues of 9 crates, rank 1",
                 EventMessage.AlertKind
             );
-            AssertMessage(cancelled, "Request Test Rifle: cancelled at 0/3 queues");
+            AssertMessage(cancelled, "MPF Order Test Rifle: cancelled at 0/3 queues");
             var data = first.GetProperty("data");
             Assert.That(data.GetProperty("guild_id").GetString(), Is.EqualTo($"{Guild}"));
             Assert.That(data.GetProperty("war").GetInt32(), Is.EqualTo(142));
@@ -89,8 +89,8 @@ public sealed class RequestEventTests
         {
             SpecSchemas.AssertEvent(progress);
             SpecSchemas.AssertEvent(fulfilled);
-            AssertMessage(progress, $"Request Test Rifle: 1/2 queues (+1 Member {User})");
-            AssertMessage(fulfilled, $"Request Test Rifle: done, 2/2 queues (Member {User} 2)");
+            AssertMessage(progress, $"MPF Order Test Rifle: 1/2 queues (+1 Member {User})");
+            AssertMessage(fulfilled, $"MPF Order Test Rifle: done, 2/2 queues (Member {User} 2)");
             Assert.That(
                 progress
                     .GetProperty("data")
@@ -138,7 +138,7 @@ public sealed class RequestEventTests
         Assert.That(
             text,
             Is.EqualTo(
-                "Request TruckC: done, 22/22 queues "
+                "MPF Order TruckC: done, 22/22 queues "
                     + "(Alpha 6, Bravo 5, unknown 4, unknown 3, unknown 2, +2 more)"
             )
         );
@@ -169,11 +169,11 @@ public sealed class RequestEventTests
         {
             Assert.That(
                 events.Text(new RequestOutcome(RequestChange.Created, request), User, none),
-                Is.EqualTo("Request TruckC: queues of 5 crates, no limit, rank 1")
+                Is.EqualTo("MPF Order TruckC: queues of 5 crates, no limit, rank 1")
             );
             Assert.That(
                 events.Text(new RequestOutcome(RequestChange.Counted, request), null, none),
-                Is.EqualTo("Request TruckC: 3 queues (+1)")
+                Is.EqualTo("MPF Order TruckC: 3 queues (+1)")
             );
         }
     }

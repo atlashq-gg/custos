@@ -86,7 +86,7 @@ public sealed class LeaderboardRepliesTests
             ),
             Does.StartWith(
                 """
-                The request leaderboard of war 142: 14 members have points.
+                The MPF order leaderboard of war 142: 14 members have points.
                 **1** <@400000000000000001> 12 crates (40 all time)
                 """.ReplaceLineEndings("\n")
             )

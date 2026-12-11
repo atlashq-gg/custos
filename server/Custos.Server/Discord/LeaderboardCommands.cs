@@ -44,7 +44,7 @@ public sealed partial class CustosCommands
         [SlashCommandParameter(
             Name = "board",
             Description = "Uploads: stockpiles. Production: factory crates. "
-                + "Requests: crates of requests."
+                + "Requests: crates of MPF orders."
         )]
             LeaderboardBoard board = LeaderboardBoard.Uploads,
         [SlashCommandParameter(
@@ -90,8 +90,8 @@ public static class LeaderboardReplies
                 ? $"{category} production leaderboard"
                 : "production leaderboard",
             LeaderboardBoard.Requests => standings.Category is { } category
-                ? $"{category} request leaderboard"
-                : "request leaderboard",
+                ? $"{category} MPF order leaderboard"
+                : "MPF order leaderboard",
             _ => "leaderboard",
         };
         var title = standings.Period switch

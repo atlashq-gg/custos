@@ -134,7 +134,8 @@ internal sealed partial class RequestEvents(
             _ => null,
         };
 
-    /// <summary>The text of an event, for example <c>Request Rifle: 2/3 queues (+1 Alpha)</c>.
+    /// <summary>The text of an event, for example <c>MPF Order Argenti r.II Rifle: 2/3 queues
+    /// (+1 Alpha)</c>. People call a request an MPF order.
     /// A member without a name has no name in the text.</summary>
     internal string Text(
         RequestOutcome outcome,
@@ -152,13 +153,13 @@ internal sealed partial class RequestEvents(
             case RequestChange.Created:
                 var rank = request.Rank is { } r ? $", rank {r}" : "";
                 return request.Queues is { } goal
-                    ? $"Request {name}: {goal} queues of {request.QueueCrates} crates{rank}"
-                    : $"Request {name}: queues of {request.QueueCrates} crates, no limit{rank}";
+                    ? $"MPF Order {name}: {goal} queues of {request.QueueCrates} crates{rank}"
+                    : $"MPF Order {name}: queues of {request.QueueCrates} crates, no limit{rank}";
             case RequestChange.Counted:
-                return $"Request {name}: {progress}"
+                return $"MPF Order {name}: {progress}"
                     + (Of(userId) is { } member ? $" (+1 {member})" : " (+1)");
             case RequestChange.Cancelled:
-                return $"Request {name}: cancelled at {progress}";
+                return $"MPF Order {name}: cancelled at {progress}";
             default:
                 var named = request
                     .Contributors.Take(TextMaxContributors)
@@ -167,7 +168,7 @@ internal sealed partial class RequestEvents(
                 var more = request.Contributors.Count - named.Count;
                 if (more > 0)
                     named.Add($"+{more} more");
-                return $"Request {name}: done, {progress}"
+                return $"MPF Order {name}: done, {progress}"
                     + (named.Count > 0 ? $" ({string.Join(", ", named)})" : "");
         }
     }

@@ -211,7 +211,7 @@ public sealed class RequestToolTests
     [TestCase("get_requests", "state", "closed", "state must be open")]
     [TestCase("get_requests", "member", "Alpha", "member must be a Discord user ID")]
     [TestCase("set_request", "item", "Rifle", "matches more than one item")]
-    [TestCase("cancel_request", "request_id", "abc", "no request with this ID")]
+    [TestCase("cancel_request", "request_id", "abc", "no MPF order with this ID")]
     public async Task Wrong_arguments_are_refused(
         string tool,
         string name,
