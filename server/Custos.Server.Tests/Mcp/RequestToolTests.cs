@@ -201,6 +201,9 @@ public sealed class RequestToolTests
             Assert.That(closed.GetProperty("change").GetString(), Is.EqualTo("fulfilled"));
             Assert.That(closed.GetProperty("state").GetString(), Is.EqualTo("fulfilled"));
             Assert.That(closed.GetProperty("queues").GetInt32(), Is.EqualTo(1));
+            // The close sets the goal, and the request stays indefinite.
+            Assert.That(set.GetProperty("indefinite").GetBoolean(), Is.True);
+            Assert.That(closed.GetProperty("indefinite").GetBoolean(), Is.True);
             Assert.That(closed.GetProperty("done").GetInt32(), Is.EqualTo(1));
         }
     }

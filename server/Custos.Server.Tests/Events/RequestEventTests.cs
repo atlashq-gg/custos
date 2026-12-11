@@ -60,6 +60,7 @@ public sealed class RequestEventTests
             Assert.That(data.GetProperty("code_name").GetString(), Is.EqualTo("RifleC"));
             Assert.That(data.GetProperty("name").GetString(), Is.EqualTo("Test Rifle"));
             Assert.That(data.GetProperty("rank").GetInt32(), Is.EqualTo(1));
+            Assert.That(data.GetProperty("indefinite").GetBoolean(), Is.False);
             Assert.That(data.GetProperty("state").GetString(), Is.EqualTo("open"));
             Assert.That(data.GetProperty("user_id").GetString(), Is.EqualTo($"{User}"));
             Assert.That(
