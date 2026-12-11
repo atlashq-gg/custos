@@ -286,6 +286,50 @@ public sealed class ProductionRequestTests
     }
 
     [Test]
+    public async Task Each_counted_crate_is_a_point_on_the_request_board()
+    {
+        await SetAsync("RifleC", null, null);
+        await SetAsync("TruckC", null, null);
+        await UploadAsAsync(
+            FactoryBatches(_seen, (0, 3600, Crates(Rifle, 9)), (5, 600, Crates(Truck, 5)))
+        );
+        await UploadAsAsync(Bravo, "bravo", FactoryBatches(_seen, (5, 600, Crates(Truck, 5))));
+        // An upload without a Discord user gives no points.
+        await UploadAsAsync(null, "nobody", FactoryBatches(_seen, (0, 3600, Crates(Rifle, 9))));
+
+        var all = await BoardAsync(null);
+        var vehicles = await BoardAsync("Vehicles");
+        await using var db = _factory.CreateDb();
+        var points = await db
+            .MemberPoints.Where(p => p.Board.StartsWith("requests"))
+            .OrderBy(p => p.Board)
+            .ThenBy(p => p.DiscordUserId)
+            .Select(p => new { p.Board, p.Points })
+            .ToListAsync();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(
+                points,
+                Is.EqualTo(
+                    new[]
+                    {
+                        new { Board = "requests", Points = 14L },
+                        new { Board = "requests", Points = 5L },
+                        new { Board = "requests/Small Arms", Points = 9L },
+                        new { Board = "requests/Vehicles", Points = 5L },
+                        new { Board = "requests/Vehicles", Points = 5L },
+                    }
+                )
+            );
+            Assert.That(
+                all.Rows.Select(r => (r.UserId, r.Points)),
+                Is.EqualTo(new[] { (Alpha, 14L), (Bravo, 5L) })
+            );
+            Assert.That(vehicles.Rows.Select(r => r.Points), Is.EqualTo(new[] { 5L, 5L }));
+        }
+    }
+
+    [Test]
     public void Each_item_of_the_mass_production_factory_is_in_one_category()
     {
         var items = FactoryVersions.MassProductionVersion.Categories.SelectMany(c => c.Items);
@@ -310,6 +354,22 @@ public sealed class ProductionRequestTests
 
     private async Task<RequestRecord> FindAsync(Guid requestId) =>
         (await RequestsAsync(r => r.FindAsync(Guild, requestId, default)))!;
+
+    private async Task<Standings> BoardAsync(string? category)
+    {
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var result = await scope
+            .ServiceProvider.GetRequiredService<Leaderboard>()
+            .GetAsync(
+                Guild,
+                LeaderboardBoard.Requests,
+                category,
+                LeaderboardPeriod.War,
+                null,
+                default
+            );
+        return result.Standings!;
+    }
 
     /// <summary>Calls the service in its own scope, as a tool call or a command does.</summary>
     private async Task<T> RequestsAsync<T>(Func<ProductionRequests, Task<T>> call)
