@@ -49,11 +49,12 @@ public sealed class LeaderboardTools(
     [Description(
         "The members of the guild ranked by their points on a board. uploads (default): an upload "
             + "gives one point for each stockpile that it updates. production: one point for each "
-            + "crate of a batch at a factory, when Custos first sees the batch, and category "
-            + "limits the board to one production category. Each row has the rank, the Discord "
-            + "user ID, the name of the user, the points of the period, and the all-time points. "
-            + "Equal points share a rank. The top 10, and your own row in you when you are not in "
-            + "the top 10."
+            + "crate of a batch at a factory, when Custos first sees the batch. requests: one "
+            + "point for each crate of a full queue that counts for a production request. With "
+            + "production and requests, category limits the board to one production category. "
+            + "Each row has the rank, the Discord user ID, the name of the user, the points of the "
+            + "period, and the all-time points. Equal points share a rank. The top 10, and your "
+            + "own row in you when you are not in the top 10."
     )]
     public Task<CallToolResult> GetLeaderboard(
         [Description("The ID of the Discord guild.")] string guild_id,
@@ -62,9 +63,10 @@ public sealed class LeaderboardTools(
                 + "wars."
         )]
             string period = "war",
-        [Description("uploads (default) or production.")] string board = "uploads",
+        [Description("uploads (default), production, or requests.")] string board = "uploads",
         [Description(
-            "Only with the board production: a category, for example Small Arms or Vehicles."
+            "Only with the boards production and requests: a category, for example Small Arms or "
+                + "Vehicles."
         )]
             string? category = null,
         CancellationToken cancellationToken = default
@@ -114,7 +116,8 @@ public sealed class LeaderboardTools(
         {
             "uploads" => LeaderboardBoard.Uploads,
             "production" => LeaderboardBoard.Production,
-            _ => throw new McpException("board must be uploads or production."),
+            "requests" => LeaderboardBoard.Requests,
+            _ => throw new McpException("board must be uploads, production, or requests."),
         };
 
     /// <summary>The name of the category, or <c>null</c> without a category.</summary>
@@ -122,8 +125,8 @@ public sealed class LeaderboardTools(
     {
         if (string.IsNullOrWhiteSpace(category))
             return null;
-        if (board != LeaderboardBoard.Production)
-            throw new McpException("category needs the board production.");
+        if (board == LeaderboardBoard.Uploads)
+            throw new McpException("category needs the board production or requests.");
         return Leaderboard.Category(category)
             ?? throw new McpException(
                 $"category must be one of: {string.Join(", ", Leaderboard.Categories)}."

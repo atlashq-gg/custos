@@ -393,9 +393,25 @@ public sealed partial class ProductionRequests(
             UserId = batch.UserId,
             StartedAt = batch.StartedAt,
             DiscordUserId = batch.DiscordUserId,
+            Crates = batch.Crates,
             UploadId = batch.UploadId,
         };
         db.ProductionRequestBatches.Add(counted);
+        if (batch.DiscordUserId is { } userId)
+        {
+            foreach (var category in (string?[])[null, row.Category])
+            {
+                await Leaderboard.AddPointsAsync(
+                    db,
+                    row.GuildId,
+                    userId,
+                    Leaderboard.BoardKey(LeaderboardBoard.Requests, category),
+                    batch.Crates,
+                    upload.ReceivedAt,
+                    cancellationToken
+                );
+            }
+        }
         row.Done++;
         var change = RequestChange.Counted;
         // An indefinite request (no goal) stays open.

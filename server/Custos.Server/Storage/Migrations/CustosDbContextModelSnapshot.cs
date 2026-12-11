@@ -600,6 +600,10 @@ namespace Custos.Server.Storage.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("started_at");
 
+                    b.Property<short>("Crates")
+                        .HasColumnType("smallint")
+                        .HasColumnName("crates");
+
                     b.Property<long?>("DiscordUserId")
                         .HasColumnType("bigint")
                         .HasColumnName("discord_user_id");
