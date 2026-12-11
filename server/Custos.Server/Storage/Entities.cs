@@ -445,6 +445,10 @@ public sealed class ProductionRequest
     /// which counts the queues without a goal.</summary>
     public int? Queues { get; set; }
 
+    /// <summary>The request has no goal, or had none when a member closed it. The close sets
+    /// <see cref="Queues"/> to the done queues, so only this flag keeps the kind.</summary>
+    public bool Indefinite { get; set; }
+
     /// <summary>The full queues that counted.</summary>
     public int Done { get; set; }
 

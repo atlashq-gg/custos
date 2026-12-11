@@ -20,6 +20,7 @@ internal sealed record RequestData(
     string CodeName,
     string Name,
     int? Queues,
+    bool Indefinite,
     int Done,
     int? Rank,
     string State,
@@ -27,7 +28,8 @@ internal sealed record RequestData(
     IReadOnlyList<RequestContributorData> Contributors
 ) : EventData(Policy, Message);
 
-/// <summary>Publishes the events of the changes of production requests. <see
+/// <summary>Publishes the events of the changes of production requests, and records the time to
+/// the fulfilment of a request in the metrics. <see
 /// cref="ProductionRequests"/> is public, so it takes this interface, not the internal
 /// class.</summary>
 public interface IRequestEvents
@@ -78,6 +80,8 @@ internal sealed partial class RequestEvents(
         CancellationToken cancellationToken
     )
     {
+        foreach (var outcome in outcomes)
+            RecordFulfilment(guildId, outcome);
         if (publisher is null || outcomes.Count == 0)
             return;
         try
@@ -105,6 +109,19 @@ internal sealed partial class RequestEvents(
             metrics.Event(EventOutcome.Failed);
             LogFailed(logger, e, guildId);
         }
+    }
+
+    /// <summary>Records the time from the creation to the fulfilment of a fulfilled
+    /// request.</summary>
+    private void RecordFulfilment(long guildId, RequestOutcome outcome)
+    {
+        var request = outcome.Request;
+        if (outcome.Change != RequestChange.Fulfilled || request.ClosedAt is not { } closedAt)
+            return;
+        metrics.RequestFulfilled(
+            new RequestTags(guildId, request.Category, request.CodeName, request.Indefinite),
+            closedAt - request.CreatedAt
+        );
     }
 
     private static string? Type(RequestChange change) =>
@@ -180,6 +197,7 @@ internal sealed partial class RequestEvents(
             request.CodeName,
             catalog.DisplayName(request.CodeName),
             request.Queues,
+            request.Indefinite,
             request.Done,
             request.Rank,
             ProductionRequests.Name(request.State),

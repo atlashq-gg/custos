@@ -259,6 +259,102 @@ public sealed class TelemetryTests
         }
     }
 
+    [Test]
+    public async Task Production_requests_give_the_states_the_crates_and_the_open_ages()
+    {
+        using var factory = WorkflowUploads.Factory();
+        var meter = factory.Services.GetRequiredService<Meter>();
+        using var requests = new MetricCollector<int>(meter, ServerMetrics.Requests);
+        using var crates = new MetricCollector<long>(meter, ServerMetrics.RequestCrates);
+        using var ages = new MetricCollector<double>(meter, ServerMetrics.RequestOpenAge);
+        using var fulfilment = new MetricCollector<double>(
+            meter,
+            ServerMetrics.RequestFulfilmentDuration
+        );
+        var guild = (long)WorkflowUploads.Guild;
+        var actor = new TargetActor(WorkflowUploads.User, "test");
+        await WorkflowUploads.UploadAsync(
+            factory,
+            WorkflowUploads.FactoryBatches(FakeWarApi.War142.StartedAt!.Value.AddDays(1))
+        );
+        async Task<RequestRecord> CallAsync(
+            Func<ProductionRequests, Task<TargetResult<RequestOutcome>>> call
+        )
+        {
+            await using var scope = factory.Services.CreateAsyncScope();
+            var result = await call(scope.ServiceProvider.GetRequiredService<ProductionRequests>());
+            return result.Value!.Request;
+        }
+
+        await CallAsync(r => r.SetAsync(guild, "RifleC", 2, null, actor, default));
+        var trucks = await CallAsync(r => r.SetAsync(guild, "TruckC", null, null, actor, default));
+        var flatbeds = await CallAsync(r =>
+            r.SetAsync(guild, "FlatbedTruck", 3, null, actor, default)
+        );
+        await CallAsync(r => r.CancelAsync(guild, flatbeds.RequestId, actor, default));
+        var seen = DateTimeOffset.UtcNow.AddMinutes(1);
+        await WorkflowUploads.UploadAsync(
+            factory,
+            WorkflowUploads.FactoryBatches(
+                seen,
+                (0, 3600, WorkflowUploads.Crates(16, 9)),
+                (5, 600, WorkflowUploads.Crates(44, 5))
+            )
+        );
+        await CallAsync(r => r.CloseAsync(guild, trucks.RequestId, actor, default));
+
+        var now = DateTimeOffset.UtcNow.AddHours(1);
+        var monitor = factory.Services.GetServices<IHostedService>().OfType<MetricsMonitor>();
+        await using (var scope = factory.Services.CreateAsyncScope())
+            await monitor.Single().RecordAsync(scope.ServiceProvider, now, default);
+        requests.RecordObservableInstruments();
+        crates.RecordObservableInstruments();
+        ages.RecordObservableInstruments();
+
+        static string Request(IReadOnlyDictionary<string, object?> tags) =>
+            $"{tags[ServerMetrics.ItemTag]} {tags[ServerMetrics.GoalTag]}";
+        var age = ages.GetMeasurementSnapshot().Single();
+        var fulfilled = fulfilment.GetMeasurementSnapshot().Single();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(
+                requests
+                    .GetMeasurementSnapshot()
+                    .Select(m => $"{Request(m.Tags)} {m.Tags[ServerMetrics.StateTag]} {m.Value}"),
+                Is.EquivalentTo(
+                    new[]
+                    {
+                        "RifleC finite open 1",
+                        "TruckC indefinite fulfilled 1",
+                        "FlatbedTruck finite cancelled 1",
+                    }
+                )
+            );
+            Assert.That(
+                crates
+                    .GetMeasurementSnapshot()
+                    .Select(m => $"{Request(m.Tags)} {m.Tags[ServerMetrics.StageTag]} {m.Value}"),
+                Is.EquivalentTo(
+                    new[]
+                    {
+                        "RifleC finite requested 18",
+                        "RifleC finite done 9",
+                        "TruckC indefinite requested 5",
+                        "TruckC indefinite done 5",
+                        "FlatbedTruck finite requested 0",
+                        "FlatbedTruck finite done 0",
+                    }
+                )
+            );
+            Assert.That(Request(age.Tags), Is.EqualTo("RifleC finite"));
+            Assert.That(age.Tags[ServerMetrics.RequestedCratesTag], Is.EqualTo("18"));
+            Assert.That(age.Tags[ServerMetrics.CategoryTag], Is.EqualTo("Small Arms"));
+            Assert.That(age.Value, Is.EqualTo(3600).Within(60));
+            Assert.That(Request(fulfilled.Tags), Is.EqualTo("TruckC indefinite"));
+            Assert.That(fulfilled.Value, Is.GreaterThanOrEqualTo(0).And.LessThan(60));
+        }
+    }
+
     /// <summary>The measurements of the crates as text, with the guild and war checked.</summary>
     private static List<string> Measurements(MetricCollector<long> crates) =>
         [

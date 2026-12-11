@@ -29,6 +29,10 @@ internal sealed class ServerMetrics
     public const string StockpileStructureCrates = "custos.stockpile.structure_crates";
     public const string FieldNodes = "custos.field.nodes";
     public const string FieldRespawnInterval = "custos.field.respawn.interval";
+    public const string Requests = "custos.requests";
+    public const string RequestCrates = "custos.requests.crates";
+    public const string RequestOpenAge = "custos.requests.open.age";
+    public const string RequestFulfilmentDuration = "custos.requests.fulfilment.duration";
     public const string OutcomeTag = "outcome";
     public const string RouteTag = "route";
     public const string TypeTag = "type";
@@ -44,6 +48,9 @@ internal sealed class ServerMetrics
     public const string TechTag = "tech";
     public const string WarTag = "war";
     public const string StageTag = "stage";
+    public const string StateTag = "state";
+    public const string GoalTag = "goal";
+    public const string RequestedCratesTag = "requested_crates";
 
     /// <summary>The gauges of the stockpiles: one for each category, except the loose
     /// items.</summary>
@@ -58,6 +65,24 @@ internal sealed class ServerMetrics
 
     /// <summary>The bucket limits of the respawn interval of a field in seconds: 5 minutes to 6
     /// hours.</summary>
+    /// <summary>The bucket limits of the fulfilment of a production request in seconds: 10
+    /// minutes to 2 weeks.</summary>
+    private static readonly double[] FulfilmentBuckets =
+    [
+        600,
+        1800,
+        3600,
+        7200,
+        14400,
+        28800,
+        43200,
+        86400,
+        172800,
+        345600,
+        604800,
+        1209600,
+    ];
+
     private static readonly double[] RespawnBuckets =
     [
         300,
@@ -84,7 +109,9 @@ internal sealed class ServerMetrics
     private readonly Counter<long> _gatewayEvents;
     private readonly Counter<long> _cacheLookups;
     private readonly Histogram<double> _fieldRespawnInterval;
+    private readonly Histogram<double> _requestFulfilment;
     private IReadOnlyList<ProductionCrates> _productionCrates = [];
+    private RequestMetrics _requests = RequestMetrics.Empty;
     private IReadOnlyList<ActiveBatches> _activeBatches = [];
     private PinState _pinState = PinState.Empty;
 
@@ -221,6 +248,62 @@ internal sealed class ServerMetrics
             "{node}",
             "The resource nodes that remain in each resource field, by guild and structure."
         );
+        meter.CreateObservableGauge(
+            Requests,
+            () =>
+                _requests.Counts.Select(c =>
+                {
+                    var tags = Tags(c.Request);
+                    tags.Add(WarTag, c.War);
+                    tags.Add(StateTag, c.State);
+                    return new Measurement<int>(c.Requests, tags);
+                }),
+            "{request}",
+            "The production requests of the current war, by guild, war, category, item, state "
+                + "(open, fulfilled, or cancelled), and goal (finite or indefinite)."
+        );
+        meter.CreateObservableGauge(
+            RequestCrates,
+            () =>
+                _requests.Crates.SelectMany(c =>
+                    new[]
+                    {
+                        (Stage: "requested", Crates: c.Requested),
+                        (Stage: "done", Crates: c.Done),
+                    }.Select(s =>
+                    {
+                        var tags = Tags(c.Request);
+                        tags.Add(WarTag, c.War);
+                        tags.Add(StageTag, s.Stage);
+                        return new Measurement<long>(s.Crates, tags);
+                    })
+                ),
+            "{crate}",
+            "The crates of the production requests of the current war, by guild, war, category, "
+                + "item, goal, and stage: requested (the goals of the requests that are not "
+                + "cancelled; an open indefinite request has none) or done (the full queues that "
+                + "counted)."
+        );
+        meter.CreateObservableGauge(
+            RequestOpenAge,
+            () =>
+                _requests.Open.Select(o =>
+                {
+                    var tags = Tags(o.Request);
+                    tags.Add(RequestedCratesTag, o.RequestedCrates);
+                    return new Measurement<double>(o.Age.TotalSeconds, tags);
+                }),
+            "s",
+            "The time since the creation of each open production request, by guild, category, "
+                + "item, goal, and requested_crates (the crates of the goal, or none)."
+        );
+        _requestFulfilment = meter.CreateHistogram(
+            RequestFulfilmentDuration,
+            "s",
+            "The time from the creation to the fulfilment of a production request, by guild, "
+                + "category, item, and goal.",
+            advice: new InstrumentAdvice<double> { HistogramBucketBoundaries = FulfilmentBuckets }
+        );
         _fieldRespawnInterval = meter.CreateHistogram(
             FieldRespawnInterval,
             "s",
@@ -249,6 +332,23 @@ internal sealed class ServerMetrics
         _productionCrates = crates;
         _activeBatches = batches;
     }
+
+    /// <summary>Replaces the snapshot that the gauges of the production requests read.</summary>
+    public void SetRequests(RequestMetrics state) => _requests = state;
+
+    /// <summary>Records the time from the creation to the fulfilment of a request.</summary>
+    public void RequestFulfilled(RequestTags request, TimeSpan duration) =>
+        _requestFulfilment.Record(duration.TotalSeconds, Tags(request));
+
+    /// <summary>The tags of a request: the guild, the category, the item, and the goal.</summary>
+    private static TagList Tags(RequestTags request) =>
+        new()
+        {
+            { GuildTag, Guild(request.GuildId) },
+            { CategoryTag, request.Category },
+            { ItemTag, request.Item },
+            { GoalTag, request.Indefinite ? "indefinite" : "finite" },
+        };
 
     /// <summary>Replaces the snapshot that the gauges of the pin workflows read.</summary>
     public void SetPinState(PinState state) => _pinState = state;
@@ -358,6 +458,28 @@ internal sealed record ProductionCrates(
     long Started,
     long Finished
 );
+
+/// <summary>The tags of a production request.</summary>
+internal sealed record RequestTags(long GuildId, string Category, string Item, bool Indefinite);
+
+/// <summary>The count of the requests of one kind in a state.</summary>
+internal sealed record RequestCount(RequestTags Request, int War, string State, int Requests);
+
+/// <summary>The requested and the done crates of the requests of one kind.</summary>
+internal sealed record RequestCrateTotals(RequestTags Request, int War, long Requested, long Done);
+
+/// <summary>An open request, with the crates of its goal (or <c>none</c>) as text.</summary>
+internal sealed record OpenRequest(RequestTags Request, string RequestedCrates, TimeSpan Age);
+
+/// <summary>The snapshot of the gauges of the production requests.</summary>
+internal sealed record RequestMetrics(
+    IReadOnlyList<RequestCount> Counts,
+    IReadOnlyList<RequestCrateTotals> Crates,
+    IReadOnlyList<OpenRequest> Open
+)
+{
+    public static readonly RequestMetrics Empty = new([], [], []);
+}
 
 /// <summary>The count of active factory batches of a guild in a category.</summary>
 internal sealed record ActiveBatches(long GuildId, string Category, int Batches);

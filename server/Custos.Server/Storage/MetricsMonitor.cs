@@ -1,3 +1,4 @@
+using System.Globalization;
 using Custos.Server.Pins.Stockpiles;
 using Custos.Server.Pins.Tech;
 using Custos.Server.Telemetry;
@@ -8,8 +9,8 @@ namespace Custos.Server.Storage;
 /// <summary>
 /// The metrics that need a clock. Each minute, it replaces the snapshots of the gauges from the
 /// database: the crates of the factory batches of the current war up to now and the active
-/// batches (issue #289), and the current state of the pin workflows (issue #298). The first run is
-/// after one minute.
+/// batches (issue #289), the current state of the pin workflows (issue #298), and the production
+/// requests of the current war (issue #290). The first run is after one minute.
 /// </summary>
 internal sealed partial class MetricsMonitor(
     IServiceScopeFactory scopes,
@@ -53,12 +54,66 @@ internal sealed partial class MetricsMonitor(
         {
             metrics.SetProduction([], []);
             metrics.SetPinState(PinState.Empty);
+            metrics.SetRequests(RequestMetrics.Empty);
             return;
         }
 
         var db = services.GetRequiredService<CustosDbContext>();
         await RecordProductionAsync(db, war, now, cancellationToken);
         metrics.SetPinState(await ReadPinStateAsync(db, war.WarId, cancellationToken));
+        metrics.SetRequests(await ReadRequestsAsync(db, war, now, cancellationToken));
+    }
+
+    /// <summary>The production requests of the war: the count of each state, the requested and
+    /// the done crates, and the age of each open request. A cancelled request requests no
+    /// crates, and an open indefinite request has no goal.</summary>
+    private static async Task<RequestMetrics> ReadRequestsAsync(
+        CustosDbContext db,
+        War war,
+        DateTimeOffset now,
+        CancellationToken cancellationToken
+    )
+    {
+        var rows = await db
+            .ProductionRequests.AsNoTracking()
+            .Where(r => r.WarId == war.WarId)
+            .ToListAsync(cancellationToken);
+        static RequestTags Tags(ProductionRequest r) =>
+            new(r.GuildId, r.Category, r.CodeName, r.Indefinite);
+        static long Crates(ProductionRequest r, int queues) =>
+            (long)queues * ProductionRequests.QueueCrates(r.Category);
+        var cancelled = ProductionRequests.Name(RequestState.Cancelled);
+
+        return new RequestMetrics(
+            [
+                .. rows.GroupBy(r => (Tags(r), r.State))
+                    .Select(g => new RequestCount(
+                        g.Key.Item1,
+                        war.WarNumber,
+                        g.Key.State,
+                        g.Count()
+                    )),
+            ],
+            [
+                .. rows.GroupBy(Tags)
+                    .Select(g => new RequestCrateTotals(
+                        g.Key,
+                        war.WarNumber,
+                        g.Where(r => r.State != cancelled).Sum(r => Crates(r, r.Queues ?? 0)),
+                        g.Sum(r => Crates(r, r.Done))
+                    )),
+            ],
+            [
+                .. rows.Where(r => r.State == ProductionRequests.Name(RequestState.Open))
+                    .Select(r => new OpenRequest(
+                        Tags(r),
+                        r.Queues is { } goal
+                            ? Crates(r, goal).ToString(CultureInfo.InvariantCulture)
+                            : "none",
+                        now - r.CreatedAt
+                    )),
+            ]
+        );
     }
 
     private async Task RecordProductionAsync(

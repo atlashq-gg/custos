@@ -539,6 +539,10 @@ namespace Custos.Server.Storage.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("done");
 
+                    b.Property<bool>("Indefinite")
+                        .HasColumnType("boolean")
+                        .HasColumnName("indefinite");
+
                     b.Property<int?>("Queues")
                         .HasColumnType("integer")
                         .HasColumnName("queues");
