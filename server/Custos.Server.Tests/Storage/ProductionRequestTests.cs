@@ -68,12 +68,11 @@ public sealed class ProductionRequestTests
     [TestCase("Rifle", 1, null, "matches more than one item")]
     [TestCase("Nothing", 1, null, "No item of the Mass Production Factory matches")]
     [TestCase("Bandages", 1, null, "No item of the Mass Production Factory matches")]
-    [TestCase("RifleC", 0, null, "A request has 1 to 100 queues.")]
-    [TestCase("RifleC", 101, null, "A request has 1 to 100 queues.")]
+    [TestCase("RifleC", 0, null, "A request has 1 or more queues.")]
     [TestCase("RifleC", 1, 0, "The rank must be 1 or more.")]
     public async Task Set_refuses_an_unknown_item_and_values_out_of_range(
         string item,
-        int queues,
+        int? queues,
         int? rank,
         string refusal
     )
@@ -223,6 +222,70 @@ public sealed class ProductionRequestTests
     }
 
     [Test]
+    public async Task An_indefinite_request_counts_without_a_goal_until_a_member_closes_it()
+    {
+        var created = await SetAsync("RifleC", null, null);
+        // No upper limit: a large goal, then no goal again.
+        var large = await SetAsync("RifleC", 1000, null);
+        var indefinite = await SetAsync("RifleC", null, 2);
+        await UploadAsAsync(
+            FactoryBatches(_seen, (0, 3600, Crates(Rifle, 9))),
+            FactoryBatches(_seen, (0, 3600, Crates(Rifle, 9))) with
+            {
+                X = 0.5f,
+            }
+        );
+        var counted = await FindAsync(created.Request.RequestId);
+
+        var closed = await RequestsAsync(r =>
+            r.CloseAsync(Guild, created.Request.RequestId, Actor, default)
+        );
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(created.Request.Queues, Is.Null);
+            Assert.That(large.Request.Queues, Is.EqualTo(1000));
+            Assert.That(indefinite.Change, Is.EqualTo(RequestChange.Updated));
+            Assert.That(indefinite.Request.Queues, Is.Null);
+            Assert.That(indefinite.Request.Rank, Is.EqualTo(2));
+            Assert.That(counted.State, Is.EqualTo(RequestState.Open));
+            Assert.That(counted.Done, Is.EqualTo(2));
+            Assert.That(counted.Progress, Is.EqualTo("2 queues"));
+            Assert.That(closed.Value!.Change, Is.EqualTo(RequestChange.Fulfilled));
+            Assert.That(closed.Value.Request.State, Is.EqualTo(RequestState.Fulfilled));
+            Assert.That(closed.Value.Request.Queues, Is.EqualTo(2));
+            Assert.That(closed.Value.Request.Progress, Is.EqualTo("2/2 queues"));
+            Assert.That(closed.Value.Request.ClosedBy, Is.EqualTo(Alpha));
+        }
+    }
+
+    [Test]
+    public async Task Close_ends_a_finite_request_at_its_done_queues_and_needs_a_done_queue()
+    {
+        var empty = (await SetAsync("TruckC", null, null)).Request;
+        var rifles = (await SetAsync("RifleC", 5, null)).Request;
+        await UploadAsAsync(FactoryBatches(_seen, (0, 3600, Crates(Rifle, 9))));
+
+        var refused = await RequestsAsync(r =>
+            r.CloseAsync(Guild, empty.RequestId, Actor, default)
+        );
+        var closed = await RequestsAsync(r =>
+            r.CloseAsync(Guild, rifles.RequestId, Actor, default)
+        );
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(
+                refused.Refusal,
+                Is.EqualTo("The request has no done queues. Cancel it instead.")
+            );
+            Assert.That((await FindAsync(empty.RequestId)).State, Is.EqualTo(RequestState.Open));
+            Assert.That(closed.Value!.Request.Progress, Is.EqualTo("1/1 queues"));
+            Assert.That(closed.Value.Request.State, Is.EqualTo(RequestState.Fulfilled));
+        }
+    }
+
+    [Test]
     public void Each_item_of_the_mass_production_factory_is_in_one_category()
     {
         var items = FactoryVersions.MassProductionVersion.Categories.SelectMany(c => c.Items);
@@ -236,7 +299,7 @@ public sealed class ProductionRequestTests
     public void A_full_queue_has_the_crates_of_its_category(string category, int crates) =>
         Assert.That(ProductionRequests.QueueCrates(category), Is.EqualTo(crates));
 
-    private async Task<RequestOutcome> SetAsync(string item, int queues, int? rank)
+    private async Task<RequestOutcome> SetAsync(string item, int? queues, int? rank)
     {
         var result = await RequestsAsync(r =>
             r.SetAsync(Guild, item, queues, rank, Actor, default)

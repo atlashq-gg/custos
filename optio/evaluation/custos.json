@@ -158,7 +158,7 @@
         {
           "name": "get_requests",
           "title": "Get the production requests",
-          "description": "The production requests of the guild in the current war: goals of full queues of one item of the mass production factory (mpf). A full queue is 9 crates, or 5 crates of vehicles and structures. Each request has the item, the goal (queues), the done queues, the priority rank, the state, who created and closed it, and the contributors: the members who fulfilled its queues, with the Discord user ID and the name. The open requests come first by rank. state: open (default), fulfilled, cancelled, or all. member: only the requests that the member fulfilled queues of.",
+          "description": "The production requests of the guild in the current war: goals of full queues of one item of the mass production factory (mpf). A full queue is 9 crates, or 5 crates of vehicles and structures. An indefinite request has no goal (no queues): it counts the queues until a member closes it. Each request has the item, the goal, the done queues, the priority rank, the state, who created and closed it, and the contributors: the members who fulfilled its queues, with the Discord user ID and the name. The open requests come first by rank. state: open (default), fulfilled, cancelled, or all. member: only the requests that the member fulfilled queues of.",
           "read_only": true,
           "input_schema": {
             "type": "object",
@@ -189,7 +189,7 @@
         {
           "name": "set_request",
           "title": "Set a production request",
-          "description": "Create a production request of the guild for the current war: a goal of full queues of one item of the mass production factory (mpf). When the item has an open request, this sets its queues and its rank instead: without rank, the request has no rank. A goal at or below the done queues fulfils the request. The full queues that the members upload count by themselves.",
+          "description": "Create a production request of the guild for the current war: a goal of full queues of one item of the mass production factory (mpf). Without queues, the request is indefinite: it counts the queues and has no goal. When the item has an open request, this sets its goal and its rank instead: without queues, it becomes indefinite, and without rank, it has no rank. A goal at or below the done queues fulfils the request. The full queues that the members upload count by themselves.",
           "read_only": false,
           "input_schema": {
             "type": "object",
@@ -203,8 +203,12 @@
                 "type": "string"
               },
               "queues": {
-                "description": "The goal: the count of full queues, 1 to 100.",
-                "type": "integer"
+                "description": "The goal: the count of full queues, 1 or more. Absent: no goal.",
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "default": null
               },
               "rank": {
                 "description": "The priority rank, 1 or more. 1 comes first.",
@@ -217,8 +221,35 @@
             },
             "required": [
               "guild_id",
-              "item",
-              "queues"
+              "item"
+            ]
+          }
+        },
+        {
+          "name": "close_request",
+          "title": "Close a production request",
+          "description": "Close an open production request of the guild as fulfilled: its goal becomes the done queues. This ends an indefinite request, or a request that needs no more queues. A request without done queues cannot close: cancel it. It needs confirm.",
+          "read_only": false,
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "guild_id": {
+                "description": "The ID of the Discord guild.",
+                "type": "string"
+              },
+              "request_id": {
+                "description": "The ID of the request, from get_requests.",
+                "type": "string"
+              },
+              "confirm": {
+                "description": "True after the user accepts the close.",
+                "type": "boolean",
+                "default": false
+              }
+            },
+            "required": [
+              "guild_id",
+              "request_id"
             ]
           }
         },
@@ -1030,6 +1061,19 @@
       "question": "Which requests did I fulfil queues of this war?",
       "tools": [
         "custos_get_requests"
+      ]
+    },
+    {
+      "question": "Track the Flatbed Truck queues at the MPF without a limit.",
+      "tools": [
+        "custos_set_request"
+      ]
+    },
+    {
+      "question": "Close the open request for rifles, we have enough.",
+      "tools": [
+        "custos_get_requests",
+        "custos_close_request"
       ]
     }
   ]

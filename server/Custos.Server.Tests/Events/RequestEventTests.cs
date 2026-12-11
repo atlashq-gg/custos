@@ -143,6 +143,40 @@ public sealed class RequestEventTests
         );
     }
 
+    [Test]
+    public void The_texts_of_an_indefinite_request_have_no_goal()
+    {
+        var events = new RequestEvents(null!, GameCatalog.Empty, null!, null!);
+        var request = new RequestRecord(
+            Guid.NewGuid(),
+            142,
+            "Vehicles",
+            "TruckC",
+            null,
+            3,
+            1,
+            RequestState.Open,
+            DateTimeOffset.UtcNow,
+            User,
+            null,
+            null,
+            []
+        );
+        var none = new Dictionary<ulong, string?>();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(
+                events.Text(new RequestOutcome(RequestChange.Created, request), User, none),
+                Is.EqualTo("Request TruckC: queues of 5 crates, no limit, rank 1")
+            );
+            Assert.That(
+                events.Text(new RequestOutcome(RequestChange.Counted, request), null, none),
+                Is.EqualTo("Request TruckC: 3 queues (+1)")
+            );
+        }
+    }
+
     /// <summary>The server with the broker, after an upload that records the war.</summary>
     private async Task<CustosFactory> StartAsync()
     {

@@ -25,7 +25,7 @@ public sealed record RequestRecord(
     int War,
     string Category,
     string CodeName,
-    int Queues,
+    int? Queues,
     int Done,
     int? Rank,
     RequestState State,
@@ -38,6 +38,13 @@ public sealed record RequestRecord(
 {
     /// <summary>The crates of one full queue of the item.</summary>
     public int QueueCrates => ProductionRequests.QueueCrates(Category);
+
+    /// <summary>The done queues and the goal, for example <c>2/3 queues</c>, or <c>2 queues</c>
+    /// without a goal.</summary>
+    public string Progress =>
+        Queues is { } goal
+            ? FormattableString.Invariant($"{Done}/{goal} queues")
+            : FormattableString.Invariant($"{Done} {(Done == 1 ? "queue" : "queues")}");
 }
 
 /// <summary>What a change of a request did, for the events.</summary>
@@ -61,10 +68,12 @@ public sealed record RequestOutcome(
 
 /// <summary>
 /// The production requests of a guild (issue #290). A request is a goal of full queues of one
-/// item of the Mass Production Factory, in the current war. A full batch of the item from a
-/// first sighting after the creation counts as one queue. A request closes when its queues are
-/// done, or when a member cancels it. The server keeps the batches that counted, with their
-/// member, and writes an audit line to the log for each change of a member.
+/// item of the Mass Production Factory in the current war, or an indefinite request without a
+/// goal. A full batch of the item from a first sighting after the creation counts as one queue.
+/// A request closes when its queues are done, or when a member closes or cancels it. The server
+/// keeps the batches that counted, with their member, and writes an audit line to the log for
+/// each change of a member. After the commit of a change of a member, it publishes the events
+/// of the change (<see cref="IRequestEvents"/>).
 /// </summary>
 public sealed partial class ProductionRequests(
     CustosDbContext db,
@@ -75,9 +84,6 @@ public sealed partial class ProductionRequests(
     IRequestEvents? events = null
 )
 {
-    /// <summary>The most queues of one request.</summary>
-    public const int MaxQueues = 100;
-
     private const string OpenState = "open";
 
     /// <summary>The open requests of the guild of an upload in its war, by code name, after the
@@ -197,19 +203,20 @@ public sealed partial class ProductionRequests(
     }
 
     /// <summary>Creates a request for the item in the current war, or changes the open request of
-    /// the item: its queues and its rank (<c>null</c> removes the rank). A goal at or below the
-    /// done queues fulfils the request.</summary>
+    /// the item: its goal and its rank. A goal of <c>null</c> makes the request indefinite: it
+    /// counts the queues, and only a member closes it. A rank of <c>null</c> removes the rank. A
+    /// goal at or below the done queues fulfils the request.</summary>
     public async Task<TargetResult<RequestOutcome>> SetAsync(
         long guildId,
         string item,
-        int queues,
+        int? queues,
         int? rank,
         TargetActor actor,
         CancellationToken cancellationToken
     )
     {
-        if (queues is < 1 or > MaxQueues)
-            return TargetResult<RequestOutcome>.Refused($"A request has 1 to {MaxQueues} queues.");
+        if (queues < 1)
+            return TargetResult<RequestOutcome>.Refused("A request has 1 or more queues.");
         if (rank < 1)
             return TargetResult<RequestOutcome>.Refused("The rank must be 1 or more.");
         if (Resolve(item, out var refusal) is not { } found)
@@ -257,6 +264,7 @@ public sealed partial class ProductionRequests(
             row.Rank = rank;
             row.UpdatedAt = now;
             row.UpdatedBy = userId;
+            // A goal at or below the done queues fulfils the request. Without a goal, it stays.
             if (row.Done >= queues)
             {
                 change = RequestChange.Fulfilled;
@@ -276,10 +284,27 @@ public sealed partial class ProductionRequests(
         );
     }
 
-    /// <summary>Cancels an open request of the guild.</summary>
-    public async Task<TargetResult<RequestOutcome>> CancelAsync(
+    /// <summary>Cancels an open request of the guild. The queues that counted stay.</summary>
+    public Task<TargetResult<RequestOutcome>> CancelAsync(
         long guildId,
         Guid requestId,
+        TargetActor actor,
+        CancellationToken cancellationToken
+    ) => EndAsync(guildId, requestId, RequestState.Cancelled, actor, cancellationToken);
+
+    /// <summary>Closes an open request of the guild as fulfilled: its goal becomes the done
+    /// queues. The server refuses a request without done queues: cancel it instead.</summary>
+    public Task<TargetResult<RequestOutcome>> CloseAsync(
+        long guildId,
+        Guid requestId,
+        TargetActor actor,
+        CancellationToken cancellationToken
+    ) => EndAsync(guildId, requestId, RequestState.Fulfilled, actor, cancellationToken);
+
+    private async Task<TargetResult<RequestOutcome>> EndAsync(
+        long guildId,
+        Guid requestId,
+        RequestState state,
         TargetActor actor,
         CancellationToken cancellationToken
     )
@@ -293,17 +318,27 @@ public sealed partial class ProductionRequests(
             return TargetResult<RequestOutcome>.Refused("The guild has no request with this ID.");
         if (row.State != OpenState)
             return TargetResult<RequestOutcome>.Refused($"The request is {row.State}.");
+        if (state == RequestState.Fulfilled && row.Done == 0)
+        {
+            return TargetResult<RequestOutcome>.Refused(
+                "The request has no done queues. Cancel it instead."
+            );
+        }
 
         var now = time.GetUtcNow();
         row.UpdatedAt = now;
         row.UpdatedBy = (long)actor.UserId;
-        Close(row, RequestState.Cancelled, now, (long)actor.UserId);
+        if (state == RequestState.Fulfilled)
+            row.Queues = row.Done;
+        Close(row, state, now, (long)actor.UserId);
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
-        LogChanged(logger, requestId, guildId, "cancelled", actor.UserId, actor.Origin);
+        var change =
+            state == RequestState.Fulfilled ? RequestChange.Fulfilled : RequestChange.Cancelled;
+        LogChanged(logger, requestId, guildId, Name(change), actor.UserId, actor.Origin);
         return await PublishAsync(
             guildId,
-            new RequestOutcome(RequestChange.Cancelled, await RecordAsync(row, cancellationToken)),
+            new RequestOutcome(change, await RecordAsync(row, cancellationToken)),
             actor,
             now,
             cancellationToken
@@ -363,6 +398,7 @@ public sealed partial class ProductionRequests(
         db.ProductionRequestBatches.Add(counted);
         row.Done++;
         var change = RequestChange.Counted;
+        // An indefinite request (no goal) stays open.
         if (row.Done >= row.Queues)
         {
             change = RequestChange.Fulfilled;

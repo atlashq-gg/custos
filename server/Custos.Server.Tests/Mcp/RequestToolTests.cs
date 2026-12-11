@@ -177,6 +177,34 @@ public sealed class RequestToolTests
         }
     }
 
+    [Test]
+    public async Task An_indefinite_request_counts_until_close_with_confirm()
+    {
+        var set = Json(await CallAsync(Officer, "set_request", new() { ["item"] = "RifleC" }));
+        await UploadAsync(
+            FactoryBatches(DateTimeOffset.UtcNow.AddMinutes(1), (0, 3600, Crates(Rifle, 9)))
+        );
+        var arguments = new Dictionary<string, object?>
+        {
+            ["request_id"] = set.GetProperty("request_id").GetString(),
+        };
+
+        var refused = await CallAsync(Officer, "close_request", arguments);
+        arguments["confirm"] = true;
+        var closed = Json(await CallAsync(Officer, "close_request", arguments));
+
+        using (Assert.EnterMultipleScope())
+        {
+            // A null member is absent: an indefinite request has no queues.
+            Assert.That(set.TryGetProperty("queues", out _), Is.False);
+            Assert.That(Text(refused), Does.Contain("needs confirm"));
+            Assert.That(closed.GetProperty("change").GetString(), Is.EqualTo("fulfilled"));
+            Assert.That(closed.GetProperty("state").GetString(), Is.EqualTo("fulfilled"));
+            Assert.That(closed.GetProperty("queues").GetInt32(), Is.EqualTo(1));
+            Assert.That(closed.GetProperty("done").GetInt32(), Is.EqualTo(1));
+        }
+    }
+
     [TestCase("get_requests", "state", "closed", "state must be open")]
     [TestCase("get_requests", "member", "Alpha", "member must be a Discord user ID")]
     [TestCase("set_request", "item", "Rifle", "matches more than one item")]

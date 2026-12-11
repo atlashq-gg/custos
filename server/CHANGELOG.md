@@ -10,10 +10,10 @@ The production requests: a guild sets goals of full queues of one item of the Ma
 
 ### Changes
 
-- Factories: production requests. A guild sets a goal of full queues of one item of the Mass Production Factory, and the full batches of the members count toward it. The Server keeps who fulfilled each request ([Production requests](README.md#production-requests), [#290](https://github.com/atlashq-gg/custos/issues/290)).
+- Factories: production requests. A guild sets a goal of full queues of one item of the Mass Production Factory, and the full batches of the members count toward it. A request without a goal is indefinite: it counts the queues until a member closes it. A member can close any open request at its done queues. The Server keeps who fulfilled each request ([Production requests](README.md#production-requests), [#290](https://github.com/atlashq-gg/custos/issues/290)).
 - Factories: the events `request.created` (kind `alert`), `request.progress`, `request.fulfilled`, and `request.cancelled` of the production requests, with the contributors ([Requests](README.md#requests), [#290](https://github.com/atlashq-gg/custos/issues/290)).
-- Factories: the MCP tools `get_requests`, `set_request`, and `cancel_request`. The card says that Custos keeps the production requests, and no longer that it does not hold requests ([MCP endpoint](README.md#mcp-endpoint), [#290](https://github.com/atlashq-gg/custos/issues/290)).
-- Factories: the commands `/custos requests view`, `/custos requests set`, and `/custos requests cancel` ([Request commands](README.md#request-commands), [#290](https://github.com/atlashq-gg/custos/issues/290)).
+- Factories: the MCP tools `get_requests`, `set_request`, `close_request`, and `cancel_request`. The card says that Custos keeps the production requests, and no longer that it does not hold requests ([MCP endpoint](README.md#mcp-endpoint), [#290](https://github.com/atlashq-gg/custos/issues/290)).
+- Factories: the commands `/custos requests view`, `/custos requests set`, `/custos requests close`, and `/custos requests cancel` ([Request commands](README.md#request-commands), [#290](https://github.com/atlashq-gg/custos/issues/290)).
 - Dependencies: Microsoft.Bcl.Cryptography 10.0.16 (the fix of [GHSA-jhxf-6qff-p2jg](https://github.com/advisories/GHSA-jhxf-6qff-p2jg)), NetCord 1.0.0-beta.32, and ModelContextProtocol.AspNetCore 2.4.1 ([#315](https://github.com/atlashq-gg/custos/pull/315)).
 
 ## 0.5.1

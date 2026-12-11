@@ -37,7 +37,7 @@ public sealed class CommandDefinitionTests
             );
             Assert.That(
                 requests.Options!.Select(o => o.Name),
-                Is.EquivalentTo(new[] { "view", "set", "cancel" })
+                Is.EquivalentTo(new[] { "view", "set", "close", "cancel" })
             );
             Assert.That(
                 requests

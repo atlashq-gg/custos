@@ -208,10 +208,11 @@ A file is a JSON array of entries, as `view` attaches it. `crated` is `false` wh
 
 A guild sets goals for the Mass Production Factory: a number of full queues of one item. The batches of the members count toward the goal, and the server keeps who fulfilled each request. Issue #290 holds the design.
 
-- A request names one item of the Mass Production Factory, a number of full queues from 1 to 100, and an optional priority rank (1 first). It is for the current war. A guild has one open request for each item: a new request of the item changes the queues and the rank of the open request.
+- A request names one item of the Mass Production Factory, a goal of 1 or more full queues, and an optional priority rank (1 first). It is for the current war. A guild has one open request for each item: a new request of the item changes the goal and the rank of the open request.
+- A request without a goal is indefinite. It counts the queues of the item, and only a member closes it. A change can add or remove the goal of an open request.
 - A full queue is 9 crates of the item, or 5 crates for `Vehicles` and `Structures`. Only a batch of a Mass Production Factory with the crates of a full queue of the one item counts, as one queue ([Factories](#factories)). A smaller batch, a batch with more than one item, and a batch of a Factory count 0.
 - A batch counts at its first sighting, when the first sighting is after the creation of the request. A request counts the batches of the uploads of its guild only.
-- The last queue fulfils the request. A goal at or below the done queues also fulfils it. A member can cancel an open request. A closed request does not count more batches.
+- The last queue fulfils a request with a goal. A goal at or below the done queues also fulfils it. A member can close an open request: its goal becomes the done queues, and it is fulfilled. A request without done queues cannot close: a member cancels it. A closed or cancelled request does not count more batches.
 - The server keeps each batch that counted, with the Discord user of its upload. Thus a request gives its contributors: the members and their queues. A batch from an upload without a Discord user counts, without a member.
 - The item is a code name of the Mass Production Factory, a display name, or a part of one, as for the search tools. The server refuses an item that matches no item of the Mass Production Factory, or more than one.
 - A change needs the access `targets` ([Guild settings](#guild-settings)). The server writes one audit line to the log for each change.
@@ -224,7 +225,8 @@ The commands act on the requests of the current war. The option `item` has autoc
 | Command | Access | Content |
 |---|---|---|
 | `/custos requests view` | `read` | Shows the requests, each with its progress, rank, state, and contributors. The option `state` is `Open` (default), `Fulfilled`, `Cancelled`, or `All`. The option `member` shows only the requests that the member fulfilled queues of. |
-| `/custos requests set` | `targets` | Creates a request of an item with the options `queues` and `rank`, or changes the open request of the item. Without `rank`, the request has no rank. |
+| `/custos requests set` | `targets` | Creates a request of an item with the options `queues` and `rank`, or changes the open request of the item. Without `queues`, the request has no goal (indefinite). Without `rank`, it has no rank. |
+| `/custos requests close` | `targets` | Closes an open request as fulfilled: its goal becomes the done queues. |
 | `/custos requests cancel` | `targets` | Cancels an open request. The queues that counted stay. |
 
 ## Leaderboard
@@ -293,6 +295,7 @@ The leaderboard ranks the members of a guild by their points, as an incentive to
 | `get_production` | read | `read` | The crates of the factory batches of the members in the current war, by item, category, or member ([Factories](#factories)). |
 | `get_requests` | read | `read` | The production requests of the current war, with the members who fulfilled them ([Production requests](#production-requests)). |
 | `set_request` | write | `targets` | Creates a request, or changes the queues and the rank of the open request of the item. |
+| `close_request` | write | `targets` | Closes an open request as fulfilled at its done queues. |
 | `cancel_request` | write | `targets` | Cancels an open request. |
 
 The search tools take the argument `guild_id`, and the filters `items`, `stockpiles`, `structures`, and `structure_categories`.
@@ -307,7 +310,7 @@ The search tools take the argument `guild_id`, and the filters `items`, `stockpi
 - `set_structure_label` changes only a record of the guild of `guild_id`. It applies the rules of a user label ([Structure labels](#structure-labels)). Its audit line names MCP as the origin. A token with only the read scope lists it, but cannot call it.
 - The target tools apply the rules of [Stockpile targets](#stockpile-targets). An entry has `code_name`, `crated`, `minimum`, and `priority`. `mode` is `merge` by default. The mode `replace` and `delete_target_template` remove entries, so they need `confirm` true. Optio sets it after the user accepts the change.
 - A target tool accepts a stockpile that the guild can read: its own, or one of a guild that shares with it. Another stockpile gets the `not-visible` answer. `list_target_history` gives 20 changes by default and 100 at most, and each change names the Discord user with `user_id` and `user_name`. A template in a result has `updated_by` and `updated_by_name`.
-- The request tools apply the rules of [Production requests](#production-requests), for the guild of `guild_id` only. `get_requests` takes `state`: `open` (default), `fulfilled`, `cancelled`, or `all`, and `member`: a Discord user ID, for the requests that the member fulfilled queues of. A request has `request_id`, `item`, `category`, `queues`, `queue_crates` (the crates of one full queue), `done`, `rank`, `state`, `created_at`, `created_by`, `created_by_name`, `closed_at`, `closed_by`, `closed_by_name`, and `contributors` (each with `user_id`, `user_name`, and `queues`). `set_request` takes `item`, `queues`, and `rank`, and `cancel_request` takes `request_id` and `confirm`. Their result is the request, with `change`: `created`, `updated`, `fulfilled`, or `cancelled`.
+- The request tools apply the rules of [Production requests](#production-requests), for the guild of `guild_id` only. `get_requests` takes `state`: `open` (default), `fulfilled`, `cancelled`, or `all`, and `member`: a Discord user ID, for the requests that the member fulfilled queues of. A request has `request_id`, `item`, `category`, `queues`, `queue_crates` (the crates of one full queue), `done`, `rank`, `state`, `created_at`, `created_by`, `created_by_name`, `closed_at`, `closed_by`, `closed_by_name`, and `contributors` (each with `user_id`, `user_name`, and `queues`). An indefinite request has no `queues`. `set_request` takes `item`, `queues` (absent: no goal), and `rank`. `close_request` and `cancel_request` take `request_id` and `confirm`. Their result is the request, with `change`: `created`, `updated`, `fulfilled`, or `cancelled`.
 - A name of a user is the nickname in the guild, else the global name, else the user name. The server gets it from Discord with Get Guild Member when a tool runs, and keeps it 10 minutes in memory. The database keeps no names. The name is null when the user is not a member, or when Discord does not answer (#184).
 - `get_leaderboard` takes `period`: `war` (default), `week`, or `all`, `board`: `uploads` (default) or `production`, and `category`: a production category, only with `production`, without regard to case. The result also has `board` and `category`. It gives `items` (the top 10), `you` (the row of the caller when it is not in the top 10), `total` (the members with points), and `war` (null for `all`). A row has `rank`, `user_id` (a Discord user ID), `user_name`, `points`, and `total_points`. A guild with the board off gets a refusal.
 - `get_production` reads the factory batches of the guild of `guild_id` in the current war, not the records of the guilds that share with it. It takes `items` (as the search tools), `categories` (production categories, without regard to case), `stage`: `finished` (default, the estimate of the end in the period and not after now) or `started` (the first sighting in the period), `from` and `to` (ISO 8601 times; the default is the start of the war and now, and a later `to` is now), and `group_by`: `item` (default), `category`, or `member`. A row has `crates` and `batches` (a batch is the items of one player in one category at one factory with one first sighting), and its key: `category` and `item` (or `item_index` when the factory version does not know the item), `category`, or `user_id` and `user_name` (no `user_id` for uploads without a Discord user). The result also has `war`, `stage`, `group_by`, `from`, `to`, `categories`, `matched_items`, and the totals `crates` and `batches`.
@@ -448,18 +451,18 @@ The [production requests](#production-requests) give four event types. An event 
 
 - `request.created` when a member creates a request.
 - `request.progress` when a full queue of an upload counts, and the request is not done.
-- `request.fulfilled` when the last queue counts, or when a member sets a goal at or below the done queues.
+- `request.fulfilled` when the last queue counts, when a member sets a goal at or below the done queues, or when a member closes the request.
 - `request.cancelled` when a member cancels a request.
 
 | Member | Content |
 |---|---|
-| `message.text` | The item and the state, for example `Request Rifle: 3 queues of 9 crates, rank 1`, `Request Rifle: 2/3 queues (+1 Alpha)`, `Request Rifle: done, 3/3 queues (Alpha 2, Bravo 1)`, or `Request Rifle: cancelled at 1/3 queues`. The text of `request.fulfilled` names at most 5 contributors, with `unknown` for a member without a name, then `+N more`. |
+| `message.text` | The item and the state, for example `Request Rifle: 3 queues of 9 crates, rank 1`, `Request Rifle: queues of 9 crates, no limit`, `Request Rifle: 2/3 queues (+1 Alpha)`, `Request Rifle: 2 queues (+1 Alpha)` without a goal, `Request Rifle: done, 3/3 queues (Alpha 2, Bravo 1)`, or `Request Rifle: cancelled at 1/3 queues`. The text of `request.fulfilled` names at most 5 contributors, with `unknown` for a member without a name, then `+N more`. |
 | `message.reference` | `request:<request ID>`, for the four types. Thus each event of a request replaces its message in Custos. |
 | `message.kind` | `alert` for `request.created`, and `event` for the other types. |
 | `guild_id` | The guild of the request. |
 | `war` | The war number. |
 | `request_id`, `category`, `code_name`, `name` | The request and its item. |
-| `queues`, `done`, `rank`, `state` | The goal, the full queues that counted, the priority rank or `null`, and `open`, `fulfilled`, or `cancelled`. |
+| `queues`, `done`, `rank`, `state` | The goal (`null` without a goal), the full queues that counted, the priority rank or `null`, and `open`, `fulfilled`, or `cancelled`. |
 | `user_id` | The member of the change, or of the counted queue. `null` for an upload without a Discord user. |
 | `contributors` | Each member with full queues that counted: `user_id` (`null` without a Discord user) and `queues`, most queues first. |
 
