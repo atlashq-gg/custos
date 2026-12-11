@@ -359,8 +359,9 @@ internal sealed class QueryHarness(
     /// <summary>
     /// The opening of a query after its question: the calls of <see cref="CurrentTime"/> and of
     /// <see cref="CurrentUser"/> with their results, so that the model knows the time and the
-    /// user with no request (#141, #337). The calls have no status and do not count in the budget
-    /// of tool calls. A hidden tool has no call, and with both hidden, nothing.
+    /// user with no request (#141, #337). The calls run at the same time. They have no status and
+    /// do not count in the budget of tool calls. A hidden tool has no call, and with both hidden,
+    /// nothing.
     /// </summary>
     internal static async Task<ModelMessage[]> OpeningAsync(
         IToolSession session,
@@ -378,9 +379,9 @@ internal sealed class QueryHarness(
         ];
         if (calls.Length == 0)
             return [];
-        List<ToolResult> results = [];
-        foreach (var call in calls)
-            results.Add(await session.CallAsync(call, cancellationToken));
+        var results = await Task.WhenAll(
+            calls.Select(c => session.CallAsync(c, cancellationToken))
+        );
         return Opening(calls, results);
     }
 

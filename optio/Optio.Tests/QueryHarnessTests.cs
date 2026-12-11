@@ -100,6 +100,50 @@ public sealed class QueryHarnessTests
     }
 
     [Test]
+    public async Task Opening_calls_run_at_the_same_time()
+    {
+        var session = new GateSession();
+
+        // In turn, the call of the time waits for the call of the user, and never ends.
+        var opening = await QueryHarness
+            .OpeningAsync(session, "query-0001", default)
+            .WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.That(
+            ((ToolResultsMessage)opening[1]).Results.Select(r => r.Content),
+            Is.EqualTo(new[] { "optio_current_time", "optio_current_user" })
+        );
+    }
+
+    /// <summary>A session whose call of the time ends only after the call of the user
+    /// starts.</summary>
+    private sealed class GateSession : IToolSession
+    {
+        private readonly TaskCompletionSource _user = new(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
+
+        public IReadOnlyList<ServiceCard> Services => [];
+
+        public IReadOnlyList<ModelTool> Tools { get; } =
+        [new(CurrentTime.ModelName, "", "", default), new(CurrentUser.ModelName, "", "", default)];
+
+        public async Task<ToolResult> CallAsync(ToolCall call, CancellationToken cancellationToken)
+        {
+            if (call.Name == CurrentUser.ModelName)
+                _user.SetResult();
+            else
+                await _user.Task;
+            return new ToolResult(call.Id, call.Name, false);
+        }
+
+        public Task<WriteCall?> AsWriteAsync(ToolCall call, CancellationToken cancellationToken) =>
+            Task.FromResult<WriteCall?>(null);
+
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    }
+
+    [Test]
     public void Opening_call_of_a_scheduled_query_has_an_ID_that_the_model_API_accepts()
     {
         var reference = ScheduledQuery.Reference("naxm38nu", DateTimeOffset.UtcNow);
