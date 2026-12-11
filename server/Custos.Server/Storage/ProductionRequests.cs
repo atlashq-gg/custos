@@ -33,7 +33,8 @@ public sealed record RequestRecord(
     ulong CreatedBy,
     DateTimeOffset? ClosedAt,
     ulong? ClosedBy,
-    IReadOnlyList<RequestContributor> Contributors
+    IReadOnlyList<RequestContributor> Contributors,
+    bool Indefinite = false
 )
 {
     /// <summary>The crates of one full queue of the item.</summary>
@@ -248,6 +249,7 @@ public sealed partial class ProductionRequests(
                 Category = found.Category,
                 CodeName = found.CodeName,
                 Queues = queues,
+                Indefinite = queues is null,
                 Rank = rank,
                 State = OpenState,
                 CreatedAt = now,
@@ -261,6 +263,7 @@ public sealed partial class ProductionRequests(
         {
             change = RequestChange.Updated;
             row.Queues = queues;
+            row.Indefinite = queues is null;
             row.Rank = rank;
             row.UpdatedAt = now;
             row.UpdatedBy = userId;
@@ -532,7 +535,8 @@ public sealed partial class ProductionRequests(
             (ulong)row.CreatedBy,
             row.ClosedAt,
             Ulong(row.ClosedBy),
-            contributors
+            contributors,
+            row.Indefinite
         );
 
     private static ulong? Ulong(long? id) => id is { } value ? (ulong)value : null;

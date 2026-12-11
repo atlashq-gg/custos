@@ -21,6 +21,7 @@ namespace Custos.Server.Storage.Migrations
                     category = table.Column<string>(type: "text", nullable: false),
                     code_name = table.Column<string>(type: "text", nullable: false),
                     queues = table.Column<int>(type: "integer", nullable: true),
+                    indefinite = table.Column<bool>(type: "boolean", nullable: false),
                     done = table.Column<int>(type: "integer", nullable: false),
                     rank = table.Column<int>(type: "integer", nullable: true),
                     state = table.Column<string>(type: "text", nullable: false),
