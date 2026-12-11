@@ -2,7 +2,7 @@
 
 ## 0.6.0
 
-The production requests: a guild sets goals of full queues of one item of the Mass Production Factory, and the full batches of the members count toward them. The Server keeps who fulfilled each request, and gives the requests through events, MCP tools, and Discord commands.
+The production requests: a guild sets goals of full queues of one item of the Mass Production Factory, or indefinite requests without a goal, and the full batches of the members count toward them. The Server keeps who fulfilled each request, and gives the requests through events, MCP tools, Discord commands, a leaderboard, and metrics.
 
 ### Upgrade
 
