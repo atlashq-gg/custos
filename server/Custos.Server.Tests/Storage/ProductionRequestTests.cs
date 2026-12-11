@@ -68,7 +68,7 @@ public sealed class ProductionRequestTests
     [TestCase("Rifle", 1, null, "matches more than one item")]
     [TestCase("Nothing", 1, null, "No item of the Mass Production Factory matches")]
     [TestCase("Bandages", 1, null, "No item of the Mass Production Factory matches")]
-    [TestCase("RifleC", 0, null, "A request has 1 or more queues.")]
+    [TestCase("RifleC", 0, null, "An MPF order has 1 or more queues.")]
     [TestCase("RifleC", 1, 0, "The rank must be 1 or more.")]
     public async Task Set_refuses_an_unknown_item_and_values_out_of_range(
         string item,
@@ -215,8 +215,8 @@ public sealed class ProductionRequestTests
         {
             Assert.That(cancelled.Value!.Change, Is.EqualTo(RequestChange.Cancelled));
             Assert.That(cancelled.Value.Request.ClosedBy, Is.EqualTo(Alpha));
-            Assert.That(again.Refusal, Is.EqualTo("The request is cancelled."));
-            Assert.That(unknown.Refusal, Is.EqualTo("The guild has no request with this ID."));
+            Assert.That(again.Refusal, Is.EqualTo("The MPF order is cancelled."));
+            Assert.That(unknown.Refusal, Is.EqualTo("The guild has no MPF order with this ID."));
             Assert.That((await FindAsync(request.RequestId)).Done, Is.Zero);
         }
     }
@@ -277,7 +277,7 @@ public sealed class ProductionRequestTests
         {
             Assert.That(
                 refused.Refusal,
-                Is.EqualTo("The request has no done queues. Cancel it instead.")
+                Is.EqualTo("The MPF order has no done queues. Cancel it instead.")
             );
             Assert.That((await FindAsync(empty.RequestId)).State, Is.EqualTo(RequestState.Open));
             Assert.That(closed.Value!.Request.Progress, Is.EqualTo("1/1 queues"));
@@ -327,6 +327,23 @@ public sealed class ProductionRequestTests
             );
             Assert.That(vehicles.Rows.Select(r => r.Points), Is.EqualTo(new[] { 5L, 5L }));
         }
+    }
+
+    [Test]
+    public async Task Unranked_requests_share_the_place_after_the_ranked_requests()
+    {
+        // The test catalog names TruckC "Test Truck" and has no name for GrenadeC.
+        await SetAsync("TruckC", 1, null);
+        await SetAsync("RifleC", 1, 2);
+        await SetAsync("GrenadeC", 1, null);
+        await SetAsync("FlatbedTruck", 1, 1);
+
+        var open = await RequestsAsync(r => r.ListAsync(Guild, RequestState.Open, null, default));
+
+        Assert.That(
+            open!.Select(r => r.CodeName),
+            Is.EqualTo(new[] { "FlatbedTruck", "RifleC", "GrenadeC", "TruckC" })
+        );
     }
 
     [Test]

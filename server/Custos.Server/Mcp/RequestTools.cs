@@ -63,14 +63,15 @@ public sealed class RequestTools(
     )]
     [McpGuard(McpScope.Read, GuildAccess.Read)]
     [Description(
-        "The production requests of the guild in the current war: goals of full queues of one "
-            + "item of the mass production factory (mpf). A full queue is 9 crates, or 5 crates of "
-            + "vehicles and structures. An indefinite request has no goal (no queues): it counts "
-            + "the queues until a member closes it. Each request has the item, the goal, the done "
-            + "queues, the priority rank, the state, who created and closed it, and the "
-            + "contributors: the members who fulfilled its queues, with the Discord user ID and "
-            + "the name. The open requests come first by rank. state: open (default), fulfilled, "
-            + "cancelled, or all. member: only the requests that the member fulfilled queues of."
+        "The production requests (MPF orders) of the guild in the current war: goals of full "
+            + "queues of one item of the mass production factory (mpf). A full queue is 9 crates, "
+            + "or 5 crates of vehicles and structures. An indefinite request has no goal (no "
+            + "queues): it counts the queues until a member closes it. Each request has the item, "
+            + "the goal, the done queues, the priority rank, the state, who created and closed it, "
+            + "and the contributors: the members who fulfilled its queues, with the Discord user "
+            + "ID and the name. The open requests come first by rank, then the requests without a "
+            + "rank. state: open (default), fulfilled, cancelled, or all. member: only the "
+            + "requests that the member fulfilled queues of."
     )]
     public Task<CallToolResult> GetRequests(
         [Description("The ID of the Discord guild.")] string guild_id,
@@ -176,7 +177,7 @@ public sealed class RequestTools(
     ) => RunAsync(tool, async () =>
         {
             if (!Guid.TryParse(requestId, out var id))
-                throw new McpException(NoRequest);
+                throw new McpException(ProductionRequests.NoRequest);
             if (!confirm)
                 throw new McpException("This needs confirm true after the user accepts it.");
             var outcome = Value(await end(Guild, id, Actor, cancellationToken));
@@ -253,6 +254,4 @@ public sealed class RequestTools(
         where T : class => result.Value ?? throw new McpException(result.Refusal!);
 
     private static string Id(ulong id) => id.ToString(CultureInfo.InvariantCulture);
-
-    private const string NoRequest = "The guild has no request with this ID.";
 }

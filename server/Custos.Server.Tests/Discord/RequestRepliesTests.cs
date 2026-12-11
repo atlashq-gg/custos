@@ -32,14 +32,20 @@ public sealed class RequestRepliesTests
 
         Assert.That(
             RequestReplies.View(title, [], Catalog),
-            Is.EqualTo("The fulfilled production requests of the current war.\nNo requests.")
+            Is.EqualTo("The fulfilled MPF orders of the current war.\nNo MPF orders.")
         );
     }
 
-    [TestCase(RequestChange.Created, "The server created the request Rifle: 3 queues of 9 crates.")]
-    [TestCase(RequestChange.Updated, "The server changed the request Rifle: 1/3 queues, no rank.")]
-    [TestCase(RequestChange.Fulfilled, "The request Rifle is fulfilled: 1/3 queues.")]
-    [TestCase(RequestChange.Cancelled, "The server cancelled the request Rifle at 1/3 queues.")]
+    [TestCase(
+        RequestChange.Created,
+        "The server created the MPF order Rifle: 3 queues of 9 crates."
+    )]
+    [TestCase(
+        RequestChange.Updated,
+        "The server changed the MPF order Rifle: 1/3 queues, no rank."
+    )]
+    [TestCase(RequestChange.Fulfilled, "The MPF order Rifle is fulfilled: 1/3 queues.")]
+    [TestCase(RequestChange.Cancelled, "The server cancelled the MPF order Rifle at 1/3 queues.")]
     public void Each_change_has_its_reply(RequestChange change, string text)
     {
         var done = change == RequestChange.Created ? 0 : 1;
@@ -61,7 +67,7 @@ public sealed class RequestRepliesTests
             );
             Assert.That(
                 RequestReplies.Changed(new(RequestChange.Created, request), Catalog),
-                Is.EqualTo("The server created the request Rifle: queues of 9 crates, no limit.")
+                Is.EqualTo("The server created the MPF order Rifle: queues of 9 crates, no limit.")
             );
         }
     }
