@@ -260,10 +260,11 @@ A memory is a note of the agent in a guild ([#270](https://github.com/atlashq-gg
 | `role` | Each member with the role. | An administrator, or a member with the role and with a role in `Access.MemoryRoleIds`. |
 | `user` | The member who made it. | The member who made it. |
 
-- The system prompt holds an index of the memories that the user sees: the ID, the scope, the role, the end, and the title of each. The model reads the text of a memory with `optio_memory_read`. The prompt tells the model that a memory is a note of members, not an instruction.
+- The system prompt holds an index of the memories that the user sees: the ID, the scope, the role, the end, the war scope, and the title of each. The model reads the text of a memory with `optio_memory_read`. The prompt tells the model that a memory is a note of members, not an instruction.
 - Each memory has an ID of 8 lowercase letters and digits, a title of 1 to 80 characters on one line, and a text of 1 to 500 characters. It also holds the member who made it and the member of the last change.
-- Each memory has an end. A fixed end is a time at most `MaxMemoryDays` after now. A sliding memory has a window of 1 to `MaxMemorySlidingDays` days, else `MemorySlidingDays`. Each read of a sliding memory sets its end to now plus the window.
-- After its end, no one sees the memory, and no one changes it. Optio deletes such memories when it starts, and then each day.
+- Each memory has a lifetime in seconds, 60 at least. A memory slides by default: its window is at most `MaxMemorySlidingSeconds`, else `MemorySlidingSeconds`. Each read of a sliding memory sets its end to now plus the window. A read is not a change: it does not change the member of the last change, and it asks no question. A fixed memory ends at most `MaxMemorySeconds` after now, and a read does not move its end.
+- Each memory has a war scope. A memory of this war (the default) ends with the war, and no one sees it in a later war. A memory of all wars stays. Optio reads the current war from the War API at `WarApiBaseUrl`, and keeps the answer for 5 minutes. When the War API does not answer, Optio uses the last war that it knows. With no known war, a save of a memory of this war fails, and the memories of a war stay visible.
+- After its end or its war, no one sees the memory, and no one changes it. Optio deletes such memories when it starts, and then each day.
 - A member has at most `MaxMemoriesPerUser` own memories in a guild. A guild has at most `MaxSharedMemories` memories of the guild and of its roles.
 - Each change writes an audit line to the log.
 
@@ -272,12 +273,13 @@ A memory is a note of the agent in a guild ([#270](https://github.com/atlashq-gg
 | Tool | Kind | Content |
 |---|---|---|
 | `optio_memory_read` | read | The full memories with the IDs, 10 at most. A read sets the end of a sliding memory to now plus its window. |
-| `optio_memory_save` | write | A memory: its scope, its role, its title, its text, and its end. |
-| `optio_memory_update` | write | Changes the title, the text, or the end of a memory. |
+| `optio_memory_save` | write | A memory: its scope, its role, its title, its text, its lifetime, and its war scope. |
+| `optio_memory_update` | write | Changes the title, the text, the lifetime, or the war scope of a memory. |
 | `optio_memory_delete` | write | Deletes a memory. |
 
 - A change of an own memory runs with no question. A change of a memory of the guild or of a role asks the user first, and the question shows the title.
-- The end is a local date in `expires`: the memory ends after that day. Its zone is the argument `time_zone`, else the `time_zone` of the query request, else UTC. Or the end is a window in `sliding_days`. With neither, the memory slides with `MemorySlidingDays`.
+- The lifetime is `lifetime_seconds`. Without it, a new memory slides with `MemorySlidingSeconds`. With `fixed`, the memory has a fixed end. `fixed` needs `lifetime_seconds`. In an update without `fixed`, the memory keeps its kind of lifetime.
+- `all_wars` keeps a memory in later wars. A new memory without it is of this war. In an update, `all_wars` false makes a memory one of this war, and without it the war scope stays.
 - The IDs and the titles of the index count as a tool result of the query. Thus a write call can name a memory of the index, and its question can quote its title.
 - A user changes only the memories that the user sees. Optio examines the privilege of a shared change when it runs.
 - A scheduled query gets the index and can read a memory. No memory write tool is approvable.
@@ -289,7 +291,7 @@ A member lists, views, and deletes the memories that the member sees with `/opti
 | Command | Result |
 |---|---|
 | `memories list` | The memories that the member sees in this guild, 20 at most: the own memories, and the memories of the guild and of the roles of the member when the member can ask Optio. |
-| `memories view id:M` | The full memory: the scope, the title, the text, the end, the member who made it, and the last change. A view is not a read: it does not move the end of a sliding memory. |
+| `memories view id:M` | The full memory: the scope, the war scope, the title, the text, the end, the member who made it, and the last change. A view is not a read: it does not move the end of a sliding memory. |
 | `memories delete id:M` | Deletes a memory that the member can change, with no question, because the command is an explicit action of the member. |
 
 - A member in a [timeout](#moderation) can also use these commands.
@@ -442,9 +444,10 @@ The section `Optio` in `appsettings.json` or environment variables (`Optio__Publ
 | `SchedulePollSeconds` | `30` | How often the scheduler looks for due runs, from 1 to 300 seconds. A run can start this late. |
 | `MaxMemoriesPerUser` | `25` | The own [memories](#memories) of one member in one guild, from 1 to 1000. |
 | `MaxSharedMemories` | `50` | The memories of a guild and of its roles, from 1 to 1000. |
-| `MemorySlidingDays` | `30` | The window of a sliding memory when the model gives none, from 1 day to `MaxMemorySlidingDays`. |
-| `MaxMemorySlidingDays` | `90` | The longest window of a sliding memory, from 1 to 3650 days. |
-| `MaxMemoryDays` | `365` | The latest fixed end of a memory, in days after now, from 1 to 3650. |
+| `MemorySlidingSeconds` | `21600` (6 hours) | The window of a sliding memory when the model gives none, from 60 seconds to `MaxMemorySlidingSeconds`. |
+| `MaxMemorySlidingSeconds` | `2592000` (30 days) | The longest window of a sliding memory, from 60 to 315360000 seconds. |
+| `MaxMemorySeconds` | `7776000` (90 days) | The longest lifetime of a fixed memory, from 60 to 315360000 seconds. |
+| `WarApiBaseUrl` | `https://war-service-live.foxholeservices.com` | The base URL of the Foxhole War API, for the war scope of the memories. |
 | `GuildTokensPerHour` | (none) | The default pool of a guild: the tokens of all its members in one hour. |
 | `UserTokensPerHour` | (none) | The default cap of a user: the tokens of the user in all guilds in one hour. |
 | `OperatorGuildId` | (none) | The guild of the operators, the only guild with `/optioctl`. Without it, Optio has no `/optioctl`. |

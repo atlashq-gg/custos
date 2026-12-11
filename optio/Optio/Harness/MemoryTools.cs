@@ -2,7 +2,6 @@ using System.Globalization;
 using System.Text.Json;
 using Optio.Discord;
 using Optio.Queries;
-using Optio.Schedules;
 using Optio.Storage;
 
 namespace Optio.Harness;
@@ -33,22 +32,21 @@ internal static class MemoryTools
     };
 
     private const string LifetimeText =
-        "An end is a local date in expires (the memory ends after that day in time_zone, else in "
-        + "the zone of the user) or a window in sliding_days, which each read starts again. "
-        + "Without either, the memory slides with the default window.";
+        "Each read moves the end of a memory by its window. Set fixed or all_wars only when the "
+        + "user asks.";
 
     private const string LifetimeProperties = """
-        "expires": {
-          "type": "string",
-          "description": "The last local day of the memory, yyyy-MM-dd."
-        },
-        "time_zone": {
-          "type": "string",
-          "description": "An IANA time zone, for example Europe/Oslo."
-        },
-        "sliding_days": {
+        "lifetime_seconds": {
           "type": "integer",
-          "description": "The days after the last read at which the memory ends."
+          "description": "The window, or with fixed the lifetime, in seconds."
+        },
+        "fixed": {
+          "type": "boolean",
+          "description": "A fixed end, lifetime_seconds after now."
+        },
+        "all_wars": {
+          "type": "boolean",
+          "description": "Keep the memory after this war. Else it ends with the war."
         }
         """;
 
@@ -70,14 +68,15 @@ internal static class MemoryTools
             title = row.Title,
             text = row.Text,
             expires_at = Utc(row.ExpiresAt),
-            sliding_days = row.SlidingDays,
+            sliding_seconds = row.SlidingSeconds,
+            all_wars = row.WarId is null,
             created_by = row.CreatedBy.ToString(CultureInfo.InvariantCulture),
         };
 
     /// <summary>
     /// The block of the memories for the part of the member in the system prompt: one line for
-    /// each memory, with its ID, scope, role, end, and title. Empty with no memory. The titles
-    /// are texts of members, so the block escapes them.
+    /// each memory, with its ID, scope, role, end, war scope, and title. Empty with no memory.
+    /// The titles are texts of members, so the block escapes them.
     /// </summary>
     internal static string Index(IReadOnlyList<MemoryRow> memories)
     {
@@ -97,7 +96,8 @@ internal static class MemoryTools
             if (memory.RoleId is { } role)
                 index.Append(CultureInfo.InvariantCulture, $" role_id=\"{role}\"");
             index
-                .Append(CultureInfo.InvariantCulture, $" expires=\"{Utc(memory.ExpiresAt)}\">")
+                .Append(CultureInfo.InvariantCulture, $" expires=\"{Utc(memory.ExpiresAt)}\"")
+                .Append(memory.WarId is null ? " war=\"all\">" : " war=\"this\">")
                 .Append(System.Net.WebUtility.HtmlEncode(memory.Title))
                 .Append("</memory>");
         }
@@ -166,41 +166,20 @@ internal static class MemoryTools
         return row is { Scope: MemoryScope.User } && row.CreatedBy != (long)user.User ? null : row;
     }
 
-    /// <summary>The lifetime of the arguments: null for none, or the cause of a
-    /// refusal.</summary>
+    /// <summary>The lifetime of the arguments: null for none, or the cause of a refusal. Without
+    /// <c>fixed</c>, the kind is <paramref name="fixedNow"/>.</summary>
     private static (MemoryLifetime? Lifetime, string? Error) Lifetime(
-        ToolUser user,
-        IReadOnlyDictionary<string, JsonElement> arguments
+        IReadOnlyDictionary<string, JsonElement> arguments,
+        bool fixedNow
     )
     {
-        var expires = ToolJson.Text(arguments, "expires");
-        int? days =
-            arguments.TryGetValue("sliding_days", out var value)
-            && value.ValueKind == JsonValueKind.Number
-            && value.TryGetInt32(out var number)
-                ? number
-                : null;
-        if (expires is null)
-            return (days is { } d ? MemoryLifetime.Sliding(d) : null, null);
-        if (days is not null)
-            return (null, "Give expires or sliding_days, not both.");
-        if (
-            !DateTime.TryParseExact(
-                expires,
-                "yyyy-MM-dd",
-                CultureInfo.InvariantCulture,
-                DateTimeStyles.None,
-                out var day
-            )
-        )
-        {
-            return (null, "Give expires as a local date, yyyy-MM-dd.");
-        }
-        var zone = ToolJson.Text(arguments, "time_zone") ?? user.TimeZone ?? "UTC";
-        if (!TimeZoneInfo.TryFindSystemTimeZoneById(zone, out var info))
-            return (null, $"The time zone {zone} is not known. Give an IANA time zone.");
-        // The memory ends at the start of the next local day.
-        return (MemoryLifetime.Fixed(ScheduleRule.Resolve(info, day.AddDays(1))), null);
+        var seconds = ToolJson.Integer(arguments, "lifetime_seconds");
+        if (seconds is null && arguments.ContainsKey("lifetime_seconds"))
+            return (null, "Give lifetime_seconds as a whole number of seconds.");
+        var isFixed = ToolJson.Boolean(arguments, "fixed");
+        if (seconds is { } s)
+            return (new MemoryLifetime(s, isFixed ?? fixedNow), null);
+        return isFixed is null ? (null, null) : (null, "Give lifetime_seconds with fixed.");
     }
 
     /// <summary>The tool <c>optio_memory_read</c>. A read starts the window of a sliding memory
@@ -357,7 +336,7 @@ internal static class MemoryTools
             var role = DiscordTools.ParseId(arguments, "role_id");
             if (ToolJson.Text(arguments, "role_id") is not null && role is null)
                 return (null, "Give the role ID as text.");
-            var (lifetime, refusal) = Lifetime(user, arguments);
+            var (lifetime, refusal) = Lifetime(arguments, fixedNow: false);
             if (refusal is not null)
                 return (null, refusal);
             return (
@@ -368,7 +347,8 @@ internal static class MemoryTools
                     role,
                     ToolJson.Text(arguments, "title") ?? "",
                     ToolJson.Text(arguments, "text") ?? "",
-                    lifetime
+                    lifetime,
+                    ToolJson.Boolean(arguments, "all_wars") == true
                 ),
                 null
             );
@@ -383,8 +363,8 @@ internal static class MemoryTools
             new(
                 "memory_update",
                 "Change a memory",
-                "Changes the title, the text, or the end of a memory from the list of memories. "
-                    + "A value that the call does not give stays. "
+                "Changes the title, the text, the end, or the war scope of a memory from the list "
+                    + "of memories. A value that the call does not give stays. "
                     + LifetimeText,
                 ToolJson.Schema(
                     $$"""
@@ -411,7 +391,7 @@ internal static class MemoryTools
         {
             if (await OwnOrSharedAsync(scopes, user, arguments, cancellationToken) is not { } row)
                 return Error("The user has no memory with this ID in this guild.");
-            var (lifetime, refusal) = Lifetime(user, arguments);
+            var (lifetime, refusal) = Lifetime(arguments, fixedNow: row.SlidingSeconds is null);
             if (
                 (
                     refusal
@@ -432,7 +412,8 @@ internal static class MemoryTools
             var change = new MemoryChange(
                 ToolJson.Text(arguments, "title"),
                 ToolJson.Text(arguments, "text"),
-                lifetime
+                lifetime,
+                ToolJson.Boolean(arguments, "all_wars")
             );
             var (changed, error) = await WithStoreAsync(scopes, store =>
                 store.UpdateAsync(user.Guild, row.Id, change, user.User, cancellationToken)

@@ -102,6 +102,12 @@
       ]
     },
     {
+      "question": "Remember for this operation that the QRF meets at the Deadlands bunker base.",
+      "tools": [
+        "optio_memory_save"
+      ]
+    },
+    {
       "question": "What is my shirt quota?",
       "tools": [
         "optio_memory_read"
@@ -170,6 +176,24 @@
           "scope": "role",
           "role_id": "500000000000000001",
           "title": "Logi crew depot order"
+        }
+      ]
+    },
+    {
+      "question": "Keep my shirt quota memory in the next wars too.",
+      "tools": [
+        "optio_memory_update"
+      ],
+      "memories": [
+        {
+          "memory_id": "k7m2q9xa",
+          "scope": "user",
+          "title": "My shirt quota"
+        },
+        {
+          "memory_id": "g4h8w2pn",
+          "scope": "guild",
+          "title": "War plan for the north front"
         }
       ]
     },

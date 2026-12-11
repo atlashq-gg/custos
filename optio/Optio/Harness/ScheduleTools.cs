@@ -470,12 +470,7 @@ internal static class ScheduleTools
                 && !Repeats.TryGetValue(name, out repeat)
             )
                 return (null, "The repeat is none, daily, weekly, or hours.");
-            int? hours =
-                arguments.TryGetValue("repeat_hours", out var h)
-                && h.ValueKind == JsonValueKind.Number
-                && h.TryGetInt32(out var value)
-                    ? value
-                    : null;
+            var hours = ToolJson.Integer(arguments, "repeat_hours");
 
             var (list, error) = Targets(kind, user, arguments);
             if (list is null)

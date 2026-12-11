@@ -24,9 +24,9 @@ public sealed class MemoryStoreTests : IDisposable
         {
             ["Optio:MaxMemoriesPerUser"] = "2",
             ["Optio:MaxSharedMemories"] = "3",
-            ["Optio:MemorySlidingDays"] = "10",
-            ["Optio:MaxMemorySlidingDays"] = "20",
-            ["Optio:MaxMemoryDays"] = "100",
+            ["Optio:MemorySlidingSeconds"] = "600",
+            ["Optio:MaxMemorySlidingSeconds"] = "1200",
+            ["Optio:MaxMemorySeconds"] = "6000",
         }
     );
 
@@ -40,23 +40,22 @@ public sealed class MemoryStoreTests : IDisposable
 
     public void Dispose() => _factory.Dispose();
 
-    [TestCase("", "Text", null, null, "The title of a memory is one line of 1 to 80")]
-    [TestCase("Two\nlines", "Text", null, null, "The title of a memory is one line")]
-    [TestCase("Title", " ", null, null, "The text of a memory has 1 to 500 characters.")]
-    [TestCase("Title", "Text", -1, null, "The end of a memory must be in the future.")]
-    [TestCase("Title", "Text", 101, null, "The end of a memory is at most 100 days after now.")]
-    [TestCase("Title", "Text", null, 0, "The window of a sliding memory has 1 to 20 days.")]
-    [TestCase("Title", "Text", null, 21, "The window of a sliding memory has 1 to 20 days.")]
-    [TestCase("Title", "Text", 5, 5, "A memory has a fixed end or a sliding window, not both.")]
+    [TestCase("", "Text", null, false, "The title of a memory is one line of 1 to 80")]
+    [TestCase("Two\nlines", "Text", null, false, "The title of a memory is one line")]
+    [TestCase("Title", " ", null, false, "The text of a memory has 1 to 500 characters.")]
+    [TestCase("Title", "Text", 59, false, "A memory lasts at least 60 seconds.")]
+    [TestCase("Title", "Text", 59, true, "A memory lasts at least 60 seconds.")]
+    [TestCase("Title", "Text", 6001, true, "A fixed memory lasts at most 6000 seconds.")]
+    [TestCase("Title", "Text", 1201, false, "The window of a sliding memory is at most 1200")]
     public async Task Memory_that_is_not_valid_is_refused(
         string title,
         string text,
-        int? days,
-        int? sliding,
+        int? seconds,
+        bool isFixed,
         string error
     )
     {
-        var lifetime = new MemoryLifetime(days is { } d ? _now.AddDays(d) : null, sliding);
+        var lifetime = seconds is { } s ? new MemoryLifetime(s, isFixed) : null;
 
         var (row, refusal) = await SaveAsync(MemoryScope.User, null, title, text, lifetime);
 
@@ -126,21 +125,26 @@ public sealed class MemoryStoreTests : IDisposable
             MemoryScope.Guild,
             null,
             "Fixed",
-            lifetime: MemoryLifetime.Fixed(_now.AddDays(12))
+            lifetime: new(720, Fixed: true),
+            user: Other
         );
-        _factory.Time.Advance(TimeSpan.FromDays(9));
+        _factory.Time.Advance(TimeSpan.FromMinutes(9));
 
         var read = await Store()
             .ReadAsync(new(Guild, User, []), [sliding!.Id, fixedEnd!.Id, "nothing0"], default);
-        _factory.Time.Advance(TimeSpan.FromDays(9));
+        _factory.Time.Advance(TimeSpan.FromMinutes(9));
         var visible = await Store().VisibleAsync(new(Guild, User, []), default);
-        _factory.Time.Advance(TimeSpan.FromDays(9));
+        _factory.Time.Advance(TimeSpan.FromMinutes(9));
         var late = await Store().VisibleAsync(new(Guild, User, []), default);
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(sliding.ExpiresAt, Is.EqualTo(_now.AddDays(10)));
+            Assert.That(sliding.ExpiresAt, Is.EqualTo(_now.AddMinutes(10)));
+            Assert.That(sliding.SlidingSeconds, Is.EqualTo(600));
+            Assert.That(fixedEnd.SlidingSeconds, Is.Null);
             Assert.That(read.Select(m => m.Title), Is.EquivalentTo(new[] { "Sliding", "Fixed" }));
+            Assert.That(read.Select(m => m.UpdatedAt), Is.All.EqualTo(_now));
+            Assert.That(read.Single(m => m.Title == "Fixed").UpdatedBy, Is.EqualTo((long)Other));
             Assert.That(visible.Select(m => m.Title), Is.EqualTo(new[] { "Sliding" }));
             Assert.That(late, Is.Empty);
         }
@@ -166,7 +170,7 @@ public sealed class MemoryStoreTests : IDisposable
         var (changed, _) = await store.UpdateAsync(
             Guild,
             row!.Id,
-            new(Title: "New", Lifetime: MemoryLifetime.Sliding(3)),
+            new(Title: "New", Lifetime: new(180), AllWars: true),
             Other,
             default
         );
@@ -186,8 +190,10 @@ public sealed class MemoryStoreTests : IDisposable
             Assert.That(row.Id, Does.Match("^[a-z0-9]{8}$"));
             Assert.That(changed!.Title, Is.EqualTo("New"));
             Assert.That(changed.Text, Is.EqualTo("Text"));
-            Assert.That(changed.SlidingDays, Is.EqualTo(3));
-            Assert.That(changed.ExpiresAt, Is.EqualTo(_now.AddDays(3)));
+            Assert.That(changed.SlidingSeconds, Is.EqualTo(180));
+            Assert.That(changed.ExpiresAt, Is.EqualTo(_now.AddSeconds(180)));
+            Assert.That(row.WarId, Is.EqualTo(_factory.War.Id));
+            Assert.That(changed.WarId, Is.Null);
             Assert.That(changed.CreatedBy, Is.EqualTo((long)User));
             Assert.That(changed.UpdatedBy, Is.EqualTo((long)Other));
             Assert.That(refused, Is.EqualTo("The text of a memory has 1 to 500 characters."));
@@ -200,9 +206,9 @@ public sealed class MemoryStoreTests : IDisposable
     [Test]
     public async Task Memory_after_its_end_cannot_change_and_the_purge_deletes_it()
     {
-        var (row, _) = await SaveAsync(MemoryScope.User, null, "Short", lifetime: new(null, 1));
+        var (row, _) = await SaveAsync(MemoryScope.User, null, "Short", lifetime: new(60));
         await SaveAsync(MemoryScope.User, null, "Long");
-        _factory.Time.Advance(TimeSpan.FromDays(2));
+        _factory.Time.Advance(TimeSpan.FromMinutes(2));
 
         var gone = await Store().GetAsync(Guild, row!.Id, default);
         var deleted = await Store().DeleteAsync(Guild, row.Id, User, default);
@@ -215,6 +221,51 @@ public sealed class MemoryStoreTests : IDisposable
             Assert.That(gone, Is.Null);
             Assert.That(deleted, Is.False);
             Assert.That(memories, Is.EqualTo(1));
+        }
+    }
+
+    [Test]
+    public async Task Memory_of_an_earlier_war_is_not_visible_and_the_purge_deletes_it()
+    {
+        var (war, _) = await SaveAsync(MemoryScope.User, null, "War");
+        await SaveAsync(MemoryScope.User, null, "Always", allWars: true);
+        _factory.War.Id = Guid.NewGuid();
+
+        var visible = await Store().VisibleAsync(new(Guild, User, []), default);
+        var gone = await Store().GetAsync(Guild, war!.Id, default);
+        var (added, _) = await SaveAsync(MemoryScope.User, null, "New war");
+        var (_, memories) = await _factory
+            .Services.GetRequiredService<StoragePurge>()
+            .PurgeAsync(CancellationToken.None);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(visible.Select(m => m.Title), Is.EqualTo(new[] { "Always" }));
+            Assert.That(gone, Is.Null);
+            Assert.That(added!.WarId, Is.EqualTo(_factory.War.Id));
+            Assert.That(memories, Is.EqualTo(1));
+        }
+    }
+
+    [Test]
+    public async Task Without_a_known_war_a_memory_of_this_war_is_refused_and_war_memories_stay()
+    {
+        await SaveAsync(MemoryScope.User, null, "War");
+        _factory.War.Id = null;
+
+        var (_, refused) = await SaveAsync(MemoryScope.User, null, "This war");
+        var (always, _) = await SaveAsync(MemoryScope.User, null, "Always", allWars: true);
+        var visible = await Store().VisibleAsync(new(Guild, User, []), default);
+        var (_, memories) = await _factory
+            .Services.GetRequiredService<StoragePurge>()
+            .PurgeAsync(CancellationToken.None);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(refused, Does.StartWith("Optio does not know the current war."));
+            Assert.That(always!.WarId, Is.Null);
+            Assert.That(visible.Select(m => m.Title), Is.EqualTo(new[] { "Always", "War" }));
+            Assert.That(memories, Is.Zero);
         }
     }
 
@@ -257,6 +308,7 @@ public sealed class MemoryStoreTests : IDisposable
         string text = "Text",
         MemoryLifetime? lifetime = null,
         ulong user = User,
-        ulong guild = Guild
-    ) => Store().SaveAsync(new(guild, user, scope, role, title, text, lifetime), default);
+        ulong guild = Guild,
+        bool allWars = false
+    ) => Store().SaveAsync(new(guild, user, scope, role, title, text, lifetime, allWars), default);
 }

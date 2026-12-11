@@ -35,6 +35,10 @@ internal static class StorageSetup
         builder.Services.AddScoped<ScheduleStore>();
         builder.Services.AddScoped<MemberTimeoutStore>();
         builder.Services.AddScoped<MemoryStore>();
+        builder
+            .Services.AddHttpClient(WarApiCurrentWar.HttpClientName)
+            .AddStandardResilienceHandler(WarApiCurrentWar.Resilience);
+        builder.Services.AddSingleton<ICurrentWar, WarApiCurrentWar>();
         builder.Services.AddSingleton<IMemberTimeouts, MemberTimeouts>();
         builder.Services.AddSingleton<UsageWindow>();
         builder.Services.AddScoped<UsageReport>();

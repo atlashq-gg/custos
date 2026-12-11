@@ -215,19 +215,44 @@ internal sealed partial class MemoryReplies(
             _ => "own",
         };
 
+    /// <summary>The war scope of a memory.</summary>
+    private static string War(MemoryRow row) => row.WarId is null ? "all wars" : "this war";
+
     /// <summary>The end of a memory, and the window of a sliding memory.</summary>
     private static string End(MemoryRow row) =>
-        row.SlidingDays is { } days
-            ? string.Create(
-                CultureInfo.InvariantCulture,
-                $"{SettingsReplies.Time(row.ExpiresAt)} ({days} days after the last read)"
-            )
+        row.SlidingSeconds is { } seconds
+            ? $"{SettingsReplies.Time(row.ExpiresAt)} ({Duration(seconds)} after the last read)"
             : SettingsReplies.Time(row.ExpiresAt);
+
+    /// <summary>A number of seconds as days, hours, minutes, and seconds, for example
+    /// <c>1 day, 6 hours</c>.</summary>
+    internal static string Duration(int seconds)
+    {
+        var span = TimeSpan.FromSeconds(seconds);
+        (int Value, string Unit)[] parts =
+        [
+            (span.Days, "day"),
+            (span.Hours, "hour"),
+            (span.Minutes, "minute"),
+            (span.Seconds, "second"),
+        ];
+        return string.Join(
+            ", ",
+            parts
+                .Where(p => p.Value > 0)
+                .Select(p =>
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"{p.Value} {p.Unit}{(p.Value == 1 ? "" : "s")}"
+                    )
+                )
+        );
+    }
 
     /// <summary>A memory in full, with its creator and its last change.</summary>
     private static string View(MemoryRow row) =>
         MessageTargets.DiscordText(
-            new StringBuilder($"Memory `{row.Id}`: {Scope(row)}.")
+            new StringBuilder($"Memory `{row.Id}`: {Scope(row)}, {War(row)}.")
                 .Append("\nTitle: ")
                 .Append(row.Title)
                 .Append("\nText: ")
@@ -256,9 +281,10 @@ internal sealed partial class MemoryReplies(
         foreach (var row in rows.Take(MaxListed))
         {
             text.Append(
-                CultureInfo.InvariantCulture,
-                $"\n- `{row.Id}` {Scope(row)}, ends {SettingsReplies.Time(row.ExpiresAt)}"
-            );
+                    CultureInfo.InvariantCulture,
+                    $"\n- `{row.Id}` {Scope(row)}, {War(row)}, ends "
+                )
+                .Append(SettingsReplies.Time(row.ExpiresAt));
             if (creators)
                 text.Append(CultureInfo.InvariantCulture, $", <@{row.CreatedBy}>");
             text.Append(": ").Append(SettingsReplies.Line(row.Title));

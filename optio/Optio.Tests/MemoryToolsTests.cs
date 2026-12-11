@@ -64,7 +64,8 @@ public sealed class MemoryToolsTests : IDisposable
             Assert.That(saved.IsError, Is.False);
             Assert.That(read.Content, Does.Contain("Bring 40 shirts to Main Depot."));
             Assert.That(read.Content, Does.Contain("\"created_by\":\"400000000000000002\""));
-            Assert.That(read.Content, Does.Contain("\"sliding_days\":30"));
+            Assert.That(read.Content, Does.Contain("\"sliding_seconds\":21600"));
+            Assert.That(read.Content, Does.Contain("\"all_wars\":false"));
             Assert.That(stranger.Content, Is.EqualTo("[]"));
         }
     }
@@ -171,38 +172,56 @@ public sealed class MemoryToolsTests : IDisposable
     }
 
     [Test]
-    public async Task Fixed_end_is_the_end_of_the_local_day()
+    public async Task Lifetime_and_war_scope_come_from_the_arguments()
     {
-        var day = _now.AddDays(3).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-        var zone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Oslo");
-        var local = DateTime.ParseExact(day, "yyyy-MM-dd", CultureInfo.InvariantCulture);
-        var end = new DateTimeOffset(local.AddDays(1), zone.GetUtcOffset(local.AddDays(1)));
-
         var saved = await _save.CallAsync(
-            User("Europe/Oslo"),
-            Args($$"""{"title":"Op","text":"x","expires":"{{day}}"}"""),
+            User(),
+            Args(
+                """
+                {"title":"Op","text":"x","lifetime_seconds":10800,"fixed":true,"all_wars":true}
+                """
+            ),
             default
         );
-        var both = await _save.CallAsync(
+        var id = Id(saved);
+        var shorter = await _update.CallAsync(
             User(),
-            Args($$"""{"title":"Op","text":"x","expires":"{{day}}","sliding_days":3}"""),
+            Args($$"""{"memory_id":"{{id}}","lifetime_seconds":3600}"""),
+            default
+        );
+        var thisWar = await _update.CallAsync(
+            User(),
+            Args($$"""{"memory_id":"{{id}}","all_wars":false}"""),
+            default
+        );
+        var noSeconds = await _save.CallAsync(
+            User(),
+            Args("""{"title":"Op","text":"x","fixed":true}"""),
+            default
+        );
+        var text = await _save.CallAsync(
+            User(),
+            Args("""{"title":"Op","text":"x","lifetime_seconds":"3600"}"""),
             default
         );
 
         using (Assert.EnterMultipleScope())
         {
+            Assert.That(saved.Content, Does.Contain($"\"expires_at\":\"{Utc(_now.AddHours(3))}\""));
+            Assert.That(saved.Content, Does.Contain("\"sliding_seconds\":null"));
+            Assert.That(saved.Content, Does.Contain("\"all_wars\":true"));
             Assert.That(
-                saved.Content,
-                Does.Contain(
-                    "\"expires_at\":\""
-                        + end.UtcDateTime.ToString(
-                            "yyyy-MM-ddTHH:mm:ssZ",
-                            CultureInfo.InvariantCulture
-                        )
-                )
+                shorter.Content,
+                Does.Contain($"\"expires_at\":\"{Utc(_now.AddHours(1))}\"")
             );
-            Assert.That(saved.Content, Does.Contain("\"sliding_days\":null"));
-            Assert.That(both.Content, Is.EqualTo("Give expires or sliding_days, not both."));
+            Assert.That(shorter.Content, Does.Contain("\"sliding_seconds\":null"));
+            Assert.That(shorter.Content, Does.Contain("\"all_wars\":true"));
+            Assert.That(thisWar.Content, Does.Contain("\"all_wars\":false"));
+            Assert.That(noSeconds.Content, Is.EqualTo("Give lifetime_seconds with fixed."));
+            Assert.That(
+                text.Content,
+                Is.EqualTo("Give lifetime_seconds as a whole number of seconds.")
+            );
         }
     }
 
@@ -212,10 +231,10 @@ public sealed class MemoryToolsTests : IDisposable
         Assert.That(ScheduleTools.ApprovableInternal, Has.None.StartsWith("optio_memory_"));
     }
 
-    private static ToolUser User(ulong user = Reader, string? zone = null) =>
-        new("token", Guild, user, zone);
+    private static ToolUser User(ulong user = Reader) => new("token", Guild, user, null);
 
-    private static ToolUser User(string zone) => User(Reader, zone);
+    private static string Utc(DateTimeOffset time) =>
+        time.UtcDateTime.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture);
 
     private static Dictionary<string, JsonElement> Args(string json) =>
         JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(json)!;
