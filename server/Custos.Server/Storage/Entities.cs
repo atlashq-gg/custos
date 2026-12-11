@@ -441,8 +441,9 @@ public sealed class ProductionRequest
 
     public required string CodeName { get; init; }
 
-    /// <summary>The goal: the count of full queues.</summary>
-    public required int Queues { get; set; }
+    /// <summary>The goal: the count of full queues, or <c>null</c> for an indefinite request,
+    /// which counts the queues without a goal.</summary>
+    public int? Queues { get; set; }
 
     /// <summary>The full queues that counted.</summary>
     public int Done { get; set; }

@@ -19,7 +19,7 @@ internal sealed record RequestData(
     string Category,
     string CodeName,
     string Name,
-    int Queues,
+    int? Queues,
     int Done,
     int? Rank,
     string State,
@@ -127,15 +127,16 @@ internal sealed partial class RequestEvents(
     {
         var request = outcome.Request;
         var name = catalog.DisplayName(request.CodeName);
-        var progress = $"{request.Done}/{request.Queues} queues";
+        var progress = request.Progress;
         string? Of(ulong? id) => id is { } value ? members.GetValueOrDefault(value) : null;
 
         switch (outcome.Change)
         {
             case RequestChange.Created:
                 var rank = request.Rank is { } r ? $", rank {r}" : "";
-                return $"Request {name}: {request.Queues} queues of "
-                    + $"{request.QueueCrates} crates{rank}";
+                return request.Queues is { } goal
+                    ? $"Request {name}: {goal} queues of {request.QueueCrates} crates{rank}"
+                    : $"Request {name}: queues of {request.QueueCrates} crates, no limit{rank}";
             case RequestChange.Counted:
                 return $"Request {name}: {progress}"
                     + (Of(userId) is { } member ? $" (+1 {member})" : " (+1)");

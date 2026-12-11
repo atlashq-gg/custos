@@ -12,7 +12,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Custos.Server.Storage.Migrations
 {
     [DbContext(typeof(CustosDbContext))]
-    [Migration("20261210220959_ProductionRequests")]
+    [Migration("20261211092720_ProductionRequests")]
     partial class ProductionRequests
     {
         /// <inheritdoc />
@@ -542,7 +542,7 @@ namespace Custos.Server.Storage.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("done");
 
-                    b.Property<int>("Queues")
+                    b.Property<int?>("Queues")
                         .HasColumnType("integer")
                         .HasColumnName("queues");
 
