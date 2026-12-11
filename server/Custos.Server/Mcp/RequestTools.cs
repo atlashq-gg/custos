@@ -103,8 +103,9 @@ public sealed class RequestTools(
     [Description(
         "Create a production request of the guild for the current war: a goal of full queues of "
             + "one item of the mass production factory (mpf). Without queues, the request is "
-            + "indefinite: it counts the queues and has no goal. When the item has an open request, "
-            + "this sets its goal and its rank instead: without queues, it becomes indefinite, and "
+            + "indefinite: it counts the queues and has no goal. When the item has an open "
+            + "request, this sets its goal and its rank instead: without queues, it becomes "
+            + "indefinite, and "
             + "without rank, it has no rank. A goal at or below the done queues fulfils the "
             + "request. The full queues that the members upload count by themselves."
     )]

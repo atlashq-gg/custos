@@ -67,7 +67,8 @@ public sealed partial class CustosCommands
                 string item,
             [SlashCommandParameter(
                 Name = "queues",
-                Description = "The goal in full queues (9 crates, 5 of vehicles). Without it, no limit.",
+                Description = "The goal in full queues (9 crates, 5 of vehicles). "
+                    + "Without it, no limit.",
                 MinValue = 1
             )]
                 int? queues = null,
