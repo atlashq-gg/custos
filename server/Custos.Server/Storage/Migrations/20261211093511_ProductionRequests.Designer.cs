@@ -12,7 +12,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Custos.Server.Storage.Migrations
 {
     [DbContext(typeof(CustosDbContext))]
-    [Migration("20261211092720_ProductionRequests")]
+    [Migration("20261211093511_ProductionRequests")]
     partial class ProductionRequests
     {
         /// <inheritdoc />
@@ -602,6 +602,10 @@ namespace Custos.Server.Storage.Migrations
                     b.Property<DateTimeOffset>("StartedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("started_at");
+
+                    b.Property<short>("Crates")
+                        .HasColumnType("smallint")
+                        .HasColumnName("crates");
 
                     b.Property<long?>("DiscordUserId")
                         .HasColumnType("bigint")

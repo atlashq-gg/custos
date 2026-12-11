@@ -25,6 +25,10 @@ public enum LeaderboardBoard
 
     /// <summary>One point for each crate of a batch at a factory.</summary>
     Production,
+
+    /// <summary>One point for each crate of a full queue that counts for a production request
+    /// (issue #290).</summary>
+    Requests,
 }
 
 /// <summary>One member on the leaderboard: the points of the period and the all-time points.
@@ -75,11 +79,13 @@ public sealed class Leaderboard(
     [.. FactoryVersions.All.SelectMany(v => v.Categories).Select(c => c.Name).Distinct()];
 
     /// <summary>The key of a board in <see cref="MemberPoints.Board"/>: <c>uploads</c>,
-    /// <c>production</c>, or <c>production/</c> and the category.</summary>
-    public static string BoardKey(LeaderboardBoard board, string? category) =>
-        board == LeaderboardBoard.Uploads ? "uploads"
-        : category is null ? "production"
-        : $"production/{category}";
+    /// <c>production</c>, or <c>requests</c>, and for the last two, <c>/</c> and the category
+    /// when there is one.</summary>
+    public static string BoardKey(LeaderboardBoard board, string? category)
+    {
+        var name = board.ToString().ToLowerInvariant();
+        return board == LeaderboardBoard.Uploads || category is null ? name : $"{name}/{category}";
+    }
 
     /// <summary>The category with the name, without regard to case and spaces, or
     /// <c>null</c>.</summary>
@@ -114,7 +120,7 @@ public sealed class Leaderboard(
     }
 
     /// <summary>The standings of a board. <paramref name="category"/> is a name of <see
-    /// cref="Categories"/>, only for the production board.</summary>
+    /// cref="Categories"/>, only for the production and the requests boards.</summary>
     public async Task<LeaderboardResult> GetAsync(
         ulong guildId,
         LeaderboardBoard board,
@@ -159,6 +165,13 @@ public sealed class Leaderboard(
             scores = board switch
             {
                 LeaderboardBoard.Production => await ProductionAsync(
+                    id,
+                    war.WarId,
+                    since,
+                    category,
+                    cancellationToken
+                ),
+                LeaderboardBoard.Requests => await RequestsAsync(
                     id,
                     war.WarId,
                     since,
@@ -239,6 +252,37 @@ public sealed class Leaderboard(
             )
             .GroupBy(o => o.DiscordUserId!.Value)
             .Select(g => new Score(g.Key, g.Sum(o => (long)o.Crates), g.Max(o => o.StartedAt)))
+            .ToListAsync(cancellationToken);
+
+    /// <summary>The crates of the full queues that counted for the requests of the war, by the
+    /// first sighting of the batch.</summary>
+    private Task<List<Score>> RequestsAsync(
+        long guildId,
+        Guid warId,
+        DateTimeOffset? since,
+        string? category,
+        CancellationToken cancellationToken
+    ) =>
+        db
+            .ProductionRequestBatches.Join(
+                db.ProductionRequests,
+                b => new { b.GuildId, b.RequestId },
+                r => new { r.GuildId, r.RequestId },
+                (b, r) => new { Batch = b, Request = r }
+            )
+            .Where(x =>
+                x.Batch.GuildId == guildId
+                && x.Request.WarId == warId
+                && x.Batch.DiscordUserId != null
+                && (since == null || x.Batch.StartedAt >= since)
+                && (category == null || x.Request.Category == category)
+            )
+            .GroupBy(x => x.Batch.DiscordUserId!.Value)
+            .Select(g => new Score(
+                g.Key,
+                g.Sum(x => (long)x.Batch.Crates),
+                g.Max(x => x.Batch.StartedAt)
+            ))
             .ToListAsync(cancellationToken);
 
     private static string Compact(string value) =>

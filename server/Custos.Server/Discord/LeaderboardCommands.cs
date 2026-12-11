@@ -43,20 +43,21 @@ public sealed partial class CustosCommands
             LeaderboardPeriod period = LeaderboardPeriod.War,
         [SlashCommandParameter(
             Name = "board",
-            Description = "Uploads: updated stockpiles. Production: crates of factory batches."
+            Description = "Uploads: stockpiles. Production: factory crates. "
+                + "Requests: crates of requests."
         )]
             LeaderboardBoard board = LeaderboardBoard.Uploads,
         [SlashCommandParameter(
             Name = "category",
-            Description = "Only for the production board: one production category"
+            Description = "Only for the production and requests boards: one production category"
         )]
             LeaderboardCategory? category = null,
         [SlashCommandParameter(Name = "public", Description = "Post the board in the channel")]
             bool inChannel = false
     )
     {
-        if (category is not null && board != LeaderboardBoard.Production)
-            return Reply("A category needs the production board.");
+        if (category is not null && board == LeaderboardBoard.Uploads)
+            return Reply("A category needs the production or the requests board.");
 
         var result = await leaderboard.GetAsync(
             Context.Interaction.GuildId!.Value,
@@ -88,6 +89,9 @@ public static class LeaderboardReplies
             LeaderboardBoard.Production => standings.Category is { } category
                 ? $"{category} production leaderboard"
                 : "production leaderboard",
+            LeaderboardBoard.Requests => standings.Category is { } category
+                ? $"{category} request leaderboard"
+                : "request leaderboard",
             _ => "leaderboard",
         };
         var title = standings.Period switch
@@ -111,10 +115,11 @@ public static class LeaderboardReplies
     }
 
     /// <summary>One row. The rank is bold, because Discord makes a list of <c>1.</c> and gives
-    /// each item a new number. The points of the production board are crates.</summary>
+    /// each item a new number. The points of the production and requests boards are
+    /// crates.</summary>
     public static string Line(LeaderboardRow row, Standings standings)
     {
-        var unit = standings.Board == LeaderboardBoard.Production ? "crate" : "point";
+        var unit = standings.Board == LeaderboardBoard.Uploads ? "point" : "crate";
         return $"**{Number(row.Rank)}** <@{row.UserId}> {Count(row.Points, unit)}"
             + (
                 standings.Period == LeaderboardPeriod.All

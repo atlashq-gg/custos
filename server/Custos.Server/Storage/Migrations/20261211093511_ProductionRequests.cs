@@ -69,6 +69,7 @@ namespace Custos.Server.Storage.Migrations
                         nullable: false
                     ),
                     discord_user_id = table.Column<long>(type: "bigint", nullable: true),
+                    crates = table.Column<short>(type: "smallint", nullable: false),
                     upload_id = table.Column<Guid>(type: "uuid", nullable: false),
                 },
                 constraints: table =>

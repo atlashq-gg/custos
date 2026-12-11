@@ -216,6 +216,7 @@ A guild sets goals for the Mass Production Factory: a number of full queues of o
 - The server keeps each batch that counted, with the Discord user of its upload. Thus a request gives its contributors: the members and their queues. A batch from an upload without a Discord user counts, without a member.
 - The item is a code name of the Mass Production Factory, a display name, or a part of one, as for the search tools. The server refuses an item that matches no item of the Mass Production Factory, or more than one.
 - A change needs the access `targets` ([Guild settings](#guild-settings)). The server writes one audit line to the log for each change.
+- Each crate of a counted queue is a point of its member on the requests board ([Leaderboard](#leaderboard)).
 - A new request, a counted queue, a fulfilled request, and a cancelled request each give an event ([Requests](#requests)).
 
 ### Request commands
@@ -231,10 +232,10 @@ The commands act on the requests of the current war. The option `item` has autoc
 
 ## Leaderboard
 
-The leaderboard ranks the members of a guild by their points, as an incentive to keep the records current. Issues #152 and #289 hold the design.
+The leaderboard ranks the members of a guild by their points, as an incentive to keep the records current. Issues #152, #289, and #290 hold the design.
 
-- Each board has its own source of points: `uploads` (the default) and `production`.
-- `member_points` keeps the all-time points of each member in each guild on each board, in `board`: `uploads`, `production`, and `production/<category>` for each production category. The table has no `war_id`, so the purge of a war does not remove the points. Each source also keeps its own rows, for the points of a war or a week.
+- Each board has its own source of points: `uploads` (the default), `production`, and `requests`.
+- `member_points` keeps the all-time points of each member in each guild on each board, in `board`: `uploads`, `production`, `production/<category>` for each production category, `requests`, and `requests/<category>`. The table has no `war_id`, so the purge of a war does not remove the points. Each source also keeps its own rows, for the points of a war or a week.
 
 ### Points of an upload
 
@@ -247,12 +248,17 @@ The leaderboard ranks the members of a guild by their points, as an incentive to
 - A new batch at a factory gets one point for each crate, at its first sighting ([Factories](#factories)). The points go to the Discord user of the upload, on the production board in total and on the board of the category. A later sighting of the same batch gives no points. An upload without a Discord user ID gives no points.
 - The points of a war or a week come from `structure_factory_batches`, by the time of the first sighting.
 
+### Points of requests
+
+- A full queue that counts for a production request gets one point for each crate ([Production requests](#production-requests)). The points go to the Discord user of the upload, on the requests board in total and on the board of the category. An upload without a Discord user ID gives no points.
+- The points of a war or a week come from `production_request_batches`, by the time of the first sighting of the batch.
+
 ### Board
 
 - The board has the period `war` (the current war), `week` (the last 7 days of the current war), or `all` (all wars). A row has the rank, the member, the points of the period, and the all-time points. Equal points share a rank (1, 1, 3). In a shared rank, the member with the earlier last points comes first.
 - The board shows the top 10, and the row of the caller when the caller is not in the top 10.
 - The MCP tool `get_leaderboard` gives the board ([MCP endpoint](#mcp-endpoint)).
-- `/custos leaderboard` gives the board in Discord, with the options `period` (`War` by default, `Week`, or `All`), `board` (`Uploads` by default, or `Production`), and `category` (only with `Production`). The production board counts crates. The reply is ephemeral, with the row of the caller. With the option `public` true, the board is the response in the channel, without the row of the caller. Each member is a mention that does not notify.
+- `/custos leaderboard` gives the board in Discord, with the options `period` (`War` by default, `Week`, or `All`), `board` (`Uploads` by default, `Production`, or `Requests`), and `category` (only with `Production` or `Requests`). The production and requests boards count crates. The reply is ephemeral, with the row of the caller. With the option `public` true, the board is the response in the channel, without the row of the caller. Each member is a mention that does not notify.
 - The board needs the access `read` ([Guild settings](#guild-settings)). `Leaderboard.Enabled` turns it off for a guild. The server counts the points also when the board is off.
 
 ## MCP endpoint
@@ -312,7 +318,7 @@ The search tools take the argument `guild_id`, and the filters `items`, `stockpi
 - A target tool accepts a stockpile that the guild can read: its own, or one of a guild that shares with it. Another stockpile gets the `not-visible` answer. `list_target_history` gives 20 changes by default and 100 at most, and each change names the Discord user with `user_id` and `user_name`. A template in a result has `updated_by` and `updated_by_name`.
 - The request tools apply the rules of [Production requests](#production-requests), for the guild of `guild_id` only. `get_requests` takes `state`: `open` (default), `fulfilled`, `cancelled`, or `all`, and `member`: a Discord user ID, for the requests that the member fulfilled queues of. A request has `request_id`, `item`, `category`, `queues`, `queue_crates` (the crates of one full queue), `done`, `rank`, `state`, `created_at`, `created_by`, `created_by_name`, `closed_at`, `closed_by`, `closed_by_name`, and `contributors` (each with `user_id`, `user_name`, and `queues`). An indefinite request has no `queues`. `set_request` takes `item`, `queues` (absent: no goal), and `rank`. `close_request` and `cancel_request` take `request_id` and `confirm`. Their result is the request, with `change`: `created`, `updated`, `fulfilled`, or `cancelled`.
 - A name of a user is the nickname in the guild, else the global name, else the user name. The server gets it from Discord with Get Guild Member when a tool runs, and keeps it 10 minutes in memory. The database keeps no names. The name is null when the user is not a member, or when Discord does not answer (#184).
-- `get_leaderboard` takes `period`: `war` (default), `week`, or `all`, `board`: `uploads` (default) or `production`, and `category`: a production category, only with `production`, without regard to case. The result also has `board` and `category`. It gives `items` (the top 10), `you` (the row of the caller when it is not in the top 10), `total` (the members with points), and `war` (null for `all`). A row has `rank`, `user_id` (a Discord user ID), `user_name`, `points`, and `total_points`. A guild with the board off gets a refusal.
+- `get_leaderboard` takes `period`: `war` (default), `week`, or `all`, `board`: `uploads` (default), `production`, or `requests`, and `category`: a production category, only with `production` or `requests`, without regard to case. The result also has `board` and `category`. It gives `items` (the top 10), `you` (the row of the caller when it is not in the top 10), `total` (the members with points), and `war` (null for `all`). A row has `rank`, `user_id` (a Discord user ID), `user_name`, `points`, and `total_points`. A guild with the board off gets a refusal.
 - `get_production` reads the factory batches of the guild of `guild_id` in the current war, not the records of the guilds that share with it. It takes `items` (as the search tools), `categories` (production categories, without regard to case), `stage`: `finished` (default, the estimate of the end in the period and not after now) or `started` (the first sighting in the period), `from` and `to` (ISO 8601 times; the default is the start of the war and now, and a later `to` is now), and `group_by`: `item` (default), `category`, or `member`. A row has `crates` and `batches` (a batch is the items of one player in one category at one factory with one first sighting), and its key: `category` and `item` (or `item_index` when the factory version does not know the item), `category`, or `user_id` and `user_name` (no `user_id` for uploads without a Discord user). The result also has `war`, `stage`, `group_by`, `from`, `to`, `categories`, `matched_items`, and the totals `crates` and `batches`.
 - An item shows `crate_size` and `pallet_size` when the [catalog](catalog/README.md) has them. A row or an entry with `crated` true counts crates, so the number of units is `quantity` times `crate_size`. `crate_size` is the number in an item crate, or in a shippable crate for a vehicle or a structure. `pallet_size` is the number of items in a pallet.
 - The names of reserve stockpiles and the labels are text from players. The results give them as values of JSON members only.

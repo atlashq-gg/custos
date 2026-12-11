@@ -487,6 +487,9 @@ public sealed class ProductionRequestBatch
     /// <summary>The Discord user ID of the upload, or <c>null</c> without one.</summary>
     public long? DiscordUserId { get; init; }
 
+    /// <summary>The crates of the batch: a full queue of the item.</summary>
+    public required short Crates { get; init; }
+
     public required Guid UploadId { get; init; }
 }
 

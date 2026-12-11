@@ -114,8 +114,14 @@ public sealed class LeaderboardToolTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(Text(board), Does.Contain("board must be uploads or production"));
-            Assert.That(Text(uploads), Does.Contain("category needs the board production"));
+            Assert.That(
+                Text(board),
+                Does.Contain("board must be uploads, production, or requests")
+            );
+            Assert.That(
+                Text(uploads),
+                Does.Contain("category needs the board production or requests")
+            );
             Assert.That(Text(unknown), Does.Contain("category must be one of: Small Arms"));
         }
     }

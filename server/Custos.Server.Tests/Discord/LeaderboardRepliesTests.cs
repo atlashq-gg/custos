@@ -74,6 +74,25 @@ public sealed class LeaderboardRepliesTests
         );
 
     [Test]
+    public void Request_board_counts_crates() =>
+        Assert.That(
+            LeaderboardReplies.Text(
+                War with
+                {
+                    Board = LeaderboardBoard.Requests,
+                    Caller = null,
+                },
+                withCaller: true
+            ),
+            Does.StartWith(
+                """
+                The request leaderboard of war 142: 14 members have points.
+                **1** <@400000000000000001> 12 crates (40 all time)
+                """.ReplaceLineEndings("\n")
+            )
+        );
+
+    [Test]
     public void Empty_board_says_so() =>
         Assert.That(
             LeaderboardReplies.Text(
