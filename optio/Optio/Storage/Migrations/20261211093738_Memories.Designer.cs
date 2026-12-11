@@ -12,7 +12,7 @@ using Optio.Storage;
 namespace Optio.Storage.Migrations
 {
     [DbContext(typeof(OptioDbContext))]
-    [Migration("20261210220740_Memories")]
+    [Migration("20261211093738_Memories")]
     partial class Memories
     {
         /// <inheritdoc />
@@ -158,9 +158,9 @@ namespace Optio.Storage.Migrations
                         .HasColumnType("character varying(10)")
                         .HasColumnName("scope");
 
-                    b.Property<int?>("SlidingDays")
+                    b.Property<int?>("SlidingSeconds")
                         .HasColumnType("integer")
-                        .HasColumnName("sliding_days");
+                        .HasColumnName("sliding_seconds");
 
                     b.Property<string>("Text")
                         .IsRequired()
@@ -181,6 +181,10 @@ namespace Optio.Storage.Migrations
                     b.Property<long>("UpdatedBy")
                         .HasColumnType("bigint")
                         .HasColumnName("updated_by");
+
+                    b.Property<Guid?>("WarId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("war_id");
 
                     b.HasKey("Id")
                         .HasName("pk_memories");

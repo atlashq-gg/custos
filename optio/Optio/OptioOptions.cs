@@ -187,17 +187,28 @@ public sealed class OptioOptions : IValidatableObject
     [Range(1, 1_000)]
     public int MaxSharedMemories { get; set; } = 50;
 
-    /// <summary>The window of a sliding memory in days, when the model gives none.</summary>
-    [Range(1, 3650)]
-    public int MemorySlidingDays { get; set; } = 30;
+    /// <summary>The window of a sliding memory in seconds, when the model gives none. The default
+    /// is 6 hours.</summary>
+    [Range(Storage.MemoryLifetime.MinSeconds, MaxMemoryLifetimeSeconds)]
+    public int MemorySlidingSeconds { get; set; } = 21_600;
 
-    /// <summary>The longest window of a sliding memory in days.</summary>
-    [Range(1, 3650)]
-    public int MaxMemorySlidingDays { get; set; } = 90;
+    /// <summary>The longest window of a sliding memory in seconds. The default is 30
+    /// days.</summary>
+    [Range(Storage.MemoryLifetime.MinSeconds, MaxMemoryLifetimeSeconds)]
+    public int MaxMemorySlidingSeconds { get; set; } = 2_592_000;
 
-    /// <summary>The latest fixed end of a memory, in days after now.</summary>
-    [Range(1, 3650)]
-    public int MaxMemoryDays { get; set; } = 365;
+    /// <summary>The longest lifetime of a fixed memory in seconds. The default is 90
+    /// days.</summary>
+    [Range(Storage.MemoryLifetime.MinSeconds, MaxMemoryLifetimeSeconds)]
+    public int MaxMemorySeconds { get; set; } = 7_776_000;
+
+    /// <summary>The largest value of the lifetime options: 10 years.</summary>
+    private const int MaxMemoryLifetimeSeconds = 315_360_000;
+
+    /// <summary>The base URL of the Foxhole War API. Optio reads the current war from it, for the
+    /// war scope of the memories.</summary>
+    [Required, Url]
+    public string WarApiBaseUrl { get; set; } = "https://war-service-live.foxholeservices.com";
 
     /// <summary>The default pool of a guild: the tokens of all its members in one hour. An
     /// operator limit of the guild replaces it. Without either, a guild has no pool.</summary>
@@ -241,10 +252,10 @@ public sealed class OptioOptions : IValidatableObject
                 $"The name {Harness.InternalToolSource.Service} is for the internal tools."
             );
         }
-        if (MemorySlidingDays > MaxMemorySlidingDays)
+        if (MemorySlidingSeconds > MaxMemorySlidingSeconds)
         {
             yield return new ValidationResult(
-                "MemorySlidingDays must not be more than MaxMemorySlidingDays."
+                "MemorySlidingSeconds must not be more than MaxMemorySlidingSeconds."
             );
         }
         if (OperatorGuildId is not null && OperatorRoleIds.Length == 0)

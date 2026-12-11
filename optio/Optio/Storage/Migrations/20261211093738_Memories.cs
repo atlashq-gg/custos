@@ -51,7 +51,8 @@ namespace Optio.Storage.Migrations
                         type: "timestamp with time zone",
                         nullable: false
                     ),
-                    sliding_days = table.Column<int>(type: "integer", nullable: true),
+                    sliding_seconds = table.Column<int>(type: "integer", nullable: true),
+                    war_id = table.Column<Guid>(type: "uuid", nullable: true),
                 },
                 constraints: table =>
                 {

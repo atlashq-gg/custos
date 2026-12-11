@@ -335,7 +335,13 @@ public sealed class QueryHarnessTests
                 Memories =
                 [
                     Memory("g1234567", MemoryScope.Guild, null, "War <plan>"),
-                    Memory("r1234567", MemoryScope.Role, FakeMembers.ReadRole, "Crew"),
+                    Memory(
+                        "r1234567",
+                        MemoryScope.Role,
+                        FakeMembers.ReadRole,
+                        "Crew",
+                        Guid.NewGuid()
+                    ),
                 ],
             }
         );
@@ -344,9 +350,10 @@ public sealed class QueryHarnessTests
             prompt.Member,
             Does.EndWith(
                 "read the memory with optio_memory_read.\n<memories>\n"
-                    + "<memory id=\"g1234567\" scope=\"guild\" expires=\"2026-12-31T00:00:00Z\">"
-                    + "War &lt;plan&gt;</memory>\n<memory id=\"r1234567\" scope=\"role\" "
-                    + "role_id=\"500000000000000001\" expires=\"2026-12-31T00:00:00Z\">"
+                    + "<memory id=\"g1234567\" scope=\"guild\" expires=\"2026-12-31T00:00:00Z\" "
+                    + "war=\"all\">War &lt;plan&gt;</memory>\n<memory id=\"r1234567\" "
+                    + "scope=\"role\" role_id=\"500000000000000001\" "
+                    + "expires=\"2026-12-31T00:00:00Z\" war=\"this\">"
                     + "Crew</memory>\n</memories>"
             )
         );
@@ -418,7 +425,13 @@ public sealed class QueryHarnessTests
         Assert.That(note.Calls, Is.EqualTo(1));
     }
 
-    private static MemoryRow Memory(string id, MemoryScope scope, ulong? role, string title) =>
+    private static MemoryRow Memory(
+        string id,
+        MemoryScope scope,
+        ulong? role,
+        string title,
+        Guid? war = null
+    ) =>
         new()
         {
             Id = id,
@@ -432,6 +445,7 @@ public sealed class QueryHarnessTests
             UpdatedBy = (long)FakeMembers.Reader,
             UpdatedAt = DateTimeOffset.UnixEpoch,
             ExpiresAt = new DateTimeOffset(2026, 12, 31, 0, 0, 0, TimeSpan.Zero),
+            WarId = war,
         };
 
     private static Dictionary<string, System.Text.Json.JsonElement> Json(string json) =>
