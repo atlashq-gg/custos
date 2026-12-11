@@ -208,6 +208,8 @@ A file is a JSON array of entries, as `view` attaches it. `crated` is `false` wh
 
 A guild sets goals for the Mass Production Factory: a number of full queues of one item. The batches of the members count toward the goal, and the server keeps who fulfilled each request. Issue #290 holds the design.
 
+People call a request an MPF order: the texts in Discord and in the events say "MPF order". The names of the commands, the tools, the event types, and the metrics say "request". A text gives the display name of the item from the [catalog](catalog/README.md), for example `Argenti r.II Rifle`. The data gives the code name, for example `RifleC`.
+
 - A request names one item of the Mass Production Factory, a goal of 1 or more full queues, and an optional priority rank (1 first). It is for the current war. A guild has one open request for each item: a new request of the item changes the goal and the rank of the open request.
 - A request without a goal is indefinite. It counts the queues of the item, and only a member closes it. A change can add or remove the goal of an open request.
 - A full queue is 9 crates of the item, or 5 crates for `Vehicles` and `Structures`. Only a batch of a Mass Production Factory with the crates of a full queue of the one item counts, as one queue ([Factories](#factories)). A smaller batch, a batch with more than one item, and a batch of a Factory count 0.
@@ -215,6 +217,7 @@ A guild sets goals for the Mass Production Factory: a number of full queues of o
 - The last queue fulfils a request with a goal. A goal at or below the done queues also fulfils it. A member can close an open request: its goal becomes the done queues, and it is fulfilled. A request without done queues cannot close: a member cancels it. A closed or cancelled request does not count more batches.
 - The server keeps each batch that counted, with the Discord user of its upload. Thus a request gives its contributors: the members and their queues. A batch from an upload without a Discord user counts, without a member.
 - The item is a code name of the Mass Production Factory, a display name, or a part of one, as for the search tools. The server refuses an item that matches no item of the Mass Production Factory, or more than one.
+- The open requests come first by rank, 1 first. The requests without a rank share one place after the ranked requests. The requests of one place come by the display name of the item. Then come the closed requests, the last closed first.
 - A change needs the access `targets` ([Guild settings](#guild-settings)). The server writes one audit line to the log for each change.
 - Each crate of a counted queue is a point of its member on the requests board ([Leaderboard](#leaderboard)).
 - The metrics `custos.requests`, `custos.requests.crates`, `custos.requests.open.age`, and `custos.requests.fulfilment.duration` give the requests, their crates, the age of the open requests, and the time to their fulfilment ([Telemetry and health](#telemetry-and-health)).
@@ -463,7 +466,7 @@ The [production requests](#production-requests) give four event types. An event 
 
 | Member | Content |
 |---|---|
-| `message.text` | The item and the state, for example `Request Rifle: 3 queues of 9 crates, rank 1`, `Request Rifle: queues of 9 crates, no limit`, `Request Rifle: 2/3 queues (+1 Alpha)`, `Request Rifle: 2 queues (+1 Alpha)` without a goal, `Request Rifle: done, 3/3 queues (Alpha 2, Bravo 1)`, or `Request Rifle: cancelled at 1/3 queues`. The text of `request.fulfilled` names at most 5 contributors, with `unknown` for a member without a name, then `+N more`. |
+| `message.text` | The display name of the item and the state, for example `MPF Order Argenti r.II Rifle: 3 queues of 9 crates, rank 1`, `MPF Order BMS - Packmule Flatbed: queues of 5 crates, no limit`, `MPF Order Argenti r.II Rifle: 2/3 queues (+1 Alpha)`, `MPF Order BMS - Packmule Flatbed: 2 queues (+1 Alpha)` without a goal, `MPF Order Argenti r.II Rifle: done, 3/3 queues (Alpha 2, Bravo 1)`, or `MPF Order Argenti r.II Rifle: cancelled at 1/3 queues`. The text of `request.fulfilled` names at most 5 contributors, with `unknown` for a member without a name, then `+N more`. |
 | `message.reference` | `request:<request ID>`, for the four types. Thus each event of a request replaces its message in Custos. |
 | `message.kind` | `alert` for `request.created`, and `event` for the other types. |
 | `guild_id` | The guild of the request. |

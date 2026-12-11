@@ -38,10 +38,10 @@ internal static partial class McpSetup
         + "A leaderboard ranks the Discord members of a guild by the points of their activity, "
         + "such as the stockpiles that their uploads update. Custos also counts the crates "
         + "that the members queue at the factories, by item, category, and member, and keeps "
-        + "the production requests of a guild: goals of full queues of one item of the mass "
-        + "production factory, with the members who fulfilled them. Custos does not hold "
-        + "player profiles, crews, tasks, or plans. It does not know the war map or the front "
-        + "lines.";
+        + "the production requests (MPF orders) of a guild: goals of full queues of one item of "
+        + "the mass production factory, with the members who fulfilled them. Custos does not "
+        + "hold player profiles, crews, tasks, or plans. It does not know the war map or the "
+        + "front lines.";
 
     /// <summary>The card with the sections of the pin workflows, so that the model knows the data
     /// before a call. The legend of each section comes with the result of

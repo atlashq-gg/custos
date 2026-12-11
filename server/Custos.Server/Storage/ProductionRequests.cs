@@ -149,7 +149,9 @@ public sealed partial class ProductionRequests(
     /// <summary>The requests of the guild in the current war, or <c>null</c> when no war is
     /// current. Without <paramref name="state"/>, all states. With <paramref name="member"/>,
     /// only the requests that the member fulfilled queues of. The open requests come first by
-    /// rank, then the closed requests from the last closed.</summary>
+    /// rank. The requests without a rank share one place after the ranked requests, and the
+    /// requests of one place come by the name of the item. Then come the closed requests, from
+    /// the last closed.</summary>
     public async Task<IReadOnlyList<RequestRecord>?> ListAsync(
         long guildId,
         RequestState? state,
@@ -183,7 +185,7 @@ public sealed partial class ProductionRequests(
                 .OrderBy(r => r.State != RequestState.Open)
                 .ThenBy(r => r.State == RequestState.Open ? r.Rank ?? int.MaxValue : 0)
                 .ThenByDescending(r => r.ClosedAt)
-                .ThenBy(r => r.CreatedAt),
+                .ThenBy(r => catalog.DisplayName(r.CodeName), StringComparer.OrdinalIgnoreCase),
         ];
     }
 
@@ -217,7 +219,7 @@ public sealed partial class ProductionRequests(
     )
     {
         if (queues < 1)
-            return TargetResult<RequestOutcome>.Refused("A request has 1 or more queues.");
+            return TargetResult<RequestOutcome>.Refused("An MPF order has 1 or more queues.");
         if (rank < 1)
             return TargetResult<RequestOutcome>.Refused("The rank must be 1 or more.");
         if (Resolve(item, out var refusal) is not { } found)
@@ -318,13 +320,13 @@ public sealed partial class ProductionRequests(
             cancellationToken
         );
         if (row is null)
-            return TargetResult<RequestOutcome>.Refused("The guild has no request with this ID.");
+            return TargetResult<RequestOutcome>.Refused(NoRequest);
         if (row.State != OpenState)
-            return TargetResult<RequestOutcome>.Refused($"The request is {row.State}.");
+            return TargetResult<RequestOutcome>.Refused($"The MPF order is {row.State}.");
         if (state == RequestState.Fulfilled && row.Done == 0)
         {
             return TargetResult<RequestOutcome>.Refused(
-                "The request has no done queues. Cancel it instead."
+                "The MPF order has no done queues. Cancel it instead."
             );
         }
 
@@ -562,6 +564,9 @@ public sealed partial class ProductionRequests(
     private static string Name(RequestChange change) => change.ToString().ToLowerInvariant();
 
     private const string NoWar = "No war is current.";
+
+    /// <summary>The refusal of an unknown request. People call a request an MPF order.</summary>
+    internal const string NoRequest = "The guild has no MPF order with this ID.";
 
     [LoggerMessage(
         Level = LogLevel.Information,
