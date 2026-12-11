@@ -7,9 +7,9 @@ using static Optio.Tests.Infrastructure.DiscordModels;
 namespace Optio.Tests.Infrastructure;
 
 /// <summary>
-/// Discord messages for the tests, in the guild of <see cref="FakeMembers"/>. In
-/// <c>general</c>, each member and the bot can send. <c>staff</c> denies the members.
-/// <c>muted</c> denies the bot. The role Readers is mentionable, the role Officers is not.
+/// Discord messages for the tests, in the guild of <see cref="FakeMembers"/>. The reader has the
+/// nickname Rita. In <c>general</c>, each member and the bot can send. <c>staff</c> denies the
+/// members. <c>muted</c> denies the bot. The role Readers is mentionable, the role Officers is not.
 /// </summary>
 internal sealed class FakeMessenger : IDiscordMessenger
 {
@@ -64,7 +64,7 @@ internal sealed class FakeMessenger : IDiscordMessenger
             user switch
             {
                 FakeMembers.Owner => User(guild, user),
-                FakeMembers.Reader => User(guild, user, FakeMembers.ReadRole),
+                FakeMembers.Reader => Member(guild, user, "Rita", FakeMembers.ReadRole),
                 _ => null,
             }
         );

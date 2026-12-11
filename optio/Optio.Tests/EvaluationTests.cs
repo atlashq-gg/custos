@@ -2,7 +2,9 @@ using System.Collections.Concurrent;
 using System.Globalization;
 using System.Text.Json;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using Optio.Discord;
 using Optio.Harness;
 using Optio.Queries;
 using Optio.Schedules;
@@ -47,6 +49,7 @@ public sealed class EvaluationTests
     private static readonly IInternalTool[] InternalTools =
     [
         new CurrentTime(TimeProvider.System),
+        new CurrentUser(null!),
         new DiscordTools.ListChannels(null!),
         new DiscordTools.ListRoles(null!),
         new DiscordTools.FindMember(null!, null!),
@@ -142,51 +145,22 @@ public sealed class EvaluationTests
         bool sends
     )
     {
-        var options = await OptionsAsync(null);
         var discord = new FakeMessenger();
         var custos = new FakeTools();
-        var harness = new QueryHarness(
-            new AnthropicModelClient(Options.Create(options)),
-            QueryHarnessTests.Sources(
-                custos,
-                options,
-                new CurrentTime(TimeProvider.System),
-                new DiscordTools.DirectMe(discord)
-            ),
-            Options.Create(options),
-            TimeProvider.System,
-            QueryHarnessTests.Recorder()
-        );
-        var now = DateTimeOffset.UtcNow;
 
-        var result = await harness.RunAsync(
-            new QueryRecord(
-                ScheduledQuery.Reference("evaluation", now),
-                "client",
-                Guild,
-                FakeMembers.Reader,
-                question,
-                NewConversation: true,
-                QueryStates.Working,
-                null,
-                null,
-                null,
-                "scheduler",
-                now
-            ),
+        var answer = await LiveAsync(
+            question,
+            custos,
+            discord,
             new ToolUser("", Guild, FakeMembers.Reader),
-            [],
-            MemberPrompts.None,
-            now + options.PartBudget,
-            _ => Task.CompletedTask,
-            default,
-            approved: []
+            scheduled: true,
+            new DiscordTools.DirectMe(discord)
         );
 
         TestContext.Out.WriteLine(
             $"Calls: {string.Join(", ", custos.Calls.Select(c => c.Name))}\n"
                 + $"Direct: {string.Join(" | ", discord.Direct.Select(d => d.Content))}\n"
-                + $"Answer: {((PartAnswer)result).Answer}"
+                + $"Answer: {answer}"
         );
         using (Assert.EnterMultipleScope())
         {
@@ -203,50 +177,107 @@ public sealed class EvaluationTests
     [Test]
     public async Task Answer_gives_a_time_of_a_tool_in_the_zone_and_the_format_of_the_user()
     {
-        var options = await OptionsAsync(null);
         var custos = new FakeTools
         {
             Result = """{"name":"Red River Refinery","last_upload":"2026-12-02T19:45:00Z"}""",
         };
-        var harness = new QueryHarness(
-            new AnthropicModelClient(Options.Create(options)),
-            QueryHarnessTests.Sources(custos, options, new CurrentTime(TimeProvider.System)),
-            Options.Create(options),
-            TimeProvider.System,
-            QueryHarnessTests.Recorder()
-        );
-        var now = DateTimeOffset.UtcNow;
 
-        var result = await harness.RunAsync(
-            new QueryRecord(
-                "evaluation",
-                "client",
-                Guild,
-                FakeMembers.Reader,
-                "When was the last upload of Red River Refinery?",
-                NewConversation: true,
-                QueryStates.Working,
-                null,
-                null,
-                null,
-                "owner",
-                now
-            ),
-            new ToolUser("", Guild, FakeMembers.Reader, "America/New_York", "en-US"),
-            [],
-            MemberPrompts.None,
-            now + options.PartBudget,
-            _ => Task.CompletedTask,
-            default
+        var answer = await LiveAsync(
+            "When was the last upload of Red River Refinery?",
+            custos,
+            new FakeMessenger(),
+            new ToolUser("", Guild, FakeMembers.Reader, "America/New_York", "en-US")
         );
-
-        var answer = ((PartAnswer)result).Answer;
         TestContext.Out.WriteLine($"Answer: {answer}");
         using (Assert.EnterMultipleScope())
         {
             Assert.That(answer, Does.Contain("2:45 PM"));
             Assert.That(answer, Does.Not.Contain("UTC").And.Not.Contain("19:45"));
         }
+    }
+
+    /// <summary>
+    /// A whole live query of the reader with the real model and the opening calls (#337): the
+    /// answer has the display name and a role of the user, as <see cref="CurrentUser"/> gives
+    /// them.
+    /// </summary>
+    [Test]
+    public async Task Answer_knows_the_name_and_the_roles_of_the_user()
+    {
+        var custos = new FakeTools();
+
+        var answer = await LiveAsync(
+            "What is my name here, and which roles do I have?",
+            custos,
+            new FakeMessenger(),
+            new ToolUser("", Guild, FakeMembers.Reader)
+        );
+
+        TestContext.Out.WriteLine($"Answer: {answer}");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(answer, Does.Contain("Rita"));
+            Assert.That(answer, Does.Contain("Readers"));
+            Assert.That(custos.Calls, Is.Empty);
+        }
+    }
+
+    /// <summary>A whole live query of the reader with the real model, the fake tools of Custos,
+    /// <see cref="CurrentTime"/>, <see cref="CurrentUser"/> with <paramref name="discord"/>, and
+    /// <paramref name="tools"/>. A scheduled query has no approved tool. Gives the
+    /// answer.</summary>
+    private static async Task<string> LiveAsync(
+        string question,
+        FakeTools custos,
+        FakeMessenger discord,
+        ToolUser user,
+        bool scheduled = false,
+        params IInternalTool[] tools
+    )
+    {
+        var options = await OptionsAsync(null);
+        var harness = new QueryHarness(
+            new AnthropicModelClient(Options.Create(options)),
+            QueryHarnessTests.Sources(
+                custos,
+                options,
+                [
+                    new CurrentTime(TimeProvider.System),
+                    new CurrentUser(
+                        new MessageTargets(discord, NullLogger<MessageTargets>.Instance)
+                    ),
+                    .. tools,
+                ]
+            ),
+            Options.Create(options),
+            TimeProvider.System,
+            QueryHarnessTests.Recorder()
+        );
+        var now = DateTimeOffset.UtcNow;
+        var result = await harness.RunAsync(
+            new QueryRecord(
+                scheduled ? ScheduledQuery.Reference("evaluation", now) : "evaluation",
+                "client",
+                Guild,
+                FakeMembers.Reader,
+                question,
+                NewConversation: true,
+                QueryStates.Working,
+                null,
+                null,
+                null,
+                scheduled ? "scheduler" : "owner",
+                now
+            ),
+            user,
+            [],
+            MemberPrompts.None,
+            now + options.PartBudget,
+            _ => Task.CompletedTask,
+            default,
+            approved: scheduled ? [] : null
+        );
+        return ((PartAnswer)result).Answer;
     }
 
     /// <summary>The options of the environment, with the example system prompt when the
@@ -291,14 +322,15 @@ public sealed class EvaluationTests
             ? tools
             : QueryHarness.ScheduledTools(tools, approved);
 
-        // The opening of a query: the call of the current time after the question.
-        var opening = CurrentTime.OpeningCall(
-            approved is null
-                ? "evaluation"
-                : ScheduledQuery.Reference("evaluation", DateTimeOffset.UtcNow)
-        );
+        // The opening of a query: the calls of the current time and of the user after the
+        // question. The evaluation has no Discord, so the user is a fixed member.
+        var reference = approved is null
+            ? "evaluation"
+            : ScheduledQuery.Reference("evaluation", DateTimeOffset.UtcNow);
+        var timeCall = CurrentTime.OpeningCall(reference);
+        var userCall = CurrentUser.OpeningCall(reference);
         var time = await InternalTools[0]
-            .CallAsync(new ToolUser("", Guild, 0), opening.Arguments, default);
+            .CallAsync(new ToolUser("", Guild, 0), timeCall.Arguments, default);
         return await new AnthropicModelClient(Options.Create(options)).NextAsync(
             new ModelRequest(
                 system,
@@ -306,14 +338,24 @@ public sealed class EvaluationTests
                 [
                     new UserMessage(question),
                     .. QueryHarness.Opening(
-                        opening,
-                        new ToolResult(opening.Id, time.Content, time.IsError)
+                        [timeCall, userCall],
+                        [
+                            new ToolResult(timeCall.Id, time.Content, time.IsError),
+                            new ToolResult(userCall.Id, EvaluationUser, false),
+                        ]
                     ),
                 ]
             ),
             default
         );
     }
+
+    /// <summary>The output of <see cref="CurrentUser"/> for the evaluation.</summary>
+    private const string EvaluationUser = """
+        {"user_id":"400000000000000002","display_name":"Rita","username":"rita",
+        "roles":[{"role_id":"500000000000000001","name":"Logi"}],"administrator":false,
+        "guild_name":"Evaluation"}
+        """;
 
     private static EvaluationSet Set(string file) =>
         Sets.GetOrAdd(file, f =>
