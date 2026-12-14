@@ -6,7 +6,7 @@ description: Switch the leaderboard of your regiment on or off.
 import { Steps } from '@astrojs/starlight/components';
 import { ArrowLink, Links } from 'site-theme/components';
 
-The leaderboard ranks your members by points. A member gets one point for each stockpile that the member makes newer with an upload. A repeat upload gives no point. The board is on by default. Only an admin can switch it on or off.
+The leaderboard ranks your members by points, to encourage them to keep the records current. It has a board for uploads, a board for production, and a board for MPF orders. The board is on by default. Only an admin can switch it on or off.
 
 ## Switch it on or off
 
@@ -26,16 +26,18 @@ The leaderboard ranks your members by points. A member gets one point for each s
 
 This is a part of the records document. [First setup](/manage/#filled-settings-examples) shows the full document.
 
-- The board needs the read access. Only members with a read role, and admins, can show it. [Access to the records](/manage/records-access/) tells how to set it.
-- The records bot counts the points also when the board is off. When you switch it on, the points are there.
-- Members choose the period: the current war, the last 7 days, or all wars. A member can also show the board to the whole channel.
+The switch is for all boards. When it is off, members cannot show any board. The records bot still counts the points, so they are there when you switch it on.
 
-Members learn how to use the board on the player page.
+## What your members see
+
+- To read a board, a member needs a role in `ReadRoleIds`, or must be an admin. [Access to the records](/manage/records-access/) tells how to set it.
+- With `/custos leaderboard`, members choose the board, the period (the current war, the last 7 days, or all wars), and for the production and MPF order boards a category of items.
+- The reply is private. A member who sets the option `public` posts the board in the channel instead, without the row of the member.
 
 ## Related pages
 
 <Links>
-	<ArrowLink href="/players/leaderboard/">Leaderboard, for players</ArrowLink>
+	<ArrowLink href="/players/leaderboard/">Leaderboard</ArrowLink>
 	<ArrowLink href="/manage/records-access/">Access to the records</ArrowLink>
 	<ArrowLink href="/commands/">Discord commands</ArrowLink>
 </Links>
