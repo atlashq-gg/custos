@@ -1,122 +1,146 @@
 ---
 title: Who can see what
-description: What Optio stores, who can read it, how long it stays, and what goes to other parties. This is the privacy page of Optio.
+description: What Optio and the stockpile records store about you, who can read it, how long it stays, and which third party gets it.
 ---
 
 import { ArrowLink, ClientBox, Links } from 'site-theme/components';
 
-## What Optio stores
+<ClientBox href="https://custos.atlashq.gg/guides/privacy/" link="Privacy Statement">Custos is the app on your PC. It reads the save files of Foxhole and sends your map data to Optio. The Privacy Statement of Custos tells what the app reads, sends, and stores on your PC. This page tells what happens to your data after Custos sends it.</ClientBox>
+
+Our project hosts Optio for invited regiments in closed testing. If your regiment runs its own Optio, the operator of that Optio holds the data and sets the times.
+
+## What is stored
+
+The stockpile records keep what Custos uploads, and the data that comes from it. Optio keeps what it needs to answer your questions.
 
 | Data | What it holds |
 |---|---|
-| Stockpile records | The stockpiles, the items with their quantities, the structures with their names, and the war. They come from the uploads of your regiment's members. Optio does not keep the map data file. |
+| Stockpiles and structures | The stockpiles, the items with their quantities, and the structures with their names, for each war. Also what the map pins of a structure show, for example unlocked tech, the settings of a maintenance tunnel, resource fields, and the queues of refineries and factories. The records keep the data of the file, not the file. |
 | Who uploaded | The Discord user of each upload. |
-| Points | The points of each member for the leaderboard. |
-| Targets, templates, and names | Your regiment's targets, templates, and depot names. Each change of a target also keeps the time, the member, and the new list. |
-| Settings of your regiment | The roles for each kind of access, the allies, the limits, and the regiment instructions. |
-| Timeouts | The members with a timeout, with the end and the reason. |
-| Use | One row for each request to the model: the time, the regiment, the member, the amounts of work, and a reference at the model provider. The row holds no text of your question. |
-| Conversations | Your last questions, the answers, and the data that Optio read for them. |
-| Schedules | Your reminders and scheduled questions, with their targets. |
+| Production | The batches that you queue at a factory: the category, the items, the crates, and the estimated end, with your Discord user. For a refinery, the orders that you queue and the material that you put in. |
+| MPF orders | The orders of your regiment, with the member who made and closed each order. Each full queue that counted is kept with the Discord user of its upload, so an order shows its contributors. |
+| Points | Your points on each board of the leaderboard. |
+| Targets, templates, and names | The targets, the templates, and the depot names of your regiment. Each change of a target also keeps the time, the member, and the new list. A change of a depot name is not in this history, but it is in the log. |
+| Settings of your regiment | The roles for each kind of access, the allies, the regiment instructions, and the limits. The roles and the allies are IDs. |
+| Use | One row for each request to the model: the time, your regiment, you, the amounts of work, and a reference at the model provider. The row holds no text of your question. |
+| Conversation | Your last questions, the answers, the tool calls, and the data that Optio read for them. |
+| Schedules | Your reminders and scheduled questions: the text, the repeat, the time zone, the targets, and the tools that you approved. |
+| Memories | The notes that you asked Optio to save: the title, the text, the scope, who made it, and who changed it last. |
 | Permission to run while you are away | One saved permission for each member and each regiment. Optio keeps it encrypted. |
+| Timeouts | The members with a timeout, with the end and the reason. |
+| Logs | An audit line for each change of a setting, each use of a tool, and each change of a schedule, a memory, or a timeout. |
 
-The Custos app sends the map data file to Optio. [Privacy, on the Custos site](https://custos.atlashq.gg/guides/privacy/) tells what the app reads, sends, and stores on your PC.
+The stockpile records keep Discord user IDs, and no Discord names. They get a name from Discord when a result shows it, and keep it in memory for 10 minutes. Optio and the stockpile records read your roles from your regiment's Discord server when you upload, ask, or use a command.
 
-## Who can see the records
+## Who can see it
 
 | Reader | What the reader sees |
 |---|---|
-| A member with the role to read | The stockpile records of your regiment. The leaderboard. The targets. |
-| A member with no role to read | No stockpile records and no stock messages. If your regiment sets no role to read, only admins can read. |
-| A member with a role to ask Optio | The answers of Optio. Optio reads the records with the rights of that member. |
-| An admin of your regiment | Everything above, and the settings of your regiment. An admin has each kind of access. |
-| An allied regiment | The stockpile records and the stock messages of your regiment, only for the members of the ally who have the role to read in their own regiment. |
+| You | Your own use as a percent (`/optio usage`), your schedules, and the memories that you can see. |
+| A member with the role to read | The stockpile records of your regiment, with the leaderboard, the targets, and the MPF orders. The leaderboard, the history of a target, a template, and an MPF order show members by their names. A search of the production shows the crates of each member. |
+| A member with the role to ask Optio | The answers of Optio, and the memories of your regiment and of the roles that the member has. Optio reads the records with the rights of that member. |
+| A moderator of your regiment | The timeouts, and the schedules and memories of all members, with the owner of each. A moderator can see the text of your memory that is only for you. The commands of a moderator do not show conversations. |
+| An admin of your regiment | Everything above, and the settings of your regiment. An admin can also see the use of the regiment and of each member in tokens. An admin has each kind of access. |
+| An allied regiment | See "Allies" below. |
 | The operator | See "The operator" below. |
 
-An admin of your regiment sets the roles. See [Who can do what](/manage/rights/).
+A member with no role to read sees no stockpile records and no stock messages. If your regiment sets no role to read, only admins can read. An admin sets the roles: see [Who can do what](/manage/rights/).
 
 ### Allies
 
-Your admin can share the records with an allied regiment, and can stop it at any time. An ally reads the stockpiles, the items, and the structures of your regiment. The ally sees your depot names where the ally has no names of its own. The ally also gets the messages about stock changes in your stockpiles.
+Your admin can share the records with an allied regiment, and can stop it at any time. The members of the ally who have the role to read in their own regiment can then:
 
-An ally does not see your settings, your regiment instructions, your members' use, or your conversations. Your targets stay with your regiment. An ally's alerts can use your targets when the ally has none for that stockpile.
+- Read your stockpiles, the items, and the structures, with the names of your depots where the ally has no names of its own.
+- Get the messages about your structures: stock changes, stock below the minimum, unlocked tech, tunnel changes, resource fields, and refineries and factories.
+- Ask Optio about your records.
 
-See [Share with allies](/manage/allies/).
+An ally does not see your settings, your regiment instructions, your use, your conversations, your schedules, or your memories. An ally cannot change your records. Your MPF orders and the production of your members stay with your regiment, and so do the points. Your targets stay with your regiment, but the stock alerts of an ally use your targets when the ally has none for that stockpile.
+
+<ArrowLink href="/manage/allies/">Share with allies</ArrowLink>
 
 ### The operator
 
-The operator runs Optio and the stockpile records. The operator keeps the database and the logs, so the operator can read what Optio stores. The operator is not a role in your regiment. The operator also sets some limits, and can see the use of each regiment and member.
-
-The logs hold an audit line for each change of a setting and for each use of a tool. The line of a setting change names the regiment and the member. Retention of the logs: [LOG RETENTION OF THE OPERATOR].
+The operator runs Optio and the stockpile records. The operator holds the database and the logs, so the operator can read what Optio stores. The operator is not a role in your regiment. The operator also sets limits, and can see the use of each regiment and each member.
 
 ## What goes to other parties
 
 ### The model provider
 
-Optio answers your questions with a model. The model comes from a provider, Anthropic. For each question, Optio sends this to the provider:
+Optio sends your questions to the Claude API of Anthropic. With each question, Optio sends this:
 
-- Your question and your earlier questions in the conversation.
-- The rules of Optio, the regiment instructions, and the instructions for your roles.
-- The data that Optio reads to answer, for example items and stockpiles.
+- Your question, and your earlier questions, the tool calls, and the answers of the conversation.
+- Facts about you from Discord: your Discord user ID, your display name in your regiment's Discord server, your username, your roles, and whether you are an administrator.
+- The texts of your regiment: the instructions of the regiment, and the instructions for your roles.
+- The memories that you can see. The title of each goes with every question. The text goes when Optio reads the memory.
+- The results of the tools, for example items, stockpiles, production, and MPF orders.
+- The time zone and the language of your PC, which Custos sends with a question.
 
-The provider keeps its own records under its own terms. [PROVIDER RETENTION AND TERMS: link and summary]
+The agreement of the operator of Optio with the provider applies. A question that you ask in your own AI app goes to the provider of that app: see [Use the records in your own AI app](/players/ai-apps/).
 
 ### Discord
 
-Optio and the records bot read the roles and the names of members in your regiment's Discord server. The records bot reads the roles of a member for each upload and each question. It keeps the names that it shows in results for a short time in memory only. The database keeps no names.
-
-Optio sends a message to a channel only after you accept it. Its tool for direct messages sends only to you. It sends no direct message to another member for you.
+Optio and the stockpile records connect to Discord with their own bots. They read the roles and the names of members in your regiment's Discord server. Optio sends a message to a channel only for a message that you accepted, or for a schedule that you made or approved. A message to a channel shows your name. Its tool for direct messages sends only to you. It cannot send a direct message to another member. A reminder that you send to another member shows your name to that member.
 
 ### The sign-in
 
 The sign-in page belongs to the operator of Optio. It tells Optio who you are in Discord and which regiment you use.
 
+### Metrics
+
+Optio and the stockpile records give counts to the operator, for example the queries, the tool calls, and the tokens. No metric holds a name or a Discord user. Some metrics hold your regiment. The metrics of open streams and of queries also hold the name and version of the client app, for example `Custos` and its version. Custos sends them in each request.
+
+## While you are away
+
+A scheduled question runs while you are not there. For this, Optio keeps a saved permission of yours, encrypted. Optio uses it only for your scheduled questions. A scheduled question can use only the tools that you approved, and it sends a message only through a message tool. You end the permission with `/optio revoke`. Your schedules stay, but they do not run until you give a new permission. See [Reminders and scheduled questions](/players/reminders/).
+
 ## How long data stays
 
 | Data | How long |
 |---|---|
-| Stockpile records | Until the operator removes the records of a war. The operator does this by hand. |
+| Stockpiles, structures, production, and MPF orders | Until the operator removes the records of a war. This is not automatic. |
 | Points | They stay across wars. |
 | Templates | They stay across wars. |
-| Targets of a stockpile | Until the end of the war. |
-| Use | The operator sets the time. The default is 90 days. |
-| Record of a question | Removed one hour after its last change. |
-| Conversation | The follow-up time that the operator sets. The default is 10 minutes. Then the conversation ends. |
-| Stock messages | The message broker keeps them for a replay time that the operator sets. The default is 15 minutes. Optio keeps no copy. |
-| Schedules | Until you cancel them or a moderator cancels them. |
-| Permission to run while you are away | Until you remove it, or until the operator's idle time ends it. |
+| Targets of a stockpile and depot names | They are for one war, and they start again in the next war. The records of the earlier war stay until the operator removes them. |
+| Use | The operator sets the time. |
+| Conversation | The follow-up time that the operator sets. Then the conversation ends. |
+| Record of a question | One hour after its last change at most. |
+| Messages of stock changes | The message broker keeps them for a replay time that the operator sets. |
+| Schedules | A schedule that runs one time ends after the run. A repeating schedule stays until you cancel it, or a moderator cancels it. Optio does not remove a finished or cancelled schedule by itself. |
+| Memories | Until the end of the memory: its lifetime, or the end of the war when the memory is for this war. The operator sets the longest times. Optio then deletes the memory. |
+| Permission to run while you are away | Until you remove it, or until it is not used for the idle time of the sign-in service. |
 | Timeouts | Until a moderator removes them, or until the end that was set. |
-| Logs | [LOG RETENTION OF THE OPERATOR] |
+| Logs | The operator sets the time. |
+
+For the times that we use for hosted Optio, ask us on our [Discord](https://discord.gg/atlashq).
 
 ## Remove your data
 
 You can do these steps yourself:
 
-- Cancel your schedules: `/optio schedules cancel`
 - Remove your permission to run while you are away: `/optio revoke`
-- If you have the role, remove a depot name or a target. The history of a change stays.
+- Cancel a schedule: `/optio schedules cancel`
+- Delete a memory that you can change: `/optio memories delete`, or ask Optio to delete it.
+- Sign out in Custos. This deletes the tokens on your PC. It does not delete data at Optio.
+- If you have the role, remove a depot name or a target. The history of a target change stays.
 
-For all other data, for example the records of a war or your points: [HOW TO ASK FOR REMOVAL. No source says how a member or a regiment gets data removed.]
+For all other data, for example the records of a war, your uploads, or your points, ask us on our [Discord](https://discord.gg/atlashq).
 
 ## The end of a war
 
-A new war starts new records. The records of the earlier war stay until the operator removes them. Depot names and targets of the stockpiles are for one war, so they start again. Templates and points stay. [WHAT THE OPERATOR DOES WITH THE RECORDS OF AN ENDED WAR]
+A new war starts new records. The records of the earlier war stay until the operator removes them. Depot names and targets are for one war, so they start again. Templates and points stay. Memories of the war end with it.
 
-## If a member leaves
+## If you leave your regiment
 
-A member who leaves your regiment's Discord server can no longer read, ask, or upload. [WHAT HAPPENS TO THE UPLOADS AND POINTS OF A MEMBER WHO LEAVES. No source says.] Admins find the steps on [Members and wars](/manage/members-and-wars/).
-
-## If the project stops
-
-The tool is public for the two factions. If it is found to be inappropriate, development stops and the service ends. [WHAT HAPPENS TO STORED DATA WHEN THE SERVICE ENDS]
-
-<ClientBox href="https://custos.atlashq.gg/guides/privacy/" link="Privacy, on the Custos site">The Custos app reads the save files of the game and sends the map data to Optio. The page on the Custos site tells what the app reads, sends, and stores on your PC.</ClientBox>
+When you leave your regiment's Discord server, you can no longer read, ask, or upload, and your scheduled questions do not run. The uploads and the points that you made stay with the records of the regiment. The memories and schedules that you made stay until they end, or until a moderator of your regiment removes them.
 
 ## Related pages
 
 <Links>
+	<ArrowLink href="/players/memories/">What Optio remembers</ArrowLink>
+	<ArrowLink href="/players/production/">Production and MPF orders</ArrowLink>
+	<ArrowLink href="/players/limits/">How much you can ask</ArrowLink>
 	<ArrowLink href="/manage/rights/">Who can do what</ArrowLink>
-	<ArrowLink href="/manage/allies/">Share with allies</ArrowLink>
+	<ArrowLink href="/manage/moderation/">Moderation</ArrowLink>
 	<ArrowLink href="/manage/members-and-wars/">Members and wars</ArrowLink>
-	<ArrowLink href="https://custos.atlashq.gg/guides/safety/">Is Custos safe?, on the Custos site</ArrowLink>
+	<ArrowLink href="https://custos.atlashq.gg/guides/safety/">Is Custos safe?</ArrowLink>
 </Links>

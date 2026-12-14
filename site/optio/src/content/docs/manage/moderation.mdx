@@ -1,41 +1,52 @@
 ---
 title: Moderation
-description: Stop a member who abuses Optio, and cancel the schedules of a member.
+description: Stop a member who abuses Optio, and cancel the schedules or delete the memories of a member.
 ---
 
-import { ArrowLink, Links, Placeholder } from 'site-theme/components';
+import { ArrowLink, Links } from 'site-theme/components';
 
-A moderator uses the command `/optiomod`. An admin is always a moderator. [Access to Optio](/manage/optio-access/) tells how to set the moderator roles. Each reply shows only to the moderator, and Optio writes each change to its audit log. [Who can do what](/manage/rights/) shows all rights.
+A moderator uses the command `/optiomod`. An admin is always a moderator. To give the moderator right to a role, send `/optioadmin moderators add role:@R`. To take it away, send `/optioadmin moderators remove role:@R`. Discord shows `/optiomod` to each member, but Optio checks the role each time. Each reply shows only to the moderator, and Optio writes each change to its audit log. [Who can do what](/manage/rights/) shows all rights.
 
 ## Time out a member
 
 A timeout stops a member from asking Optio and from making a schedule. It lasts until it ends, or until a moderator removes it.
 
-Send `/optiomod timeout set user:@U [seconds] [reason]`. You can also remove a timeout and list the timeouts. [Discord commands](/commands/) shows how.
+Send `/optiomod timeout set user:@U [seconds] [reason]`. To remove a timeout, send `/optiomod timeout remove user:@U`. To see the timeouts, send `/optiomod timeout list`.
 
 - With no `seconds`, the timeout has no end.
 - The reason has 500 characters at most. The member sees it.
 - A new timeout replaces the earlier one. The longest timeout with an end is 10 years.
 - The member gets a direct message when you set or remove a timeout. The message shows the end and the reason. It does not name you.
 - A timeout of the member in Discord also stops Optio.
-- The list of timeouts shows the newest 25.
-
-<Placeholder text="[SCREENSHOT PLACEHOLDER: The reply of the timeout list command.]" />
+- A member in a timeout can still list, view, and cancel their own schedules, and list, view, and delete their own memories.
 
 ## Schedules of members
 
-A member can make reminders and scheduled questions. The schedules of a member stay during a timeout, but they do not run.
+A member can make reminders and scheduled questions. The schedules of a member stay during a timeout, but they do not run. You can use these commands:
 
-A moderator can do these tasks with the command `schedules`:
+| Command | What it does |
+|---|---|
+| `/optiomod schedules list [user:@U]` | Lists the active schedules of your regiment, or of one member. The list shows 20 at most. |
+| `/optiomod schedules search text:T` | Finds the schedules with the text in the message or question, or with a channel, a role, or a member as target whose name holds the text. The name of a member must start with the text. |
+| `/optiomod schedules view id:S` | Shows one schedule in full, with its owner. |
+| `/optiomod schedules cancel id:S reason:R` | Cancels a schedule. The reason is required. |
 
-- List the schedules of your regiment, or of one member. The list shows 20 at most.
-- Search the schedules by a text, or by the name of a channel, a role, or a member that a schedule targets. The name of a member must start with the text.
-- View one schedule in full, with its owner.
-- Cancel a schedule. Send `/optiomod schedules cancel id:S reason:R`. The reason is required.
+Each schedule has an ID of 8 letters and digits. The list shows it. The owner of a cancelled schedule gets a direct message with the schedule and the reason. The message does not name you.
 
-Each schedule has an ID of 8 letters and digits. The list shows it.
+## Memories of members
 
-The owner of a cancelled schedule gets a direct message with the schedule and the reason. The message does not name the moderator.
+Members can ask Optio to save notes. See [What Optio remembers](/players/memories/). You can look at these notes and delete them:
+
+| Command | What it does |
+|---|---|
+| `/optiomod memories list [user:@U]` | Lists the memories of your regiment, or the memories that one member made, with the creator of each. The list shows 20 at most. |
+| `/optiomod memories search text:T` | Finds the memories with the text in the title or in the body. |
+| `/optiomod memories view id:M` | Shows one memory in full, with its creator. |
+| `/optiomod memories delete id:M reason:R` | Deletes a memory. The reason is required. |
+
+You see each memory of your regiment, including the ones that a member made only for themselves. The page for players tells them this.
+
+The creator of a deleted memory gets a direct message with the title and the reason. The message does not name you.
 
 ## What a moderator cannot do
 
@@ -50,5 +61,6 @@ The owner of a cancelled schedule gets a direct message with the schedule and th
 	<ArrowLink href="/manage/rights/">Who can do what</ArrowLink>
 	<ArrowLink href="/manage/optio-access/">Access to Optio</ArrowLink>
 	<ArrowLink href="/players/reminders/">Reminders and scheduled questions</ArrowLink>
+	<ArrowLink href="/players/memories/">What Optio remembers</ArrowLink>
 	<ArrowLink href="/commands/">Discord commands</ArrowLink>
 </Links>

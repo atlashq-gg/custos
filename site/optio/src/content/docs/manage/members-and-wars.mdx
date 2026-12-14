@@ -1,6 +1,6 @@
 ---
 title: Members and wars
-description: What happens when a member leaves, what happens when a new war starts, and how to bring your members.
+description: What happens when a member leaves, what starts again with a new war, and how to bring your members.
 ---
 
 import { ArrowLink, Links } from 'site-theme/components';
@@ -9,7 +9,7 @@ import { ArrowLink, Links } from 'site-theme/components';
 
 - The access of the member ends at the next request. Roles are read from your regiment's Discord server each time.
 - Optio refuses a question from a person who is not a member. A scheduled question of that person does not run.
-- A moderator can cancel the schedules of the member. [Moderation](/manage/moderation/) shows how.
+- A moderator can cancel the schedules of the member, and delete the memories that the member made. [Moderation](/manage/moderation/) shows how.
 - The records bot keeps the points of the member.
 - To stop a member who stays in your regiment's Discord server, use a timeout. [Moderation](/manage/moderation/) shows how.
 
@@ -19,23 +19,28 @@ The records start again for each war. This is what changes:
 
 | Item | At a new war |
 |---|---|
+| Structures and their names | Start again |
 | Stock targets of a stockpile | End with the war |
-| Target templates | Stay. Apply a template to a new stockpile to set its targets again. |
-| Depot names | Start again |
+| MPF orders | End with the war. An order is for the current war. |
+| Memories for "this war" | End with the war |
+| Target templates | Stay. Apply a template to a stockpile to set its targets again. |
+| Memories kept for all wars | Stay |
 | Leaderboard: war and week | Start again |
 | Leaderboard: all wars | Stay |
 | Settings, roles, limits, instructions | Stay |
 
-To set the targets again, make the templates before the war ends. Then apply them to each stockpile in the new war. A member with the target access does this. [Name depots and set stock targets](/players/targets/) shows how.
+To set the targets again, make templates before the war ends. Then apply them to each stockpile in the new war. A member with the target access does this. [Name depots and set stock targets](/players/targets/) shows how. Members make new MPF orders in the same way. See [Production and MPF orders](/players/production/).
+
+The records of an old war stay until the operator of Optio removes them. This is not automatic, and you cannot do it yourself.
 
 ## Bring your members
 
 Each new member does these steps:
 
 1. Join your regiment's Discord server, and get the roles that you set. [Access to the records](/manage/records-access/) and [Access to Optio](/manage/optio-access/) tell which roles give which access.
-2. Install Custos, and sign in. The start page of Custos shows how.
+1. Install Custos, and sign in. The start page of Custos shows how.
 
-<ArrowLink href="https://custos.atlashq.gg/start/optio/">Start here, on the Custos site</ArrowLink>
+<ArrowLink href="https://custos.atlashq.gg/start/optio/">Using Custos with Optio</ArrowLink>
 
 A new member can send map data at once when you set no upload role. With an upload role, the member needs that role first.
 
@@ -44,6 +49,6 @@ A new member can send map data at once when you set no upload role. With an uplo
 <Links>
 	<ArrowLink href="/manage/moderation/">Moderation</ArrowLink>
 	<ArrowLink href="/players/targets/">Name depots and set stock targets</ArrowLink>
+	<ArrowLink href="/players/memories/">What Optio remembers</ArrowLink>
 	<ArrowLink href="/manage/rights/">Who can do what</ArrowLink>
-	<ArrowLink href="https://custos.atlashq.gg/start/optio/">Start here, on the Custos site</ArrowLink>
 </Links>

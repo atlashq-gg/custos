@@ -108,7 +108,7 @@ If the service refuses your refresh token, Custos signs you out, and you must si
 
 ## Read the logs
 
-Custos writes its log to the standard error output. It writes no log file. To read it, start Custos from a terminal. Set `RUST_LOG=debug` for more output.
+Custos writes its log to a file, and to the standard output. The file is `custos.log` in `~/.local/share/custos/` on Linux, and in `%LOCALAPPDATA%\custos\` on Windows. At 5 MiB, it becomes `custos.1.log`. For more detail, set `level = "debug"` in `[log]` of the [settings file](/guides/settings/), or set `RUST_LOG=debug` when you start Custos from a terminal.
 
 Custos also writes each message of the stream to `messages.jsonl`. The file is in `~/.local/share/custos/` on Linux, and in `%LOCALAPPDATA%\custos\` on Windows. See [Messages on your screen](/guides/messages/).
 

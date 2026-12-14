@@ -4,41 +4,109 @@ description: Optio is the default backend for Custos. It keeps one stock picture
 template: splash
 hero:
   title: One stock picture for your regiment
-  tagline: Optio is the default backend for Custos. It turns the uploads of your members into one stock picture, alerts, and answers.
+  tagline: Optio tracks stockpiles, maintenance supplies, facility production, field spawns, and garrison tech, streams events to your regiment, and answers questions while you play.
   actions:
     - text: Get Custos
       link: https://custos.atlashq.gg/about/download/
       variant: primary
-    - text: Discord
-      link: 'https://discord.gg/atlashq'
-      variant: minimal
 heroNotes:
   - 'Optio is in closed testing. To apply, join our <a href="https://discord.gg/atlashq">Discord</a>.'
-  - 'I already use Optio. <a href="/players/">Go to Players</a>'
-  - 'Open source. For both factions. <a href="https://custos.atlashq.gg/guides/safety/">Is Custos safe?, on the Custos site</a>'
+  - 'Does your regiment already use Optio? <a href="/players/">Go to the Players'' Guide</a>'
 heroFigure:
-  caption: '[SCREENSHOT PLACEHOLDER: The overlay with a low-stock alert, next to a Discord channel with a message from Optio.]'
+  overlay:
+    - "Fort Barley Seaport, Main: below the minimum"
+    - { text: "Rifle crates (30/40, low!)", more: true }
+    - "MPF Order Argenti r.II Rifle:"
+    - { text: "2/3 queues (+1 Alpha)", more: true }
 ---
 
-import { ArrowLink, LinkRow, LinkRows, Links, Result, Results, Section } from 'site-theme/components';
+import {
+  ArrowLink,
+  LinkRow,
+  LinkRows,
+  Links,
+  Result,
+  Results,
+  Section,
+} from "site-theme/components";
+
+<Section title="Track your map pins">
+  <Results>
+    <Result title="Stockpiles">
+      Record all your stockpiles in one place, which items to stock, and their
+      priority.
+    </Result>
+    <Result title="Refinery, Factory, and MPF">
+      Record and attribute refinery, factory, and MPF output. Regiment
+      leaderboards track individual contributions.
+    </Result>
+    <Result title="Field Spawns">
+      Get an alert when a resource field spawns or its harvesters are full, and
+      see when a field is depleted.
+    </Result>
+    <Result title="Maintenance Tunnels">
+      Record the supplies, the range, and the filters of each tunnel, and get an
+      alert when its settings change.
+    </Result>
+    <Result title="Garrison Tech">
+      Follow the tech of your bases, and get an alert when a tech item unlocks.
+    </Result>
+    <Result title="Facility Production Output">
+      Record what each assembly station and dry dock builds, with its progress.
+    </Result>
+  </Results>
+</Section>
 
 <Section title="What your regiment gets">
-	<Results>
-		<Result title="Stockpile records">One stock picture from the uploads of all members.</Result>
-		<Result title="Events and alerts">Stock changes and low stock, in the game.</Result>
-		<Result title="Answers and changes">Ask in plain language. Each change needs an approval.</Result>
-		<Result title="Controls">Roles, limits, moderation, sharing with allies.</Result>
-	</Results>
-	<Links>
-		<ArrowLink href="/features/">All features</ArrowLink>
-	</Links>
+  <Results>
+    <Result title="Shared Data and Targets">
+      A complete picture of all members' uploads, regiment stockpile
+      preferences, and shared instructions.
+    </Result>
+    <Result title="Streamed Events">
+      Stock changes, low stock, and alerts for structures, in the game.
+    </Result>
+    <Result title="Ask Optio">
+      Ask or give instructions in plain language.
+    </Result>
+    <Result title="Controls">
+      Roles, limits, moderation, and sharing data with coalition allies.
+    </Result>
+    <Result title="Agent Memory">
+      Optio will remember your preferences; both individually, and shared
+      per-regiment, or per-role.
+    </Result>
+    <Result title="Integrations">
+      Ask the bot to interact with other tools, schedule a future or periodic
+      request, or send Discord messages on your behalf.
+    </Result>
+  </Results>
+  <Links>
+    <ArrowLink href="/features/">All features</ArrowLink>
+  </Links>
 </Section>
 
 <Section title="Where next?">
-	<LinkRows>
-		<LinkRow href="/players/" title="I am a player" action="Players">Access, messages, questions, reminders.</LinkRow>
-		<LinkRow href="/regiments/" title="I lead a regiment" action="What your regiment gets">Results, controls, and how to get Optio.</LinkRow>
-		<LinkRow href="/manage/" title="I am an admin of my regiment" action="First setup">Setup, access, limits, moderation.</LinkRow>
-		<LinkRow href="/run/" title="I am an operator" action="Run it yourself">Parts, limits, and the deploy guide.</LinkRow>
-	</LinkRows>
+  <LinkRows>
+    <LinkRow href="/players/" title="I am a player" action="Players">
+      Access, messages, questions, production.
+    </LinkRow>
+    <LinkRow
+      href="/regiments/"
+      title="I lead a regiment"
+      action="What your regiment gets"
+    >
+      Results, controls, and how to get Optio.
+    </LinkRow>
+    <LinkRow
+      href="/manage/"
+      title="I am an admin of my regiment"
+      action="First setup"
+    >
+      Setup, access, limits, moderation.
+    </LinkRow>
+    <LinkRow href="/run/" title="I am an operator" action="Run Optio yourself">
+      Parts, limits, and the deploy guide.
+    </LinkRow>
+  </LinkRows>
 </Section>

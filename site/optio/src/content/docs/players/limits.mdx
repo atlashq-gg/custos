@@ -5,21 +5,23 @@ description: Optio limits how much each member and each regiment can ask in one 
 
 import { ArrowLink, ClientBox, Links } from 'site-theme/components';
 
+<ClientBox href="https://custos.atlashq.gg/guides/problems/" link="Fix a problem">Custos shows a refusal of a question as a red line. The Custos page tells which problems go to your regiment, to Optio, or to Custos.</ClientBox>
+
 ## The limits
 
-Each question uses a part of your hour. Optio counts the work that each question needs. A long question or a long conversation uses more than a short one. The use of the last hour counts.
+Each question uses a part of your hour. Optio counts the work that each question needs. A long question or a long conversation uses more than a short one. The questions that Optio asks for you at a time (scheduled questions) count too. The use of the last hour counts.
 
-Three limits apply. Optio admits your question while the use is below each of them:
+Three limits apply. Optio accepts your question while your use is below each of them:
 
 | Limit | What it covers |
 |---|---|
-| Your limit in your regiment | Your use. Your admin sets it. An admin has no such limit. |
-| Your limit in all regiments | Your use in all regiments that use Optio. The operator sets it. |
-| The pool of your regiment | The use of all members together. The operator sets it. |
+| Your limit in your regiment | Your use. An admin of your regiment sets it. An admin has no such limit. |
+| Your limit in all regiments | Your use in all regiments that use Optio. The operator of Optio sets it. |
+| The pool of your regiment | The use of all members together. The operator of Optio sets it. |
 
 A limit can have no value. Then it does not apply.
 
-Optio knows the use of a question only after the answer. Thus one question can go a little over a limit.
+Optio knows the use of a question only after the answer. This means one question can go a little over a limit.
 
 ## The notices
 
@@ -30,26 +32,24 @@ When your use reaches a part of a limit (75 percent by default; the operator can
 
 You get this notice one time in each hour, and only when you ask. The reset time is the time until your use falls below the notice level.
 
-When a conversation grows long, you also get a notice, for example `Conversation 80% full.` A full conversation cannot continue. Start a new conversation. The page [Ask Optio](/players/ask/) tells how.
+When a conversation grows long, you also get a notice, for example `Conversation 80% full.` A full conversation cannot continue: Optio shows `Conversation full. Type /new <text>.` Start a new conversation. [Ask Optio](/players/ask/) tells how.
 
 ## When a limit stops you
 
-Optio refuses the question and tells you how long to wait. The oldest use leaves the count of the hour, and then you can ask again. If you reach the limit often, tell your admin. The admin can change your limit.
+Optio refuses the question and tells you how long to wait, for example `Your hourly quota is used. Try again in 12 min.` When the pool of your regiment is full, the text starts with `The guild quota is used.` The oldest use leaves the count of the hour, and then you can ask again. If you reach the limit often, tell an admin of your regiment. The admin can change your limit.
 
 You cannot ask in these cases:
 
-- You have no role to ask Optio. Ask your admin.
+- You have no role to ask Optio. Ask an admin of your regiment.
 - A moderator gave you a timeout in Optio, or Discord gave you a timeout. A moderator can remove the timeout of Optio.
 
 ## See your use
 
-To see your own use in Discord: `/optio usage`
+To see your own use in Discord, use `/optio usage`.
 
 The reply is private. It shows percents only. It shows your highest use and the reset time when the use is at the notice level or more. It also shows the use of your regiment's pool. If you have no role to ask Optio, the reply says only that.
 
-<ArrowLink href="/commands/">All commands</ArrowLink>
-
-<ClientBox href="https://custos.atlashq.gg/guides/problems/" link="Fix a problem, on the Custos site">The Custos app shows a refusal of a question as a red line. The page on the Custos site tells which problems go to your regiment, to Optio, or to Custos.</ClientBox>
+<ArrowLink href="/commands/">Discord commands</ArrowLink>
 
 ## Related pages
 

@@ -8,14 +8,14 @@ import { ArrowLink, Links } from 'site-theme/components';
 
 Sharing is one way. When you share with an ally, the ally can read your records. You do not read the records of the ally, unless the ally shares with you. Only an admin can set sharing.
 
-## What the ally sees
+## What the ally gets
 
-- The ally sees your stockpiles and their items, with the names of your depots.
-- The ally gets the stock alerts for your stockpiles.
-- Only members of the ally with the read access in their own regiment see this. The ally's admin sets that access.
-- The ally can also ask Optio about your stockpiles.
-- The ally keeps its own stock targets, also for your stockpiles. Your targets stay yours.
-- The ally cannot change your records.
+- The ally can read your stockpiles and their items. This includes the questions that members of the ally ask Optio about your stockpiles.
+- The ally gets the events for your stockpiles and structures, for example when a stockpile changes.
+- Only members of the ally with the read access in their own regiment see this. The admin of the ally sets that access.
+- The ally keeps its own stock targets, also for a stockpile that it reads from you. Your targets stay yours.
+- The events of your MPF orders go to your regiment only.
+- Leaderboard points go to the member in the regiment of the upload. An upload of your member gives points in your regiment, also when an ally reads the records.
 
 ## Share
 
@@ -41,7 +41,7 @@ The list holds 25 allies at most. You cannot put your own Discord server in it.
 
 ## Stop sharing
 
-Remove the ID from `ReadGuildIds`, and send the update again. The ally loses access at the next request. The ally gets no new stock alerts for your stockpiles.
+Remove the ID from `ReadGuildIds`, and send the update again. The ally loses access at the next request, and gets no new events for your stockpiles.
 
 ## Related pages
 

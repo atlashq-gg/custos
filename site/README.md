@@ -93,11 +93,12 @@ The Custos site also has `<Directory />` (`custos/src/components/Directory.astro
 
 ## Writing rules
 
-- Apply simple technical English: short sentences, one instruction in each sentence, the active voice. Address the reader as "you".
-- Names: "Custos" or "the Custos app". "Optio", "ask Optio". On a page for players, admins, or leaders, write "the stockpile records", not "Custos Server", and "your regiment's Discord server", not "guild". The name Custos Server shows only on operator and developer pages.
+- Write in a plain, direct voice: short sentences, the active voice, one instruction in each sentence. Address the reader as "you". The project is "we". Say why when it helps the reader to trust or to understand a fact.
+- Names: "Custos" or "the Custos app". "Optio" by name, not "the default service". A service in general is "the backend" or "the backend service". On a page for players, admins, or leaders, write "the stockpile records", not "Custos Server", and "your regiment's Discord server", not "guild". The name Custos Server shows only on operator and developer pages. In text for people, a production request is an "MPF order".
+- Windows comes before Linux. Write "both factions".
 - A page holds no version number, date, or count.
-- A fact that is not known is a text in brackets: `[COST OF THE HOSTED SERVICE]`. Example addresses use `example.com`.
-- A link to the other site names that site: "Ask Optio, on the Optio site". It goes to the paired page, not to the home page of the other site.
+- A page holds no placeholder: no text in brackets for a fact that is not known, and no placeholder for a screenshot. Write the fact, or leave the sentence out. Do not invent a fact. Example addresses use `example.com`.
+- A link label is short and names its target: "Fix a problem", "Privacy Statement". It has no suffix such as ", on the Optio site". When the target is on the other site and the label alone is not clear, put the name of the product in the label: "Ask a question in Custos". A link to the other site goes to the paired page, not to the home page of the other site.
 - Each fact has one home page. Another page gives one line and a link to it.
 - The specification, the schemas, the changelogs, the settings reference, and the command reference come from the repository. Do not copy them into a page by hand.
 
@@ -125,6 +126,7 @@ The Optio site shares its host with the Optio service. The reverse proxy sends t
 | `/.well-known/*` | Optio |
 | `/api/*` | Optio |
 | `/grant*` | Optio |
+| `/oauth2callback` | Optio |
 | `/health/*` | Optio |
 | All other paths | The site |
 
@@ -146,7 +148,7 @@ custos.example.com {
 }
 
 optio.example.com {
-	@optio path /.well-known/* /api/* /grant /grant/* /health/*
+	@optio path /.well-known/* /api/* /grant /grant/* /health/* /oauth2callback
 	handle @optio {
 		reverse_proxy optio:8080 {
 			flush_interval -1

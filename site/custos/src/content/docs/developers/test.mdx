@@ -9,7 +9,7 @@ import { ArrowLink, Links } from 'site-theme/components';
 
 You need a service on your computer. The repository holds a full system for tests: Optio, Custos Server, the login, and the event broker. The README of Custos gives the steps and the addresses of the local resources. The login of this system has a test user.
 
-<ArrowLink href="https://github.com/atlashq-gg/custos/blob/main/custos/README.md#development">Local Development Instructions on Github</ArrowLink>
+<ArrowLink href="https://github.com/atlashq-gg/custos/blob/main/custos/README.md#development">Local Development Instructions on GitHub</ArrowLink>
 
 If you test your own service, run it on a `localhost` address.
 
@@ -55,7 +55,7 @@ Custos does not send a file that your service already accepted, or a file that y
 
 Custos has two logs.
 
-- The log of Custos. Set `RUST_LOG=debug` before you start Custos. The log then shows each change of the file, and each step of the upload.
+- The application log. Custos writes it to `custos.log`, in the same folder as the message log. Set `level = "debug"` in `[log]`, or set `RUST_LOG=debug` before you start Custos. The log then shows each change of the file, and each step of the upload.
 - The message log. Custos writes each message of the stream to `messages.jsonl`. Each line is one JSON object. The log stays on your computer.
 
 | System | Message log |
@@ -65,12 +65,14 @@ Custos has two logs.
 
 When the file is larger than 5 MiB, it becomes `messages.1.jsonl`, and a new file starts. If a message does not show, look for it in this file.
 
+The application log becomes `custos.1.log` at the same size.
+
 ## Build Custos from the source
 
 If you need a build with your own changes, use the instructions in the README file of the Custos project.
 
 <Links>
-	<ArrowLink href="https://github.com/atlashq-gg/custos/blob/main/custos/README.md">Build Instructions on Github</ArrowLink>
+	<ArrowLink href="https://github.com/atlashq-gg/custos/blob/main/custos/README.md">Build Instructions on GitHub</ArrowLink>
 </Links>
 
 ## Related pages

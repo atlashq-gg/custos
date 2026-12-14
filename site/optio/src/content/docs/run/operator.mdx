@@ -7,13 +7,15 @@ import { ArrowLink, Links } from 'site-theme/components';
 
 ## The operator command
 
-The operator sets the token pool of a regiment and the token cap of a user with `/optioctl` in Discord. Optio registers it only in the Discord server `OperatorGuildId`. Only a member with a role in `OperatorRoleIds` can use it. Each reply is ephemeral.
+You set the token pool of a regiment and the token cap of a user with `/optioctl` in Discord. Optio registers it only in the Discord server `OperatorGuildId`. Only a member with a role in `OperatorRoleIds` can use it. Without `OperatorGuildId`, Optio has no `/optioctl`. Each reply is ephemeral.
 
-```text
-/optioctl limit guild guild_id:G [tokens]
-```
+| Command | Result |
+|---|---|
+| `limit guild guild_id:G [tokens]` | Sets the pool of regiment `G`. With no value, it sets the default of the configuration again. |
+| `limit user user_id:U [tokens]` | Sets the cap of user `U`. With no value, it sets the default of the configuration again. |
+| `usage [guild_id:G] [user_id:U]` | Shows the use of regiment `G` against its pool, and of user `U` in all regiments against the cap. With no option, it shows the use of all regiments, and the 5 regiments with the most use. |
 
-With no value, the command sets the default of the configuration again. The command also sets the cap of a user, and shows the use of a regiment or a user. Each change writes an audit line to the log.
+Optio keeps these limits in its database. Each change writes an audit line to the log.
 
 <Links>
 	<ArrowLink href="/commands/">Discord commands</ArrowLink>
@@ -29,9 +31,9 @@ Optio counts the tokens of each question in the last hour: the input, the output
 | User cap | `Optio:UserTokensPerHour` | One user in all regiments. |
 | Regiment pool | `Optio:GuildTokensPerHour` | All members of one regiment. |
 
-Without a value, a key sets no limit. Measure the use of the system first with `/optioctl usage`, then select the values. Optio knows the tokens of a question only after the model answers, so one question can go over a limit.
+Without a value, a key sets no limit. A value that you set with `/optioctl` replaces the key. Measure the use of the system first with `/optioctl usage`, then select the values. Optio knows the tokens of a question only after the model answers, so one question can go over a limit.
 
-The limit model, and how an administrator sets the member limits, are in the guide for administrators.
+The administrators of a regiment set the member limits. See Limits and usage.
 
 <Links>
 	<ArrowLink href="/manage/limits/">Limits and usage</ArrowLink>
@@ -58,13 +60,9 @@ The metric `optio.model.tokens` counts the tokens by regiment and type. Optio ke
 
 ## Hidden tools
 
-`HiddenTools` lists the tools that the model does not get. Write each tool as `{service}_{tool}`, for example `custos_set_structure_label`. A hidden tool is not in the tool list of the model. The same list applies to the internal tools of Optio, which have the names `optio_{tool}`.
+`HiddenTools` lists the tools that the model does not get. Write each tool as `{service}_{tool}`, for example `custos_set_structure_label`. The same list applies to the internal tools of Optio, which have the names `optio_{tool}`. This includes `optio_current_time` and `optio_current_user`. When you hide one of these two, a question no longer opens with its call.
 
-Use `HiddenTools` to remove a write tool that you do not want any member to approve. Use the absence of `WriteScope` in `McpServices` to remove all write tools of one service.
-
-<Links>
-	<ArrowLink href="/run/configure/">Configure</ArrowLink>
-</Links>
+A user cannot approve a hidden tool for a scheduled question. To remove a write tool that you do not want any member to approve, add it to `HiddenTools`. To remove all write tools of one service, leave `WriteScope` out of its item in `McpServices`.
 
 ## System prompt and operator text
 
@@ -82,10 +80,30 @@ Text in a tool result comes from players. Tell the model in the system prompt th
 The repository has an example of each text.
 
 <Links>
-	<ArrowLink href="https://github.com/atlashq-gg/custos/blob/main/optio/docs/system-prompt.example.txt">Example system prompt, on GitHub</ArrowLink>
-	<ArrowLink href="https://github.com/atlashq-gg/custos/blob/main/optio/docs/operator-text.example.txt">Example operator text, on GitHub</ArrowLink>
+	<ArrowLink href="https://github.com/atlashq-gg/custos/blob/main/optio/docs/system-prompt.example.txt">Example system prompt</ArrowLink>
+	<ArrowLink href="https://github.com/atlashq-gg/custos/blob/main/optio/docs/operator-text.example.txt">Example operator text</ArrowLink>
 	<ArrowLink href="/manage/instructions/">Regiment instructions</ArrowLink>
 </Links>
+
+## Other options for the operator
+
+These groups of options have their own keys on the configuration page.
+
+- Memories: the number of memories of a member and of a regiment, the windows and the lifetimes of a memory, and `WarApiBaseUrl`. Optio reads the current war from the Foxhole War API at that address, for the memories of one war. It must reach the address over HTTPS.
+- Schedules: the number of active schedules of a member, the shortest repeat, and how often Optio looks for a due run.
+- Catalog: `CatalogMinutes` is how long Optio keeps the card and the tool list of a service.
+
+<Links>
+	<ArrowLink href="/run/configure/">Configure</ArrowLink>
+</Links>
+
+## Keys of the grants
+
+Optio keeps the grant of a user for scheduled questions encrypted with the keys in `GrantKeys`. The first key encrypts, and each key decrypts. To change the key, put the new key first and keep the old key after it. A grant that the old key encrypted still works, and its next refresh encrypts it with the new key. When you lose a key, each grant that it encrypted ends. Without a key, Optio has no grants, and no scheduled questions.
+
+## Old wars
+
+Custos Server does not archive or remove the records of an old war by itself. The archive and the purge of a war are not automated. The points of the leaderboard have no war, so the purge of a war does not remove them. The memories of one war end with the war, and Optio deletes them.
 
 ## Evaluation
 
@@ -98,18 +116,22 @@ dotnet test Optio.Tests --filter TestCategory=Evaluation
 ```
 
 - Without the key, the tests skip.
-- The repository has the set of Custos Server. A set for other services stays with you, because each set gives the model only its own services.
-- A case has a `question` and the `tools` that the model can call first. A case passes when the first turn of the model calls only tools of the list.
+- The repository has the set of Custos Server, and a set for the internal tools of Optio. A set for other services stays with you, because each set gives the model only its own services.
+- A case has a `question` and the `tools` that the model can call first, as `{service}_{tool}`. A case can also name an internal tool as `optio_{tool}`. A case passes when the first turn of the model calls only tools of the list. With an empty list, the model must answer with no tool call.
+- A case can have `memories`, for the index of the memories in the system prompt.
+- A case with `approved` is a run of a scheduled question. The model gets the read tools, `optio_discord_dm_me`, and only the write tools in `approved`.
+- As in a real question, the model gets the calls of `optio_current_time` and `optio_current_user` after the question.
+- The system prompt is the example, or the value of `Optio__SystemPrompt`. The other options also come from the environment, for example `Optio__ModelId`.
 - When a service gives a tool that Optio did not see before, Optio uses it at once and writes a warning. The evaluation set did not run with that tool.
 
 <Links>
-	<ArrowLink href="https://github.com/atlashq-gg/custos/blob/main/optio/README.md#evaluation">Evaluation, on GitHub</ArrowLink>
+	<ArrowLink href="https://github.com/atlashq-gg/custos/blob/main/optio/README.md#evaluation">Evaluation</ArrowLink>
 </Links>
 
 ## Related pages
 
 <Links>
-	<ArrowLink href="/run/">Run it yourself: Overview</ArrowLink>
+	<ArrowLink href="/run/">Run Optio yourself</ArrowLink>
 	<ArrowLink href="/run/configure/">Configure</ArrowLink>
 	<ArrowLink href="/run/extend/">Extend</ArrowLink>
 </Links>

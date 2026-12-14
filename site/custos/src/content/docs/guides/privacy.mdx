@@ -23,7 +23,7 @@ Custos also looks at the names of the running programs, to see if Foxhole is run
 
 ## Data that Custos sends
 
-Custos sends data only to the service that you set in the settings file. It sends data only while Foxhole runs. Custos sends:
+Custos sends data only to the service that you set in the settings file, apart from the [check for a newer version](#check-for-a-newer-version). It sends data only while Foxhole runs. Custos sends:
 
 - The map data file, after it changed.
 - Your access token, in each request. The token proves that you signed in.
@@ -35,6 +35,10 @@ Custos sends no file name and no other data. Custos does not send your Steam ID.
 
 <ArrowLink href="/guides/uploads/">What Custos sends, and when</ArrowLink>
 
+### Check for a newer version
+
+When Custos starts, it asks GitHub if a newer stable release of Custos is available. This request contains the version of Custos that you are running and nothing else from your PC. To turn it off, set `check_for_updates = false` in the settings file.
+
 ## Data that Custos stores on your computer
 
 | Data | Where | How long |
@@ -42,12 +46,13 @@ Custos sends no file name and no other data. Custos does not send your Steam ID.
 | The authentication tokens of each service | The Secret Service on Linux. The Credential Manager on Windows. One entry for each service address. | Until you sign out. |
 | The settings | `~/.config/custos/config.toml` on Linux. `%APPDATA%\custos\config.toml` on Windows. | Until you remove the file. |
 | The message log | `~/.local/share/custos/messages.jsonl` on Linux. `%LOCALAPPDATA%\custos\messages.jsonl` on Windows. It holds the messages of the stream, the questions, and the answers. | At 5 MiB, Custos starts a new file and replaces the older file. The log uses at most 10 MiB of disk space. |
+| The application log | `~/.local/share/custos/custos.log` on Linux. `%LOCALAPPDATA%\custos\custos.log` on Windows. You can set another file with `file` in `[log]`. | At 5 MiB, Custos starts a new file and replaces the older file. |
 | The history of the overlay | In memory. | Until the overlay closes. |
 | The position of the stream | In memory. | Until Custos quits. |
 
-The message log stays on your computer. Custos sends it to no service.
+The message log and the application log stay on your computer. Custos sends them to no service.
 
-To delete the data of Custos, sign out, then remove the settings file and the message log. **Sign out** deletes the tokens. The command `sh install.sh --uninstall` removes the app and keeps the settings and the tokens. 
+To delete the data of Custos, sign out, then remove the settings file and the logs. **Sign out** deletes the tokens. The command `sh install.sh --uninstall` removes the app and keeps the settings and the tokens. 
 
 <ArrowLink href="/guides/install/">Install, update, remove</ArrowLink>
 

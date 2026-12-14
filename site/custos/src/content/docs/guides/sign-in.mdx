@@ -11,7 +11,7 @@ import { ArrowLink, Links, Overlay, Placeholder, ServiceBox } from 'site-theme/c
 
 1. Use **Sign in** in the tray menu. Custos opens the login page of your service in the browser.
 2. Log in on that page.
-3. The browser opens the link `custos://oauth2callback`, and the desktop gives the link to Custos. The browser might ask before it opens Custos, this is to complete the authentication process.
+3. If your backend has a page for this, the browser shows that the login is complete, and the page opens Custos. Otherwise, the browser opens the link `custos://oauth2callback` directly. The desktop gives the link to Custos. The browser might ask before it opens Custos, this is to complete the authentication process.
 4. The overlay shows `Signed in`.
 
 <Overlay lines={['Signed in']} />
@@ -34,7 +34,7 @@ Until you sign in, Custos remains inactive. The overlay shows `Sign in to send s
 
 ## Where the tokens are
 
-Custos keeps authentication tokens in the Secret Service on Linux, and in the Credential Manager on Windows. It keeps one entry for each service address. A network error does not sign you out. Custos will automatically gets a new access token before the old one expires.
+Custos keeps authentication tokens in the Secret Service on Linux, and in the Credential Manager on Windows. It keeps one entry for each service address. A network error does not sign you out. Custos will automatically get a new access token before the old one expires.
 
 ## Sign out
 

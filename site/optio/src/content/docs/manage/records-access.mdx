@@ -1,39 +1,40 @@
 ---
 title: Access to the records
-description: Choose which roles of your regiment's Discord server can send map data, read the stockpile records, name depots, and set stock targets.
+description: Choose which roles of your regiment's Discord server can send map data, read the stockpile records, name depots, and set stock targets and MPF orders.
 ---
 
 import { Steps } from '@astrojs/starlight/components';
 import { ArrowLink, Links } from 'site-theme/components';
 
-Four lists of roles give the access to the stockpile records. You keep the lists in one settings document, the records document. Only an admin can change it. [Who can do what](/manage/rights/) shows all rights.
+Four lists of roles control who can use the stockpile records. You keep the lists in one settings document, the records document. Only an admin can change it. [Who can do what](/manage/rights/) lists all rights.
 
 ## The four lists
 
 | List | Who can | If the list is empty |
 |---|---|---|
 | `ReportRoleIds` | Send map data | Each member can |
-| `ReadRoleIds` | Read the records, the targets, and the leaderboard | Admins only |
+| `ReadRoleIds` | Read the records, and show the leaderboard | Admins only |
 | `LabelRoleIds` | Name a depot | Admins only |
-| `TargetRoleIds` | Set stock targets and templates | Admins only |
+| `TargetRoleIds` | Set stock targets and templates, and make, change, close, and cancel MPF orders | Admins only |
 
+- **Read** covers the stockpiles and their items, the structures, the batches that members queue at factories, the targets, the MPF orders, and the leaderboard.
+- **Targets** covers changes only. A member with `TargetRoleIds` and no `ReadRoleIds` can change targets and MPF orders, but cannot see the stockpiles or the orders. In most regiments you give a role both lists.
 - An admin has all four kinds of access, whatever the lists say.
-- An empty list gives its access to admins only. The exception is `ReportRoleIds`: an empty list gives it to each member.
-- The records bot reads the roles of a member for each request. A change of role applies at the next request.
 - A list holds 25 roles at most.
-- Each member who uses Optio to read the records needs the read access too. [Access to Optio](/manage/optio-access/) gives the other part.
+- A change of role applies at the next request.
+- A member who asks Optio about the records needs the same access as for the command. [Access to Optio](/manage/optio-access/) tells how to let a member ask Optio.
 
 ## Set the roles
 
 <Steps>
 
-1. Copy the ID of each role that you will use. [First setup](/manage/) shows how.
+1. Copy the ID of each role that you will use. [First setup](/manage/#copy-a-role-id) shows how.
 
-2. Send `/custosadmin settings view`. The reply shows the current document and attaches it as a file.
+1. Send `/custosadmin settings view`. The reply shows the current document and attaches it as a file.
 
-3. Change the lists in the part `Access`. Replace the example IDs below with your own IDs. Keep each ID in quotes.
+1. Change the lists in the part `Access`. Replace the example IDs below with your own, and keep each ID in quotes.
 
-4. Send `/custosadmin settings update` with the file. Without a file, you get a form that shows the current document.
+1. Send `/custosadmin settings update` with the file. Without a file, you get a form that shows the current document.
 
 </Steps>
 
@@ -48,9 +49,9 @@ The update replaces the full document. Keep the parts that you do not change, su
 }
 ```
 
-In this example, each member can send map data. The role `111111111111111111` can read. The role `222222222222222222` can read, name depots, and set targets. To view targets, a member needs the read access too.
+In this example, each member can send map data. The role `111111111111111111` can read. The role `222222222222222222` can name depots and set targets and MPF orders, but it can only read if it is also in `ReadRoleIds`. Add it there, or add the members to the first role.
 
-The records bot refuses a document with an unknown member, an ID that is not a Discord ID, or more than 25 entries in a list. If a role ID does not exist in your regiment's Discord server, it accepts the document and names the ID in the reply. Check the ID, because a wrong ID gives no access.
+The records bot refuses a document with an unknown member, an ID that is not a Discord ID, or more than 25 entries in a list. It accepts a role ID that does not exist in your regiment's Discord server, and names the ID in its reply. Check the ID, because a wrong ID gives no access.
 
 ## Related pages
 
@@ -58,5 +59,7 @@ The records bot refuses a document with an unknown member, an ID that is not a D
 	<ArrowLink href="/manage/">First setup</ArrowLink>
 	<ArrowLink href="/manage/rights/">Who can do what</ArrowLink>
 	<ArrowLink href="/manage/allies/">Share with allies</ArrowLink>
+	<ArrowLink href="/manage/leaderboard/">Leaderboard</ArrowLink>
+	<ArrowLink href="/players/production/">Production and MPF orders</ArrowLink>
 	<ArrowLink href="/commands/">Discord commands</ArrowLink>
 </Links>

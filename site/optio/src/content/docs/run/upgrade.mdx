@@ -7,30 +7,39 @@ import { ArrowLink, Links } from 'site-theme/components';
 
 ## Read the notes
 
-Each release has upgrade notes. Read the notes of each release since the version that you run. Notes that ask for a change before the upgrade come first.
+Each release has upgrade notes. Read the notes of each release since the version that you run, not only the last one. Notes that ask for a change before the upgrade come first.
 
 <Links>
-	<ArrowLink href="/releases/">Release notes of Optio and Custos Server</ArrowLink>
+	<ArrowLink href="/releases/">Release notes</ArrowLink>
 </Links>
 
-A change of the Keycloak setup comes with a release. The notes of the release, in the changelog of Optio or of Custos Server, have a line that starts with `Keycloak:`, and it names the changed step of the Keycloak setup.
+The notes hold these kinds of change. For each kind, the table says what you do.
+
+| Kind of change | What you do |
+|---|---|
+| A change before the upgrade, for example in `nats/nats.conf`, or a role or a key that the new release needs. | Do it first, before you start the new image. |
+| A new migration. Both services apply their migrations when they start, for example for the tables of the memories, the factory batches, and the MPF orders. | Back up the databases first. Give the database role the right to create tables. |
+| A member that has a new name, in a tool result or in an event, for example `batches` in place of `orders`. | Change each client or script that reads the old name. |
+| A metric that changed its kind or its name, for example `custos.production.crates` (now a gauge), or `custos.stockpile.quantity` (replaced by one gauge for each category). | Change each dashboard and alert that reads it. |
+| A new connection that goes out, for example Optio to the Foxhole War API at `WarApiBaseUrl`. | Permit outgoing HTTPS to that address. |
+| A new option, or an option that is gone. | Set the new option when you need it. Remove an option that Optio or Custos Server no longer reads. |
+| A change of the Keycloak setup. A line that starts with `Keycloak:` names the step. | Do that step again, and then do the checks of the Keycloak setup. |
+| A change of the system prompt of Optio, or of the tools that it can call. | If your system prompt is not the example, run the evaluation set after the upgrade. See [Operator controls](/run/operator/#evaluation). |
 
 ## Order
 
 Do these steps in this order:
 
-1. Back up the databases of Custos Server and of Optio. Each service applies new migrations when it starts.
-2. Do the changes that the notes ask for before the upgrade. For example, update `nats/nats.conf`, and do each changed step of the Keycloak setup.
-3. Update the image tag of Optio, and start it.
-4. Update the image tag of Custos Server, and start it.
-5. Check the system: `/health/ready` of each service, the line `The stream OPTIO of the events is ready` in the log of Optio, and one question in Custos.
-6. If a step of the Keycloak setup changed, do that step again, and then do the checks of the Keycloak setup.
+1. Back up the databases of Custos Server and of Optio. Each service applies new migrations when it starts, before it accepts requests. No separate migration step exists.
+1. Do the changes that the notes ask for before the upgrade.
+1. Update the image tag of Optio, and start it.
+1. Update the image tag of Custos Server, and start it.
+1. Check the system: `/health/ready` of each service, a log line of Optio that starts with `The stream OPTIO of the events is ready`, and one question in Custos.
+1. If a step of the Keycloak setup changed, do that step again, and then do the checks of the Keycloak setup.
 
-Optio goes before Custos Server, because Custos Server can send an event kind that an older Optio does not know. An older Optio counts such an event and does not send it. If the notes name another order, use the order of the notes.
+Optio goes before Custos Server. A release of Custos Server can send events of a kind that an older Optio does not know, for example `alert`. Optio does not send such an event, and it counts it. When Custos Server needs a minimum version of Optio, the notes of that release say so.
 
-Each service applies its migrations when it starts, before it accepts requests. No separate migration step exists.
-
-Run one instance of each service. A restart ends the open questions of an Optio instance with the cause `interrupted`, and a client that connects again gets the events that it missed in the replay window.
+Run one instance of each service. A restart ends the open questions of Optio with the cause `interrupted`. A client that connects again gets the events that it missed in the replay window.
 
 ## Image tags
 
@@ -41,6 +50,6 @@ Use a release tag (`X.Y.Z`) in production. The tag `unstable` changes with each 
 <Links>
 	<ArrowLink href="/run/deploy/">Deploy the system</ArrowLink>
 	<ArrowLink href="/run/configure/">Configure</ArrowLink>
-	<ArrowLink href="/releases/">Release notes</ArrowLink>
-	<ArrowLink href="https://custos.atlashq.gg/project/security/">Security, on the Custos site</ArrowLink>
+	<ArrowLink href="/run/operator/">Operator controls</ArrowLink>
+	<ArrowLink href="https://custos.atlashq.gg/project/security/">Security</ArrowLink>
 </Links>

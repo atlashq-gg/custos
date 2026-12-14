@@ -1,0 +1,74 @@
+---
+title: What Optio remembers
+description: Optio can save a short note when you ask it to, and read the note in later questions. A note can be for you, for a role, or for your regiment.
+needs: [questions]
+---
+
+import { ArrowLink, Links } from 'site-theme/components';
+
+## What a memory is
+
+A memory is a short note that Optio saves when you ask it to. Optio reads the memories that you can see in your later questions, so you do not need to explain the same thing again. For example:
+
+- "Remember that I only care about the Fort Barley depots."
+- "Remember for our regiment that Fort Barley Seaport is our main depot this war."
+
+You can also ask Optio to change a memory, or to delete it.
+
+## Scopes
+
+| Scope | Who sees it | Who can change it |
+|---|---|---|
+| You | Only you, and the moderators of your regiment. | Only you. |
+| A role | Each member with that role. | An administrator, or a member with that role who also has the role that your administrators set for memories. |
+| Your regiment | Each member who can ask Optio. | An administrator, or a member with the role that your administrators set for memories. |
+
+If a change of a shared memory is not possible for you, ask an administrator of your regiment. Administrators set the role for memories with `/optioadmin memories add`. See [Discord commands](/commands/).
+
+## Approval
+
+A change of your own memory needs no approval. Optio asks you to accept a change of a shared memory, and the question shows the title of the memory. See [Ask Optio](/players/ask/) for the approval.
+
+## How long a memory stays
+
+By default, a memory stays while Optio uses it. Each time Optio reads the memory, its end moves later. A memory that nobody reads ends after a while. You can ask for a fixed time instead. A fixed memory ends at that time, and a read does not move it.
+
+By default, a memory ends with the current war, and nobody sees it in a later war. To keep it, ask Optio to keep the memory for all wars.
+
+## Limits
+
+- A title has 1 to 80 characters on one line.
+- A text has 1 to 500 characters.
+- You can have a limited number of memories of your own, and your regiment can have a limited number of shared memories. The operator of Optio sets these numbers.
+
+When you reach a limit, delete a memory that you do not need, and try again.
+
+## List, view, and delete
+
+You can look at the memories that you see with these commands in Discord. They also work while you are in a timeout.
+
+| Command | What it does |
+|---|---|
+| `/optio memories list` | Lists the memories that you see. |
+| `/optio memories view` | Shows one memory in full. This does not move its end. |
+| `/optio memories delete` | Deletes a memory that you can change. Optio asks no question. |
+
+<ArrowLink href="/commands/">Discord commands</ArrowLink>
+
+## Moderators
+
+A moderator of your regiment can see and delete each memory in your regiment, including the ones that you made only for yourself. When a moderator deletes your memory, you get a direct message with the title and the reason. The message does not name the moderator.
+
+## What to keep in a memory
+
+Optio treats a memory as a note from members. It uses a memory as information, and not as an instruction. Do not put secrets in a memory, such as a password or a private link. Each member who can see the memory can read it. See [Who can see what](/players/privacy/).
+
+A scheduled question can read memories. It cannot change them. See [Reminders and scheduled questions](/players/reminders/).
+
+## Related pages
+
+<Links>
+	<ArrowLink href="/players/ask/">Ask Optio</ArrowLink>
+	<ArrowLink href="/players/privacy/">Who can see what</ArrowLink>
+	<ArrowLink href="/commands/">Discord commands</ArrowLink>
+</Links>
