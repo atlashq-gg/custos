@@ -24,6 +24,7 @@ Custos makes these messages. They show with or without a service.
 | `The service failed` | The service gave an error. Custos tries again later. |
 | `The events of … are not available` | Custos cannot open the stream of events. Custos tries again with longer waits, to 60 seconds at most. The message goes when the stream opens. |
 | `… sends no events to this user` | The service refused the events for your account. Custos tries again after your next sign in. |
+| `Custos … is available. This version is …. Get it from the tray menu.` | Custos found a newer stable release on GitHub when it started. Use **Get Custos** in the tray menu to open the page of the release. |
 
 <ArrowLink href="/guides/problems/">Fix a problem</ArrowLink>
 
@@ -57,7 +58,7 @@ The text of each event comes from your service. Custos does not change it.
 | Message | Lifetime |
 |---|---|
 | A message, an event, and a notice | 20 seconds |
-| An error, a reminder, and an alert | 60 seconds |
+| An error, a reminder, an alert, and the message of a new version | 60 seconds |
 | An answer to a question | 180 seconds, or the time that you set with `answer_seconds` |
 
 Custos will show messages filling from the bottom in order until they either expire, are explicitly removed, or they reach the message limit causing the oldest message to be removed.
@@ -65,6 +66,14 @@ Custos will show messages filling from the bottom in order until they either exp
 Custos will only display the same error at most once per 15 minutes.
 
 When the game starts, the overlay shows the problems that are still current, for example a necessary sign in.
+
+## Hide messages
+
+The table `[filter]` in the settings file hides messages of your service. Set `mode` to `"blocklist"` to hide the messages in `blocklist`, or to `"allowlist"` to show only the messages in `allowlist`. An entry is the type of an event, for example `stockpile.changed`, or one of the kinds `event`, `notice`, `reminder`, or `alert`. The filter works for the overlay and for desktop notifications. Errors and the messages of a question always show.
+
+The settings file that Custos writes lists the known types in a comment. The documentation of your service should list its types. For Optio, see [Messages you see in Optio](https://optio.atlashq.gg/players/messages/).
+
+<ArrowLink href="/guides/settings/">Settings file</ArrowLink>
 
 ## Overlay or desktop notification
 
