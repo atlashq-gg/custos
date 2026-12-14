@@ -1,12 +1,12 @@
 ---
 title: Ask Optio
-description: Ask Optio a question in plain language while you play. Optio reads the stockpile records of your regiment. Before it changes anything, you must accept the change.
+description: Ask Optio a question in plain language while you play. Optio reads the stockpile records of your regiment. Before it changes anything for you, you must accept the change.
 needs: [questions]
 ---
 
-import { ArrowLink, ClientBox, Links, Placeholder } from 'site-theme/components';
+import { ArrowLink, ClientBox, Links } from 'site-theme/components';
 
-<ClientBox href="https://custos.atlashq.gg/guides/ask/" link="Ask a question, on the Custos site">Custos is the app that sends your question and shows the answer in the overlay. The key, the commands, and the accept step are on the Custos site.</ClientBox>
+<ClientBox href="https://custos.atlashq.gg/guides/ask/" link="Ask a question in Custos">Custos is the app that sends your question and shows the answer in the overlay. The key, the commands, and the accept step are on the Custos page.</ClientBox>
 
 ## Who can ask
 
@@ -14,24 +14,26 @@ You can ask Optio when you are a member of your regiment's Discord server and yo
 
 ## What Optio can answer
 
-Optio knows the stockpile records of your regiment. Ask about these:
+Optio reads the stockpile records of your regiment. Ask about these:
 
 - Where an item is, and how much your regiment has.
 - Which depots and structures your regiment knows, and their names.
 - Which stockpiles are low, and the targets that your regiment set.
-- The tech and the tunnel settings of a structure.
-- The leaderboard.
-- The time, in your time zone.
+- The crates that members queued at the factories, by item, category, and member.
+- The MPF orders of your regiment, and which members fulfilled them.
+- More data of some structures: resource fields, factories and Mass Production Factories (MPF), refineries, maintenance tunnels, and tech.
+- The [leaderboard](/players/leaderboard/), with its boards for uploads, production, and MPF orders.
 
-Examples:
+Optio also knows who asks. It knows your Discord name, your roles in your regiment's Discord server, and if you are an administrator. It knows the time, and it gives each time in your time zone and in the format of your language.
 
-- "Where is our Rifle stock?"
-- "Which stockpiles in Fort Barley are below the minimum?"
+Some examples:
+
+- "How many Rifle crates do we have in Fort Barley?"
 - "What is the tech state of the Fort Barley Bunker Base?"
+- "Which members queued the most crates at the MPF this week?"
+- "Which MPF orders are still open?"
 
-Optio does not know player profiles, crews, tasks, orders, or plans. It does not know the war map or the front lines. When Optio does not know, it says so.
-
-<Placeholder text="[SCREENSHOT PLACEHOLDER: A question about stock and its answer. Then a change with an approval.]" />
+Optio does not know player profiles, crews, tasks, or plans. It does not know the war map or the front lines. When Optio does not know, it says so.
 
 ## What Optio can change
 
@@ -39,10 +41,18 @@ Optio can do these things for you:
 
 - Change the name of a depot.
 - Set stock targets, and use or save a template of targets.
-- Send a message in Discord.
+- Make or change an MPF order, close it, or cancel it. [Production and MPF orders](/players/production/) tells more.
+- Send a message in Discord, or a message to the overlay of a member.
 - Make or cancel a reminder or a scheduled question.
+- Save, change, or delete a memory.
 
 Optio can do only what your roles let you do. Optio cannot send a direct message to another member.
+
+## Memories
+
+Optio can keep notes, which we call memories. A memory is a short text that Optio saves for you, for a role, or for your whole regiment, and reads in later questions. For example, you can tell Optio which stockpile your crew uses for supplies, so that you do not need to say it each time. A memory ends after a time with no use, and by default at the end of the war.
+
+[What Optio remembers](/players/memories/) tells how to make, read, and remove a memory.
 
 ## Approvals
 
@@ -51,6 +61,7 @@ Before Optio changes anything, it shows you a question in the overlay. The quest
 - If you accept, Optio makes the change, and then tells you the result.
 - If you refuse, or you do not answer in time, nothing changes.
 - Optio asks again for each change. A change that you approved in advance for a scheduled question runs with no new question: see [Reminders and scheduled questions](/players/reminders/).
+- A change of your own memory runs with no question. A change of a memory for a role or for your regiment asks first.
 
 ## Messages in Discord
 
@@ -74,6 +85,8 @@ Optio remembers your earlier questions for a short time. You can ask a follow-up
 <Links>
 	<ArrowLink href="/players/messages/">Messages you see</ArrowLink>
 	<ArrowLink href="/players/reminders/">Reminders and scheduled questions</ArrowLink>
+	<ArrowLink href="/players/memories/">What Optio remembers</ArrowLink>
+	<ArrowLink href="/players/production/">Production and MPF orders</ArrowLink>
 	<ArrowLink href="/players/limits/">How much you can ask</ArrowLink>
-	<ArrowLink href="https://custos.atlashq.gg/guides/ask/">Ask a question, on the Custos site</ArrowLink>
+	<ArrowLink href="https://custos.atlashq.gg/guides/ask/">Ask a question in Custos</ArrowLink>
 </Links>
