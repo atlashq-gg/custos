@@ -7,7 +7,7 @@ import { ArrowLink, Links } from 'site-theme/components';
 
 ## The service address
 
-Your service address is the value of `Optio:PublicBaseUrl`, for example `https://optio.example.com`. A player sets this address in Custos. Custos finds the rest from the discovery document at `/.well-known/custos-configuration`.
+Your service address is the value of `Optio:PublicBaseUrl`, for example `https://optio.example.com`. Each player sets this address as `service_url` in the settings file of Custos. Custos finds the rest from the discovery document at `/.well-known/custos-configuration`.
 
 Give your players:
 
@@ -16,29 +16,63 @@ Give your players:
 - A page that documents your service.
 
 <Links>
-	<ArrowLink href="https://custos.atlashq.gg/start/your-service/">Start here with your regiment's service, on the Custos site</ArrowLink>
+	<ArrowLink href="https://custos.atlashq.gg/start/your-service/">Custos with another backend</ArrowLink>
 </Links>
 
 ## Document your service
 
-Set `ServiceDocumentation` to the address of your page. Optio gives the address in its discovery document. Write the page with the template of the Custos site. The pages of Optio on this site are the worked example for each heading.
+Set `ServiceDocumentation` to the address of your page. Optio gives the address in its discovery document. Your documentation should answer the questions of the checklist of the Custos site. The pages for players of Optio on this site answer each of them, so you can use them as an example.
 
 <Links>
-	<ArrowLink href="/players/">Players, the page of Optio</ArrowLink>
-	<ArrowLink href="https://custos.atlashq.gg/developers/document-your-service/">Document your service, on the Custos site</ArrowLink>
+	<ArrowLink href="https://custos.atlashq.gg/developers/document-your-service/">Document your service</ArrowLink>
+	<ArrowLink href="/players/">Optio Players' Guide</ArrowLink>
+</Links>
+
+## What your players must be able to read
+
+Your players need your own answers for these points. An operator holds the data and sets the times, so the pages of hosted Optio do not answer for you.
+
+| Point | What to tell |
+|---|---|
+| What is stored | The stockpile records, the production by member (the batches that a member queues, the MPF orders, and the points), the use of the model, the conversations, the schedules, and the memories. |
+| Who can see it | Who reads the records in a regiment, what moderators and administrators see, what an allied regiment sees, and that you, as operator, can read the database and the logs. |
+| What goes to the model provider | The questions and the earlier conversation, the results of the tools, and the texts and the memories of the regiment. Also the facts of the member that Optio gets from Discord: the user ID, the display name in the regiment's Discord server, the username, the roles, and whether the member is an administrator. Name the provider, and say which agreement applies. |
+| How long it stays | The times that you set: `UsageRetentionDays`, `FollowUpMinutes`, the memory options, the replay window of the events, and the time of your logs. The records of an old war stay until you remove them. |
+| How a player removes data | What a player can do alone: `/optio revoke`, `/optio schedules cancel`, and `/optio memories delete`. For all other data, say where a player asks you. |
+| Messages and the filter | The types of the events that your services send, for the `[filter]` of Custos, for example `stockpile.changed`, `stockpile.low`, and `request.created`. The kind of a message is `event`, `reminder`, or `alert`. |
+| Support | Which problem a player brings to you, and which to the project of Custos. |
+
+The page [Who can see what](/players/privacy/) describes the data of hosted Optio. Use it as a base for your own page, and change each statement that is not true for your system.
+
+The events of Custos Server have these types.
+
+| Type | Message |
+|---|---|
+| `stockpile.changed`, `stockpile.low`, `stockpile.restocked` | A change of a stockpile, an entry below its minimum, and an entry back at its minimum. |
+| `tech.changed` | A tech item at 100 %. |
+| `tunnel.config.changed` | A change of a filter or of the range of a maintenance tunnel. |
+| `field.spawned`, `field.depleted`, `field.full` | A resource field that spawned, is depleted, or has full harvesters. |
+| `refinery.output.full` | A refinery with a full output. |
+| `factory.queues.free` | The free places in the queues of a Mass Production Factory, in each upload. |
+| `request.created`, `request.progress`, `request.fulfilled`, `request.cancelled` | An MPF order. |
+
+Optio also sends `reminder.sent` for the reminders of the members.
+
+<Links>
+	<ArrowLink href="https://custos.atlashq.gg/guides/messages/">Messages in Custos</ArrowLink>
 </Links>
 
 ## List your service
 
-A listed service shows in the directory of services on the Custos site. The Maintainer reviews each entry.
+A listed service shows in the directory of services on the Custos site. Submissions are reviewed before they are added.
 
 <Links>
-	<ArrowLink href="https://custos.atlashq.gg/services/list/">List your service, on the Custos site</ArrowLink>
+	<ArrowLink href="https://custos.atlashq.gg/services/list/">List your service</ArrowLink>
 </Links>
 
 ## Related pages
 
 <Links>
 	<ArrowLink href="/run/onboard/">Onboard regiments and users</ArrowLink>
-	<ArrowLink href="/run/deploy/">Deploy the system</ArrowLink>
+	<ArrowLink href="/run/deploy/">Deploy</ArrowLink>
 </Links>
