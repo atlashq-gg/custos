@@ -63,6 +63,8 @@ You can also run the AppImage with no script. Make it executable with `chmod +x`
 
 Custos has no automatic update. Update it by hand.
 
+When Custos starts, it asks GitHub if there is a newer stable release. If there is, Custos shows a message, and the tray menu gets the item **Get Custos** with the version. It opens the page of the release. The request sends only the version of Custos. To stop it, set `check_for_updates = false` in the [settings file](/guides/settings/).
+
 **Windows:**
 
 1. Download the installer of the new release from the [Download](/about/download/) page.
@@ -91,7 +93,7 @@ The release notes list what changes in each release.
 1. Quit Custos.
 1. Open the list of installed apps in the Windows settings. Select **Custos**, then **Uninstall**.
 
-The uninstaller removes the program and the Start menu entry. Its option **Delete the application data** deletes the data of the app window only. The uninstaller keeps the settings file in `%APPDATA%\custos` and the message log in `%LOCALAPPDATA%\custos`. Delete these folders by hand if you do not need them.
+The uninstaller removes the program and the Start menu entry. Its option **Delete the application data** deletes the data of the app window only. The uninstaller keeps the settings file in `%APPDATA%\custos` and the message log and the application log in `%LOCALAPPDATA%\custos`. Delete these folders by hand if you do not need them.
 
 **Linux:**
 
@@ -99,7 +101,7 @@ The uninstaller removes the program and the Start menu entry. Its option **Delet
 1. Quit Custos.
 1. Run `sh install.sh --uninstall`.
 
-The script removes the file, the launcher entry, and the icons. It keeps the settings file in `~/.config/custos`. Delete that folder by hand if you do not need it.
+The script removes the file, the launcher entry, and the icons. It keeps the settings file in `~/.config/custos`, and the logs in `~/.local/share/custos`. Delete these folders by hand if you do not need them.
 
 <ArrowLink href="/guides/privacy/">Privacy Statement</ArrowLink>
 

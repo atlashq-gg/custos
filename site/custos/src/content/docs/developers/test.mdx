@@ -55,7 +55,7 @@ Custos does not send a file that your service already accepted, or a file that y
 
 Custos has two logs.
 
-- The log of Custos. Set `RUST_LOG=debug` before you start Custos. The log then shows each change of the file, and each step of the upload.
+- The application log. Custos writes it to `custos.log`, in the same folder as the message log. Set `level = "debug"` in `[log]`, or set `RUST_LOG=debug` before you start Custos. The log then shows each change of the file, and each step of the upload.
 - The message log. Custos writes each message of the stream to `messages.jsonl`. Each line is one JSON object. The log stays on your computer.
 
 | System | Message log |
@@ -64,6 +64,8 @@ Custos has two logs.
 | Windows | `%LOCALAPPDATA%\custos\messages.jsonl` |
 
 When the file is larger than 5 MiB, it becomes `messages.1.jsonl`, and a new file starts. If a message does not show, look for it in this file.
+
+The application log becomes `custos.1.log` at the same size.
 
 ## Build Custos from the source
 
