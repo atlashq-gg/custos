@@ -1,0 +1,79 @@
+---
+title: Ask Optio
+description: Ask Optio a question in plain language while you play. Optio reads the stockpile records of your regiment. Before it changes anything, you must accept the change.
+needs: [questions]
+---
+
+import { ArrowLink, ClientBox, Links, Placeholder } from 'site-theme/components';
+
+<ClientBox href="https://custos.atlashq.gg/guides/ask/" link="Ask a question, on the Custos site">Custos is the app that sends your question and shows the answer in the overlay. The key, the commands, and the accept step are on the Custos site.</ClientBox>
+
+## Who can ask
+
+You can ask Optio when you are a member of your regiment's Discord server and you have the role for questions. Administrators can always ask. A member in a timeout cannot ask. Your regiment also sets how much you can ask: see [How much you can ask](/players/limits/).
+
+## What Optio can answer
+
+Optio knows the stockpile records of your regiment. Ask about these:
+
+- Where an item is, and how much your regiment has.
+- Which depots and structures your regiment knows, and their names.
+- Which stockpiles are low, and the targets that your regiment set.
+- The tech and the tunnel settings of a structure.
+- The leaderboard.
+- The time, in your time zone.
+
+Examples:
+
+- "Where is our Rifle stock?"
+- "Which stockpiles in Fort Barley are below the minimum?"
+- "What is the tech state of the Fort Barley Bunker Base?"
+
+Optio does not know player profiles, crews, tasks, orders, or plans. It does not know the war map or the front lines. When Optio does not know, it says so.
+
+<Placeholder text="[SCREENSHOT PLACEHOLDER: A question about stock and its answer. Then a change with an approval.]" />
+
+## What Optio can change
+
+Optio can do these things for you:
+
+- Change the name of a depot.
+- Set stock targets, and use or save a template of targets.
+- Send a message in Discord.
+- Make or cancel a reminder or a scheduled question.
+
+Optio can do only what your roles let you do. Optio cannot send a direct message to another member.
+
+## Approvals
+
+Before Optio changes anything, it shows you a question in the overlay. The question names the change, for example the new name of a depot. You accept or refuse in Custos.
+
+- If you accept, Optio makes the change, and then tells you the result.
+- If you refuse, or you do not answer in time, nothing changes.
+- Optio asks again for each change. A change that you approved in advance for a scheduled question runs with no new question: see [Reminders and scheduled questions](/players/reminders/).
+
+## Messages in Discord
+
+After you accept, Optio can send a message to a channel in your regiment's Discord server, or a direct message to you.
+
+- A message to a channel starts with `Message from @you:`. Your own name in the text notifies nobody.
+- Only the roles that you name get a notification. Optio never notifies `@everyone` or `@here`.
+- Optio can send to a channel only when both you and the Optio bot can write in it.
+
+## One conversation
+
+Optio remembers your earlier questions for a short time. You can ask a follow-up question, and Optio uses the earlier answers.
+
+- A conversation ends after a time with no question.
+- A conversation has a size limit. Optio sends a notice before you reach it: see [Messages you see](/players/messages/).
+- A new question replaces a question that is still open.
+- To start again with no earlier context, send `/new` before your question in Custos.
+
+## Related pages
+
+<Links>
+	<ArrowLink href="/players/messages/">Messages you see</ArrowLink>
+	<ArrowLink href="/players/reminders/">Reminders and scheduled questions</ArrowLink>
+	<ArrowLink href="/players/limits/">How much you can ask</ArrowLink>
+	<ArrowLink href="https://custos.atlashq.gg/guides/ask/">Ask a question, on the Custos site</ArrowLink>
+</Links>

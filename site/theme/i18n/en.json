@@ -1,0 +1,16 @@
+{
+	"theme.menu": "Menu",
+	"theme.sections": "Sections",
+	"theme.footerNav": "Footer",
+	"theme.wip": "WIP",
+	"theme.needs.events": "Needs a service that shows events",
+	"theme.needs.questions": "Needs a service that answers questions",
+	"theme.status.experimental": "Experimental",
+	"theme.status.unstable": "Unstable",
+	"theme.status.untested": "Not tested with the game",
+	"theme.serviceBox.label": "Your service",
+	"theme.serviceBox.other": "Other service: see its documentation.",
+	"theme.clientBox.label": "The Custos app",
+	"theme.placeholder": "Placeholder",
+	"theme.overlay": "Lines of the overlay"
+}

@@ -1,0 +1,75 @@
+---
+title: Your own service, in plain words
+description: Some regiments have existing logistics tools which could support Custos. This page describes what the work is, what Custos provides, and what to give to a developer.
+---
+
+import { ArrowLink, Badge, Links } from 'site-theme/components';
+
+## Why build your own service?
+
+Custos needs a backend service. The service receives the map data from your members, and decides what happens with it. With your own service, your regiment keeps all the data and has full control of how it is processed. Your regiment also chooses the tools, the rules, and the people who have access.
+
+Other paths exist. A regiment can use Optio, or run Optio on its own servers, with or without modifications.
+
+<ArrowLink href="/regiments/choose/">Choose a service</ArrowLink>
+
+## What Custos provides
+
+Custos is a ready-to-use overlay application for Foxhole. It has a limited scope and is built to comply to a well-defined and simple specification that any backend service can implement. It handles the following tasks:
+
+- It finds the map data file of the game.
+- It sends the file to your service when the file changes.
+- It shows the messages of your service above the game.
+- It lets a member ask your service a question, and accept or refuse a change.
+
+Your service can provide a more automated and streamlined user experience for your members without needing to develop an application of your own. Custos will be supported with regular maintenance and version upgrades going forward, and stable adherence to the specification, which may be used to produce other similarly compatible applications in the future.
+
+## Three levels of features
+
+The Custos specification allows graduated compliance based on the desired function/features of the backend service:
+
+| Level | Description | What your members get | Is it required? |
+|---|---|---|---|
+| Receive data | All backends must implement the discovery mechanism, authentication, and receive map data. | Custos sends the map data file to your service when members refresh their map pins. | Yes |
+| Show events | A service can stream/publish events. | Custos shows published events as lines of text over the game. | No |
+| Answer questions | A service can answer plain-language queries from users. | A member can a question from within the game in plain language. Your service answers by streaming the response. | No |
+
+A service with the first level has the least work as it only automates data collection. Adoption of the other features, if desired at all, can be gradual and Custos will configure itself from each service's self-published configuration explaining which features are supported.
+
+## What the work is
+
+Your developer builds a web service that follows the specification. It needs an OAuth2-based login system for your members and must publish a configuration document for Custos. The specification has more details on how this should be implemented but does not prescribe which tools or frameworks must be used.
+
+A running service requires a server that is permanently online, and a person who maintains it. a
+
+## Status of the specification
+
+The version of the specification is currently `v0`, denoting the specification is currently **unstable**. This means, in `v0`, rules can change without notice. This does not mean the application itself is inherently flawed or broken; only that it might change without notice and break downstream apps. If Custos changes, your service may need a change too. Plan time for this work.
+
+The project is still new and will release a `v1` as soon as possible, signaling a commitment to stability. If you are interested in integrating Custos into your application we would like to hear from you.
+
+<ArrowLink href="/developers/">Developers</ArrowLink>
+
+## What to give your developer
+
+Start with <ArrowLink href="#">this page</ArrowLink>.
+
+You may also see the source code of Optio, which may serve as a reference for how to build a backend service for Custos.
+
+## After you have a working service
+
+1. Your developer tests the service with Custos. See [Test with Custos](/developers/test/).
+2. Your members install Custos, and set the address of your service. See [Custos with another backend](/start/your-service/).
+3. You can ask to add your service to the directory. See [List your service](/services/list/).
+
+## Are we permitted?
+
+See <ArrowLink href="/project/legal/">Licences and legal</ArrowLink>
+
+## Related pages
+
+<Links>
+	<ArrowLink href="/regiments/choose/">Choose a service</ArrowLink>
+	<ArrowLink href="/services/list/">List your service</ArrowLink>
+	<ArrowLink href="/guides/safety/">Is Custos safe?</ArrowLink>
+</Links>

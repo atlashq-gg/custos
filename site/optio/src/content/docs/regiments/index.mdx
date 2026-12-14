@@ -1,0 +1,54 @@
+---
+title: What your regiment gets
+description: One stock picture, alerts before stock runs out, and answers in the game. Your admins decide who can see it and who can ask.
+template: splash
+hero:
+  title: What your regiment gets
+  tagline: One stock picture, alerts before stock runs out, and answers in the game. Your admins decide who can see it and who can ask.
+  actions:
+    - text: Get Optio for your regiment
+      link: /regiments/get-optio/
+      variant: primary
+heroFigure:
+  caption: '[SCREENSHOT PLACEHOLDER: The reply of the settings command with the role lists, and a usage report.]'
+---
+
+import { LinkButton } from '@astrojs/starlight/components';
+import { ArrowLink, LinkRow, LinkRows, Links, Result, Results, Section } from 'site-theme/components';
+
+<Results>
+	<Result title="One stock picture" href="/features/" link="Features">Each member who plays sends the map data. The regiment sees one current picture.</Result>
+	<Result title="Alerts before stock runs out" href="/players/targets/" link="Name depots and set stock targets">Set a minimum for an item. Optio tells the regiment when stock is low, and when it is restocked.</Result>
+	<Result title="Answers in the game" href="/players/ask/" link="Ask Optio">Members ask in plain language. After an approval, Optio can also post to a Discord channel.</Result>
+</Results>
+
+<Section title="Controls">
+	<LinkRows columns>
+		<LinkRow href="/manage/rights/" title="Who can do what">The rights of a member, a role holder, a moderator, and an admin.</LinkRow>
+		<LinkRow href="/manage/records-access/" title="Who can upload, read, label, and set targets">Discord roles give each kind of access.</LinkRow>
+		<LinkRow href="/manage/optio-access/" title="Who can ask Optio">Roles give the access to questions.</LinkRow>
+		<LinkRow href="/manage/limits/" title="How much your members can ask">Limits for roles and for members, and a usage report.</LinkRow>
+		<LinkRow href="/manage/moderation/" title="Stop abuse">Moderators can time out a member and cancel a schedule.</LinkRow>
+		<LinkRow href="/manage/allies/" title="Share with allies">Let an allied regiment read your records, and stop it again.</LinkRow>
+		<LinkRow href="/manage/instructions/" title="Rules of your regiment for Optio">A text for the regiment and a text for each role.</LinkRow>
+	</LinkRows>
+	<Links>
+		<ArrowLink href="/manage/">First setup</ArrowLink>
+	</Links>
+</Section>
+
+<Results>
+	<Result title="Who can see our stockpiles?" href="/players/privacy/" link="Who can see what">Members with the role to read see the records. An admin can share the records with an allied regiment, and the operator who runs Optio can read what Optio stores.</Result>
+	<Result title="Is it fair play?" href="https://custos.atlashq.gg/guides/safety/" link="Is Custos safe?, on the Custos site">The tool is public for the two factions. If it is found to be inappropriate, development stops and the service ends.</Result>
+</Results>
+
+<Section title="Get Optio for your regiment">
+	Optio is in closed testing. To apply, join our [Discord](https://discord.gg/atlashq).
+
+	<LinkButton href="/regiments/get-optio/" variant="primary">Get Optio for your regiment</LinkButton>
+
+	<Links>
+		<ArrowLink href="/run/">Run it yourself: Overview</ArrowLink>
+		<ArrowLink href="https://custos.atlashq.gg/regiments/choose/">Choose a service, on the Custos site</ArrowLink>
+	</Links>
+</Section>

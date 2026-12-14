@@ -1,0 +1,41 @@
+---
+title: Leaderboard
+description: Switch the leaderboard of your regiment on or off.
+---
+
+import { Steps } from '@astrojs/starlight/components';
+import { ArrowLink, Links } from 'site-theme/components';
+
+The leaderboard ranks your members by points. A member gets one point for each stockpile that the member makes newer with an upload. A repeat upload gives no point. The board is on by default. Only an admin can switch it on or off.
+
+## Switch it on or off
+
+<Steps>
+
+1. Send `/custosadmin settings view`. The reply attaches the records document.
+
+2. Set `Enabled` inside `Leaderboard` to `false` to switch it off, or to `true` to switch it on. Keep the other parts of the document.
+
+3. Send the changed document with the command `settings update`.
+
+</Steps>
+
+```json
+"Leaderboard": { "Enabled": false }
+```
+
+This is a part of the records document. [First setup](/manage/#filled-settings-examples) shows the full document.
+
+- The board needs the read access. Only members with a read role, and admins, can show it. [Access to the records](/manage/records-access/) tells how to set it.
+- The records bot counts the points also when the board is off. When you switch it on, the points are there.
+- Members choose the period: the current war, the last 7 days, or all wars. A member can also show the board to the whole channel.
+
+Members learn how to use the board on the player page.
+
+## Related pages
+
+<Links>
+	<ArrowLink href="/players/leaderboard/">Leaderboard, for players</ArrowLink>
+	<ArrowLink href="/manage/records-access/">Access to the records</ArrowLink>
+	<ArrowLink href="/commands/">Discord commands</ArrowLink>
+</Links>

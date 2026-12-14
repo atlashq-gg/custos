@@ -1,0 +1,54 @@
+---
+title: Does it run on my PC?
+description: What works on each desktop. Custos runs on Windows and on Linux.
+---
+
+import { ArrowLink, Badge, Links } from 'site-theme/components';
+
+Custos needs a PC with an x86_64 processor, and Foxhole in Steam. On Linux, Foxhole runs with Proton.
+
+## What works on each desktop
+
+<div class="compare">
+
+| Desktop | Tray icon | Overlay | Key to ask a question |
+|---|---|---|---|
+| Windows 10 or 11 | Works. | Works in "Windowed Fullscreen" or a windowed mode. | Works. |
+| Linux w/ KDE Plasma 6 | Works. | Works. | Works. |
+| Linux w/ GNOME | Needs an extension, for example AppIndicator and KStatusNotifierItem Support. | Works, through XWayland. | Works on GNOME 48 or later. |
+| Linux w/ Sway | Needs a tray that shows StatusNotifierItem icons. | Works. | Does not work. Use **Ask a question** in the tray menu. |
+
+</div>
+
+Other Wayland desktops might work, however without the layer-shell protocol, Custos cannot use the overlay and shows desktop notifications in place of the overlay.
+
+<details>
+<summary>The protocol names</summary>
+
+- The tray icon needs StatusNotifierItem.
+- The overlay needs a Wayland desktop with the layer-shell protocol. GNOME does not have it, so Custos starts again with the X11 backend of GTK, and the overlay is an XWayland window.
+- Global key-binding in Wayland requires the `GlobalShortcuts` portal.
+
+</details>
+
+## Windows
+
+- Windows 10 or 11, with the WebView2 runtime. Windows 11 has the runtime installed by default. For Windows 10, the installer will download it if it is missing.
+- Foxhole in Steam.
+- For the overlay: Foxhole in the mode "Windowed Fullscreen" or in a windowed mode. A window cannot show above a game in exclusive fullscreen.
+
+CI builds and tests the Windows version. Desktop notifications work only for an installed Custos.
+
+## Linux
+
+- Foxhole in Steam with Proton.
+- A Secret Service for the tokens, for example GNOME Keyring or KWallet.
+- A desktop that shows tray icons.
+
+## Related pages
+
+<Links>
+	<ArrowLink href="/guides/install/">Install, update, remove</ArrowLink>
+	<ArrowLink href="/guides/overlay/">The overlay</ArrowLink>
+	<ArrowLink href="/guides/ask/">Ask a question</ArrowLink>
+</Links>

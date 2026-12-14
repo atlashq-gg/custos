@@ -1,0 +1,13 @@
+---
+// A link with an arrow: to the right for a page of this site, up and to the right for a page of
+// the other site.
+import Icon from './Icon.astro';
+import { isExternal } from '../utils.ts';
+
+interface Props {
+	href: string;
+}
+const { href } = Astro.props;
+---
+
+<a href={href} class="arrow"><slot /><Icon name={isExternal(href) ? 'external' : 'right'} /></a>

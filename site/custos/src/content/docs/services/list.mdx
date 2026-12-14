@@ -1,0 +1,93 @@
+---
+title: List your service
+description: Open a pull request to list your service in the directory.
+---
+
+import { ArrowLink, Links } from 'site-theme/components';
+
+## How to list a service
+
+The directory has one file for each service, the name of which becomes the slug of the service, for example `optio.yaml`. The directory renders a card for each file.
+
+1. Write a service that implements the specification and test it with Custos thoroughly.
+2. Write some documentation for your players. You can use ours for inspiration.
+3. Copy the file of an existing entry, and change the values. The folder is `site/custos/src/content/directory/` in the repository.
+4. Open a pull request adding the file.
+5. Your pull request will be reviewed, and we may ask your for changes.
+
+<Links>
+	<ArrowLink href="/developers/test/">Test with Custos</ArrowLink>
+	<ArrowLink href="/developers/document-your-service/">Document your service</ArrowLink>
+	<ArrowLink href="/project/contribute/">Contribute</ArrowLink>
+</Links>
+
+## Fields of an entry
+
+The file is formatted in YAML and the format will be validated automatically during the build process.
+
+| Field | Required | Content |
+|---|---|---|
+| `name` | Yes | The name the app displays. It must be equal to `service_name` in your discovery document. |
+| `service_url` | Yes | The address for the settings file of Custos. It must use HTTPS, and your service must answer discovery there. |
+| `documentation_url` | Yes | The documentation for players. It must be equal to `service_documentation` in your discovery document, if the document has it. |
+| `summary` | Yes | Plain text, 160 characters at most. |
+| `operator` | Yes | The group or person that runs the service. |
+| `contact` | Yes | A public channel, for example a Discord invite. |
+| `access` | Yes | `open`, `invite`, or `one-regiment`. |
+| `access_note` | Yes | One line, 160 characters at most: how to ask for an account. |
+| `features` | Yes | A subset of `upload`, `stream`, and `query`. It must be equal to `features_supported` in your discovery document. |
+| `privacy_url` | Yes | A page that tells what the service stores and who reads it. |
+| `custos_tested` | Yes | The last Custos version that you tested, for example `1.2.3`. |
+| `based_on` | Yes | `optio` or `own`. It tells a player if the pages of the Optio site apply. |
+| `added` | Yes | The date of the pull request. |
+| `source_url` | No | The address of the source code. |
+| `license` | No | The licence of the source code. |
+| `languages` | No | The languages of the support. |
+| `shards` | No | The game shards that the service serves. |
+
+An example, with the values of a service on `example.com`:
+
+```yaml
+name: Example Service
+service_url: https://service.example.com
+documentation_url: https://service.example.com/docs/
+summary: The service of the Example regiment.
+operator: Example regiment
+contact: https://discord.gg/example
+access: one-regiment
+access_note: Ask in the Discord of the Example regiment.
+features: [upload, stream]
+privacy_url: https://service.example.com/privacy/
+custos_tested: 1.2.3
+based_on: own
+added: 2026-01-01
+```
+
+## What the card shows
+
+The card shows the name, the summary, the operator, the contact, the access note, the Custos version that you tested, and what the service is based on. It also shows the features with a label for players:
+
+| Feature | Label |
+|---|---|
+| `upload` | Receives map data |
+| `stream` | Streams events |
+| `query` | Answers questions |
+
+The card links to your documentation, your privacy page, and your source code.
+
+## Rules
+
+- One file lists one service. The file name is the slug of the service.
+- Submissions are reviewed before they are added.
+- Your service must use HTTPS, and discovery must answer at `service_url`.
+- You must provide a public way to contact you, and a page describing what information the service stores.
+- Keep `custos_tested` current. Open a pull request if it needs to be changed.
+- The directory lists a service. It does not examine the service or vouch for it. Users of the service do so at their own risk.
+
+## Related pages
+
+<Links>
+	<ArrowLink href="/services/directory/">Directory</ArrowLink>
+	<ArrowLink href="/developers/document-your-service/">Document your service</ArrowLink>
+	<ArrowLink href="/developers/specification/">Specification</ArrowLink>
+</Links>

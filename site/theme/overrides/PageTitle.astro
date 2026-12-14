@@ -1,0 +1,41 @@
+---
+// The title of a documentation page, its badges, and the description as the lead.
+import Badge from '../components/Badge.astro';
+
+const { data } = Astro.locals.starlightRoute.entry;
+const needs = data.needs ?? [];
+const hasBadges = needs.length > 0 || data.status;
+---
+
+<h1 id="_top">{data.title}</h1>
+{hasBadges && (
+	<div class="badges">
+		{needs.map((feature) => <Badge kind="needs" value={feature} />)}
+		{data.status && <Badge kind="status" value={data.status} />}
+	</div>
+)}
+{data.lead !== false && data.description && <p class="lead">{data.description}</p>}
+
+<style>
+	h1 {
+		margin: 0;
+		font-family: var(--font-display);
+		font-size: clamp(36px, 3.4vw, 46px);
+		line-height: 1.08;
+		font-weight: 700;
+		letter-spacing: -0.01em;
+		text-wrap: balance;
+	}
+	.badges {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-2);
+	}
+	.lead {
+		margin: 0;
+		max-width: var(--measure);
+		font-size: 19px;
+		line-height: 1.55;
+		color: var(--mute);
+	}
+</style>

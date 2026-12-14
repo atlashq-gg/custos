@@ -1,0 +1,45 @@
+---
+// The button that downloads the Windows installer of the latest stable release of Custos. The
+// repository holds the releases of more than one project, so the script reads the list of
+// releases and picks the newest release of Custos that is not a pre-release. Without the script,
+// or if the request fails, the link opens the page of the latest release.
+import { LinkButton } from '@astrojs/starlight/components';
+
+interface Props {
+	variant?: 'primary' | 'secondary';
+}
+const { variant = 'primary' } = Astro.props;
+---
+
+<LinkButton
+	href="https://github.com/atlashq-gg/custos/releases/latest"
+	variant={variant}
+	data-download-windows>Download for Windows</LinkButton
+>
+
+<script>
+	const RELEASES = 'https://api.github.com/repos/atlashq-gg/custos/releases?per_page=30';
+
+	interface Release {
+		tag_name: string;
+		draft: boolean;
+		prerelease: boolean;
+		assets: { name: string; browser_download_url: string }[];
+	}
+
+	async function installerUrl(): Promise<string | undefined> {
+		const response = await fetch(RELEASES, { headers: { Accept: 'application/vnd.github+json' } });
+		if (!response.ok) return;
+		const releases: Release[] = await response.json();
+		return releases
+			.find((release) => release.tag_name.startsWith('custos-') && !release.draft && !release.prerelease)
+			?.assets.find((asset) => asset.name.endsWith('_x64-setup.exe'))?.browser_download_url;
+	}
+
+	const buttons = document.querySelectorAll<HTMLAnchorElement>('a[data-download-windows]');
+	installerUrl()
+		.then((url) => {
+			if (url) buttons.forEach((button) => (button.href = url));
+		})
+		.catch(() => {});
+</script>

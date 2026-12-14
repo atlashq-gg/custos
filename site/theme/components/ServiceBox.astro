@@ -1,0 +1,41 @@
+---
+// The service box of a Custos guide on a paired topic. The first line names Optio
+// and links to the paired page on the Optio site. The slot holds the text of the first line.
+import ArrowLink from './ArrowLink.astro';
+
+interface Props {
+	/** The paired page on the Optio site. */
+	href: string;
+	/** The text of the link, for example "Ask Optio, on the Optio site". */
+	link: string;
+}
+const { href, link } = Astro.props;
+const t = Astro.locals.t as (key: string) => string;
+---
+
+<aside class="service-box not-content" aria-label={t('theme.serviceBox.label')}>
+	<div class="first"><span><slot /></span><ArrowLink href={href}>{link}</ArrowLink></div>
+</aside>
+
+<style>
+	.service-box {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-2);
+		padding: 18px 22px;
+		border-radius: var(--radius-lg);
+		background: var(--sheet);
+	}
+	.first {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-2) var(--space-3);
+	}
+	.first :global(p) {
+		display: inline;
+	}
+	.other {
+		color: var(--mute);
+	}
+</style>

@@ -1,0 +1,97 @@
+---
+import LanguageSelect from 'virtual:starlight/components/LanguageSelect';
+import config from 'virtual:site-theme/config';
+import Icon from '../components/Icon.astro';
+import Wordmark from '../components/Wordmark.astro';
+import SectionLinks from '../components/SectionLinks.astro';
+import { localize } from '../utils.ts';
+
+const { locale } = Astro.locals.starlightRoute;
+const t = Astro.locals.t as (key: string) => string;
+---
+
+<div class="header">
+	<Wordmark line />
+	<nav aria-label={t('theme.sections')} class="desktop">
+		<SectionLinks />
+		<LanguageSelect />
+		<a href={localize(config.action.link, locale)} class="pill">{t(config.action.key)}</a>
+	</nav>
+	<button popovertarget="starlight__sidebar" class="menu-button" aria-controls="starlight__sidebar">
+		<Icon name="menu" />
+		{t('theme.menu')}
+	</button>
+</div>
+
+<style>
+	.header {
+		box-sizing: border-box;
+		max-width: var(--container-docs);
+		min-height: 88px;
+		margin: 0 auto;
+		padding: 0 var(--gutter);
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 4px var(--space-4);
+	}
+	:global(:root:not([data-has-sidebar])) .header {
+		max-width: var(--container);
+	}
+	nav {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 4px var(--space-7);
+	}
+	.pill {
+		display: inline-flex;
+		align-items: center;
+		box-sizing: border-box;
+		min-height: var(--target);
+		padding: 0 22px;
+		border: 1.5px solid var(--ink);
+		border-radius: var(--radius-pill);
+		color: var(--ink);
+		font-size: 15px;
+		font-weight: 700;
+		text-decoration: none;
+	}
+	.pill:hover {
+		background: var(--ink);
+		color: var(--paper);
+	}
+	.menu-button {
+		display: none;
+		align-items: center;
+		gap: var(--space-2);
+		min-height: var(--target);
+		padding: 0 var(--space-4);
+		border: 0;
+		border-radius: var(--radius-pill);
+		box-shadow: inset 0 0 0 1.5px var(--ink);
+		background: none;
+		color: var(--ink);
+		font: inherit;
+		font-size: 15px;
+		font-weight: 700;
+		cursor: pointer;
+	}
+	@media (max-width: 49.99rem) {
+		.header {
+			min-height: 68px;
+			flex-wrap: nowrap;
+		}
+		.desktop {
+			display: none;
+		}
+		.menu-button {
+			display: inline-flex;
+		}
+		:global(:root[data-menu-open]) .menu-button {
+			background: var(--ink);
+			color: var(--paper);
+		}
+	}
+</style>

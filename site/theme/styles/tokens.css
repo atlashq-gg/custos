@@ -1,0 +1,71 @@
+/*
+ * Tokens of the design system "Custos and Optio sites" (theme daylight).
+ * Source: tokens.json of the design system. Keep the names and the values in step with it.
+ */
+:root {
+	/* Color */
+	--paper: #d1c1ad;
+	--sheet: #efe9e2;
+	--sheet-soft: #e3d8ca;
+	--key: #f8f4ee;
+	--ink: #1b1b1b;
+	--mute: #50483f;
+	--cta: #da4a23;
+	--cta-hover: #e65c36;
+	--on-cta: #0d0d0d;
+	--green: #576a4f;
+	--on-green: #f6f1ea;
+	--lion: #ad8b6b;
+	--field-border: #6f665d;
+	--hairline: rgba(27, 27, 27, 0.14);
+	--tint: rgba(27, 27, 27, 0.08);
+	--frame: var(--ink);
+	--frame-dot: #343434;
+	--frame-text: var(--paper);
+	--overlay-text: #00ff41;
+	--overlay-input: #ffb000;
+	--overlay-error: #ff4141;
+	--code-keyword: #a8380f;
+	--code-name: var(--green);
+	--code-string: #7a5a3c;
+
+	/* Type */
+	--font-display: 'Gabarito Variable', 'Figtree Variable', system-ui, sans-serif;
+	--font-body: 'Figtree Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+	--font-mono: 'JetBrains Mono Variable', ui-monospace, Menlo, Consolas, monospace;
+
+	/* Spacing */
+	--space-2: 8px;
+	--space-3: 12px;
+	--space-4: 16px;
+	--space-5: 20px;
+	--space-6: 24px;
+	--space-7: 28px;
+	--space-10: 40px;
+	--space-12: 48px;
+	--space-14: 56px;
+	--space-18: 72px;
+	--gutter: clamp(var(--space-5), 4vw, var(--space-12));
+
+	/* Radius */
+	--radius-xs: 6px;
+	--radius-sm: 12px;
+	--radius-md: 16px;
+	--radius-lg: 20px;
+	--radius-xl: 24px;
+	--radius-2xl: 28px;
+	--radius-pill: 999px;
+
+	/* Shadow */
+	--shadow-figure: 0 36px 60px -28px rgba(27, 27, 27, 0.45);
+	--shadow-menu: 0 24px 48px -16px rgba(27, 27, 27, 0.45);
+	--shadow-key: 0 1px 0 1px rgba(27, 27, 27, 0.16);
+
+	/* Size */
+	--container: 1200px;
+	--container-docs: 1440px;
+	--side-menu: 250px;
+	--on-this-page: 210px;
+	--target: 44px;
+	--measure: 43em;
+}

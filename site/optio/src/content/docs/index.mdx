@@ -1,0 +1,44 @@
+---
+title: Optio
+description: Optio is the default backend for Custos. It keeps one stock picture and answers questions.
+template: splash
+hero:
+  title: One stock picture for your regiment
+  tagline: Optio is the default backend for Custos. It turns the uploads of your members into one stock picture, alerts, and answers.
+  actions:
+    - text: Get Custos
+      link: https://custos.atlashq.gg/about/download/
+      variant: primary
+    - text: Discord
+      link: 'https://discord.gg/atlashq'
+      variant: minimal
+heroNotes:
+  - 'Optio is in closed testing. To apply, join our <a href="https://discord.gg/atlashq">Discord</a>.'
+  - 'I already use Optio. <a href="/players/">Go to Players</a>'
+  - 'Open source. For both factions. <a href="https://custos.atlashq.gg/guides/safety/">Is Custos safe?, on the Custos site</a>'
+heroFigure:
+  caption: '[SCREENSHOT PLACEHOLDER: The overlay with a low-stock alert, next to a Discord channel with a message from Optio.]'
+---
+
+import { ArrowLink, LinkRow, LinkRows, Links, Result, Results, Section } from 'site-theme/components';
+
+<Section title="What your regiment gets">
+	<Results>
+		<Result title="Stockpile records">One stock picture from the uploads of all members.</Result>
+		<Result title="Events and alerts">Stock changes and low stock, in the game.</Result>
+		<Result title="Answers and changes">Ask in plain language. Each change needs an approval.</Result>
+		<Result title="Controls">Roles, limits, moderation, sharing with allies.</Result>
+	</Results>
+	<Links>
+		<ArrowLink href="/features/">All features</ArrowLink>
+	</Links>
+</Section>
+
+<Section title="Where next?">
+	<LinkRows>
+		<LinkRow href="/players/" title="I am a player" action="Players">Access, messages, questions, reminders.</LinkRow>
+		<LinkRow href="/regiments/" title="I lead a regiment" action="What your regiment gets">Results, controls, and how to get Optio.</LinkRow>
+		<LinkRow href="/manage/" title="I am an admin of my regiment" action="First setup">Setup, access, limits, moderation.</LinkRow>
+		<LinkRow href="/run/" title="I am an operator" action="Run it yourself">Parts, limits, and the deploy guide.</LinkRow>
+	</LinkRows>
+</Section>

@@ -1,0 +1,42 @@
+---
+title: Regiment instructions
+description: Give Optio a text with the rules of your regiment, and a text for each role.
+---
+
+import { ArrowLink, Links } from 'site-theme/components';
+
+Regiment instructions are short texts that Optio reads before it answers each question. Use them to tell Optio how your regiment works.
+
+## Two kinds of text
+
+| Text | For | Length limit |
+|---|---|---|
+| Regiment text | All members of your regiment | 1000 characters |
+| Role text | A member with that role | 500 characters |
+
+- Optio refuses a text that is longer than its limit. This is true for the form and for the settings document.
+- You can set a role text for 25 roles at most.
+- A text of only spaces is no text.
+- A role text is for the members with the role. For example: "The member leads a logistics crew."
+
+Examples of a regiment text: "Answer in French." "Name each depot with the short name of the region."
+
+## Set a text
+
+Only an admin can set a text. A form opens, and you type the text in it.
+
+- For the regiment, send `/optioadmin prompt guild`.
+- For a role, send `/optioadmin prompt role role:@R`.
+
+To remove a text, send the form with no text. [Discord commands](/commands/) lists the commands for the other tasks.
+
+The texts are the part `Prompts` of the Optio settings document. [First setup](/manage/#filled-settings-examples) shows it.
+
+Keep a text short and plain. Do not put a secret in it.
+
+## Related pages
+
+<Links>
+	<ArrowLink href="/manage/optio-access/">Access to Optio</ArrowLink>
+	<ArrowLink href="/commands/">Discord commands</ArrowLink>
+</Links>

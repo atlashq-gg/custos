@@ -1,0 +1,54 @@
+---
+title: Moderation
+description: Stop a member who abuses Optio, and cancel the schedules of a member.
+---
+
+import { ArrowLink, Links, Placeholder } from 'site-theme/components';
+
+A moderator uses the command `/optiomod`. An admin is always a moderator. [Access to Optio](/manage/optio-access/) tells how to set the moderator roles. Each reply shows only to the moderator, and Optio writes each change to its audit log. [Who can do what](/manage/rights/) shows all rights.
+
+## Time out a member
+
+A timeout stops a member from asking Optio and from making a schedule. It lasts until it ends, or until a moderator removes it.
+
+Send `/optiomod timeout set user:@U [seconds] [reason]`. You can also remove a timeout and list the timeouts. [Discord commands](/commands/) shows how.
+
+- With no `seconds`, the timeout has no end.
+- The reason has 500 characters at most. The member sees it.
+- A new timeout replaces the earlier one. The longest timeout with an end is 10 years.
+- The member gets a direct message when you set or remove a timeout. The message shows the end and the reason. It does not name you.
+- A timeout of the member in Discord also stops Optio.
+- The list of timeouts shows the newest 25.
+
+<Placeholder text="[SCREENSHOT PLACEHOLDER: The reply of the timeout list command.]" />
+
+## Schedules of members
+
+A member can make reminders and scheduled questions. The schedules of a member stay during a timeout, but they do not run.
+
+A moderator can do these tasks with the command `schedules`:
+
+- List the schedules of your regiment, or of one member. The list shows 20 at most.
+- Search the schedules by a text, or by the name of a channel, a role, or a member that a schedule targets. The name of a member must start with the text.
+- View one schedule in full, with its owner.
+- Cancel a schedule. Send `/optiomod schedules cancel id:S reason:R`. The reason is required.
+
+Each schedule has an ID of 8 letters and digits. The list shows it.
+
+The owner of a cancelled schedule gets a direct message with the schedule and the reason. The message does not name the moderator.
+
+## What a moderator cannot do
+
+- A moderator cannot time out a bot, an admin, the owner, or another moderator.
+- A moderator cannot time out a person who is not in your regiment's Discord server.
+- A moderator cannot change the settings, the roles, the limits, or the instructions. Only an admin can.
+- A moderator cannot share the records with an ally. Only an admin can.
+
+## Related pages
+
+<Links>
+	<ArrowLink href="/manage/rights/">Who can do what</ArrowLink>
+	<ArrowLink href="/manage/optio-access/">Access to Optio</ArrowLink>
+	<ArrowLink href="/players/reminders/">Reminders and scheduled questions</ArrowLink>
+	<ArrowLink href="/commands/">Discord commands</ArrowLink>
+</Links>

@@ -1,0 +1,56 @@
+---
+title: Custos
+description: The stockpile report that writes itself.
+template: splash
+hero:
+  title: The stockpile report that writes itself.
+  tagline: Custos records Foxhole map data while you play.
+  actions:
+    - text: Download Custos
+      link: /about/download/
+      variant: primary
+    - text: Start here
+      link: /start/optio/
+      variant: minimal
+heroNotes:
+  - For Windows and Linux. For both factions. Open source. <a href="/guides/safety/">Is Custos safe?</a>
+heroFigure:
+  overlay:
+    - Uploaded 120kB
+    - Fort Barley Seaport, Main
+    - { text: Rifle crates +20 (40), more: true }
+    - { text: Basic Materials -400 (0), more: true }
+    - { text: '[Ctrl+Alt+K] for input. See /help.', tone: input }
+  # caption: '[SCREENSHOT PLACEHOLDER: The game with the overlay in a corner. Three or four green lines of stockpile events.]'
+---
+
+import { Section, Results, Result, ArrowLink, Links, LinkRows, LinkRow } from 'site-theme/components';
+
+<Section title="While you play" id="while-you-play">
+  <Results numbered>
+    <Result title="Update map pins to report">Custos reports every time you refresh a map pin in-game.</Result>
+    <Result title="Stream changes">Changes shown as text over the game screen to you and your regiment.</Result>
+    <Result title="Ask questions">Push <kbd>Ctrl+Alt+K</kbd> to type a question in plain language, and read the answer.</Result>
+  </Results>
+
+  <Links>
+    <ArrowLink href="/about/features/">All features</ArrowLink>
+  </Links>
+</Section>
+
+<Section title="Where next?" id="where-next">
+  <LinkRows>
+    <LinkRow href="https://optio.atlashq.gg/players/access/" title="We use Optio" action="Get access">
+      Optio is the default backend for Custos. Currently in closed testing.
+    </LinkRow>
+    <LinkRow href="/services/directory/" title="We use a different logistics tool" action="Directory of services">
+      Other services can receive uploads from Custos.
+    </LinkRow>
+    <LinkRow href="/regiments/choose/" title="I lead a regiment" action="Choose a service">
+      See how you could use Custos for your regiment.
+    </LinkRow>
+    <LinkRow href="/developers/" title="I write software" action="Developers">
+      Implement the specification to integrate Custos into your existing software, or work on Custos itself.
+    </LinkRow>
+  </LinkRows>
+</Section>

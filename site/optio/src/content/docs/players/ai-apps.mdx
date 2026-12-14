@@ -1,0 +1,78 @@
+---
+title: Use the records in your own AI app
+description: Connect an AI app to the stockpile records of your regiment. The app can then search the records, and change them after your acceptance.
+---
+
+import { ArrowLink, Links } from 'site-theme/components';
+
+:::note
+This page is advanced. You do not need it to use Custos or to ask Optio. It is for a player who already uses an AI app that supports remote connectors (MCP).
+:::
+
+## What the records connector does
+
+The records connector is a service of the stockpile records. An AI app connects to it, and then it can use the records of your regiment as tools. It is separate from your questions to Optio. Your AI app and its provider do the language work.
+
+The name of the connector is Custos. Your AI app can show "Custos" in its list of connectors and tools. It is not the Custos app on your PC, and it is not Optio.
+
+## Connect your AI app
+
+Add the records connector to your AI app as a remote connector. The address is [ADDRESS OF THE RECORDS CONNECTOR. No source gives the address of the hosted service.]
+
+1. In your AI app, add a remote connector with this address.
+2. Your AI app opens a sign-in page in your browser. This is the standard sign-in of Optio, the same as the sign-in of Custos.
+3. The page asks what the connection may do. Choose what you accept (see below).
+4. Go back to your AI app. The connector shows its tools.
+
+The records connector serves a regiment only if the operator turned it on. Your Discord roles decide what you can do, as for Optio.
+
+## What you accept at sign-in
+
+| You accept | What it permits |
+|---|---|
+| Read the records | The AI app can search stockpiles and structures, and read targets, templates, history, and the leaderboard. |
+| Change the records | The AI app can also change names, targets, and templates. |
+
+If you accept only the read permission, the app lists the tools that change records, but it cannot use them.
+
+Check that your AI app asks you before it changes records.
+
+## The tools
+
+Each tool works in one regiment. The AI app first lists your regiments, and then it picks one. A tool needs the same role as the matching Discord command. For example, to set targets you need the role to set targets.
+
+| Tool | What it does | Kind |
+|---|---|---|
+| List regiments | Shows your regiments that use the records, with your access and the current war. | Read |
+| Find items | Shows each stockpile that holds an item, with the quantity, the structure, and the time of the last sighting. | Read |
+| Find structures | Shows structures with their names, type, place, and stockpiles. It can also show tech, maintenance tunnels, and production. | Read |
+| Get targets | Shows the targets of a stockpile. | Read |
+| List templates | Shows the templates of your regiment, or one template. | Read |
+| List target history | Shows the changes of the targets of a stockpile or a template. | Read |
+| Get leaderboard | Shows the leaderboard of your regiment. | Read |
+| Name a structure | Changes or removes the name of a structure. | Change |
+| Set targets | Changes the targets of a stockpile. | Change |
+| Apply a template | Changes the targets of a stockpile with a template. | Change |
+| Save a template | Makes, renames, or changes a template. | Change |
+| Delete a template | Deletes a template. | Change |
+
+Your AI app can show other names for these tools.
+
+A search shows the records of your regiment and the records of each regiment that shares with it. The records show the current war unless you ask for another war.
+
+The connector has a limit on the number of requests in one minute.
+
+## Your data
+
+The text of your conversation goes to the provider of your AI app, with the results of the tools. That includes the records that the tools read. Read the terms of your provider before you connect.
+
+<ArrowLink href="/players/privacy/">Who can see what</ArrowLink>
+
+## Related pages
+
+<Links>
+	<ArrowLink href="/players/ask/">Ask Optio</ArrowLink>
+	<ArrowLink href="/players/targets/">Name depots and set stock targets</ArrowLink>
+	<ArrowLink href="/players/leaderboard/">Leaderboard</ArrowLink>
+	<ArrowLink href="/players/privacy/">Who can see what</ArrowLink>
+</Links>

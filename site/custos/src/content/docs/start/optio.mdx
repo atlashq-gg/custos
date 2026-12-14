@@ -1,0 +1,103 @@
+---
+title: 'Using Custos with Optio'
+---
+
+import { Steps } from '@astrojs/starlight/components';
+import DownloadWindows from '../../../components/DownloadWindows.astro';
+import {
+	ArrowLink,
+	Badge,
+	Grid,
+	Links,
+	LinkRow,
+	LinkRows,
+	Overlay,
+	Panel,
+	Placeholder,
+} from 'site-theme/components';
+
+<Steps>
+
+1. ## Make sure you have access
+
+   Optio is currently in closed testing. If your regiment is not already set up to use the service, you can ask about it in our Discord.
+
+   If your regiment is already using Optio, you will also need appropriate roles in your Discord server.
+
+   <Links>
+   	<ArrowLink href="https://optio.atlashq.gg/players/access/">Get Access</ArrowLink>
+   </Links>
+
+2. ## Install Custos
+
+   <Grid>
+   	<Panel>
+   		### Windows
+
+   		<DownloadWindows />
+
+   		1. Start the installer that the button downloads. It is not signed, so Windows shows _Windows protected your PC_. Select **More info**, then **Run anyway**. If Smart App Control is on, Windows blocks the installer.
+   		1. Start Custos from the Start menu.
+   	</Panel>
+   	<Panel>
+   		### Linux
+
+   		```bash
+   		curl -fsSL https://github.com/atlashq-gg/custos/releases/latest/download/install.sh | sh
+   		```
+
+   		1. Run the command. It needs no root rights.
+   		1. Start Custos from the launcher.
+   	</Panel>
+   </Grid>
+
+   <Links>
+   	<ArrowLink href="/guides/install/">Install, update, remove</ArrowLink>
+   	<ArrowLink href="/guides/requirements/">Does it run on my PC?</ArrowLink>
+   </Links>
+
+3. ## Sign in
+
+   Use the **Sign in** option in the tray menu. It will open the login page of Optio in your browser. The browser might ask for permission before it redirects to Custos. Once you have logged in you can close your browser.
+
+   <Links>
+   	<ArrowLink href="/guides/sign-in/">Sign in and out</ArrowLink>
+   </Links>
+
+4. ## Start the game
+
+   When the game starts, the overlay shows a countdown. At the end of the time, Custos starts watching the map for changes. The first upload happens a few seconds after you update your map pins.
+
+   <Overlay
+   	lines={[
+   		'Not watching the map yet (60 s)',
+   		'Watching the map for changes',
+   		'Uploaded 120kB',
+   	]}
+   />
+
+   <Links>
+   	<ArrowLink href="/guides/uploads/">What Custos sends, and when</ArrowLink>
+   	<ArrowLink href="/guides/overlay/">The overlay</ArrowLink>
+   </Links>
+
+5. ## Ask the first question <Badge kind="needs" value="questions" />
+
+   Push <kbd>Ctrl+Alt+K</kbd>, write a question in plain language, and push <kbd>Enter</kbd>. For example:
+
+   ```text
+   How many shirts do we have in Cannonsmoke?
+   ```
+
+   If your desktop has no key for questions, use **Ask a question** in the tray menu.
+
+   <Links>
+   	<ArrowLink href="/guides/ask/">Ask a question</ArrowLink>
+    <ArrowLink href="https://optio.atlashq.gg/players/">Messages, questions, reminders, and limits</ArrowLink>
+   </Links>
+
+</Steps>
+
+## Not using Optio?
+
+Custos can be used with any service that supports it.
