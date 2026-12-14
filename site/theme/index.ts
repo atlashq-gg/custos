@@ -17,8 +17,9 @@ export interface ThemeOptions {
 	nav: NavLink[];
 	/** The one primary action of the header. */
 	action: NavLink;
-	/** The link to the other site. Its text is the i18n key `site.other`. */
-	otherSite: string;
+	/** The link to the other site. Its text is the i18n key `site.other`. Without it, the header
+	 * shows no such link. */
+	otherSite?: string;
 	/** The links of the footer, in order. */
 	footer: NavLink[];
 }

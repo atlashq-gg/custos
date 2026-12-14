@@ -69,7 +69,7 @@ export default defineConfig({
           ],
         },
         {
-          label: "Manage your regiment",
+          label: "Administration",
           items: [
             { label: "First setup", link: "/manage/" },
             { label: "Who can do what", link: "/manage/rights/" },
@@ -84,7 +84,7 @@ export default defineConfig({
           ],
         },
         {
-          label: "Run it yourself",
+          label: "Operators",
           items: [
             { label: "Overview", link: "/run/" },
             { label: "Deploy", link: "/run/deploy/" },
@@ -112,7 +112,6 @@ export default defineConfig({
             key: "nav.getCustos",
             link: "https://custos.atlashq.gg/about/download/",
           },
-          otherSite: "https://custos.atlashq.gg/",
           footer: [
             { key: "footer.features", link: "/features/" },
             { key: "footer.commands", link: "/commands/" },

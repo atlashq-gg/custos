@@ -16,10 +16,12 @@ const sectionHrefs = new Set(section ? linksOf(section.entries).map((link) => li
 	if (!href) return null;
 	return <a href={href} class="section" aria-current={sectionHrefs.has(href) ? 'true' : undefined}>{t(key)}</a>;
 })}
-<a href={config.otherSite} class="section other">
-	{t('site.other')}
-	<Icon name="external" size={16} />
-</a>
+{config.otherSite && (
+	<a href={config.otherSite} class="section other">
+		{t('site.other')}
+		<Icon name="external" size={16} />
+	</a>
+)}
 
 <style>
 	.section {
