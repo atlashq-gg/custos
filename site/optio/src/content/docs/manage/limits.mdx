@@ -5,11 +5,11 @@ description: How much your members can ask Optio in one hour, how to set a limit
 
 import { ArrowLink, Links } from 'site-theme/components';
 
-Optio counts the text that the model reads and writes for each question. A limit is the amount of this text in one hour. The count is in tokens, and a token is a small piece of text.
+Optio counts the text that the model reads and writes for each question. A limit is the amount of this text in one hour, counted in tokens. A token is a small piece of text. A scheduled question counts in the limits of the member who made it, the same as a question that the member types.
 
-## The limit model
+## The three limits
 
-Three limits apply at the same time. Optio admits a question only when the use is below each of them.
+Optio accepts a question only while the use is below each of three limits.
 
 | Limit | What it counts | Who sets it |
 |---|---|---|
@@ -17,41 +17,42 @@ Three limits apply at the same time. Optio admits a question only when the use i
 | User cap | The use of one person in all regiments | The operator |
 | Regiment pool | The use of all your members together | The operator |
 
-- Without a limit of any kind, the use is not limited.
+- A limit with no value does not apply. With no limit of any kind, the use is not limited.
 - An admin has no member limit. The user cap and the regiment pool still apply.
 - The limit of a member replaces the limits of the roles of that member.
-- Optio knows the size of a question only after the model answers. Thus one question can go a little over a limit.
-- The use is for the last hour. When a member is at a limit, Optio tells the member how long to wait.
+- Optio knows the size of a question only after the model answers, so one question can go a little over a limit.
+- The use is for the last hour. When a member is at a limit, Optio tells the member how long to wait. [How much you can ask](/players/limits/) and [Messages you see](/players/messages/) show the texts.
 
 ## Set a limit
 
-You set the member limits. Only an admin can do this.
+Only an admin sets the member limits.
 
-Send `/optioadmin limit role role:@R [tokens]` to set the limit of a role. Send no value to remove the limit. The command `limit user` does the same for one member.
+- To set the limit of a role, send `/optioadmin limit role role:@R tokens:50000`.
+- To set the limit of one member, send `/optioadmin limit user user:@U tokens:50000`.
+- To remove a limit, send the same command with no value for `tokens`.
 
-The value is the number of tokens in one hour, for example `50000`. It must be 1 or more. Optio keeps the limits in the Optio settings document, in `Limits.Roles` and `Limits.Users`. [First setup](/manage/#filled-settings-examples) shows the document. It holds limits for 25 roles at most.
+The value is the number of tokens in one hour, and it must be 1 or more. The limits are in the Optio settings document, in `Limits.Roles` and `Limits.Users`. The document holds limits for 25 roles at most. [First setup](/manage/#filled-settings-examples) shows it.
 
-To test a limit, use a member who is not an admin. An admin has no member limit.
+To test a limit, use a member who is not an admin.
 
 ## Read the usage
 
-A member sends `/optio usage`. The reply shows percents only: the highest use of the member limit and the user cap, and the use of the regiment pool. A member with no role to ask Optio gets no report.
+A member sends `/optio usage`. The reply shows percents only: the highest use of the member limit and the user cap, and the use of the regiment pool. A member with no role to ask Optio only gets a message that the member cannot ask.
 
-An admin sends `/optioadmin usage`. The reply shows the use of your regiment against its pool, in tokens. With the option `user`, it also shows the use of that member in your regiment, and the source of the member limit.
+You send `/optioadmin usage`. The reply shows the use of your regiment against its pool, in tokens. With the option `user`, it also shows the use of that member in your regiment, and where the member limit comes from. It does not show the user cap of the member, because the cap counts the use in other regiments too.
 
-The admin report does not show the cap of a member, because the cap counts the use in other regiments.
-
-When the use of a limit reaches a set percent, the member gets a notice in the overlay with the time until the use falls again. A member gets this notice one time in each hour. The operator sets the percent.
+When the use reaches a set percent of a limit, the member sees a notice in the overlay with the time until the use falls again. A member sees this notice once in each hour. The operator sets the percent.
 
 ## What the operator sets
 
-The operator sets the regiment pool and the user cap. The operator also sets the defaults for a regiment with no pool of its own, and the percent for the notice. You cannot change these values. If your members reach the pool too soon, ask the operator in the [Discord](https://discord.gg/atlashq).
+The operator sets the regiment pool and the user cap, the defaults for a regiment with no pool of its own, and the percent for the notice. You cannot change these. If your members reach the pool too soon, ask in our [Discord](https://discord.gg/atlashq).
 
 ## Related pages
 
 <Links>
 	<ArrowLink href="/manage/optio-access/">Access to Optio</ArrowLink>
 	<ArrowLink href="/manage/rights/">Who can do what</ArrowLink>
-	<ArrowLink href="/players/limits/">How much you can ask, for players</ArrowLink>
+	<ArrowLink href="/players/limits/">How much you can ask</ArrowLink>
+	<ArrowLink href="/players/messages/">Messages you see</ArrowLink>
 	<ArrowLink href="/commands/">Discord commands</ArrowLink>
 </Links>

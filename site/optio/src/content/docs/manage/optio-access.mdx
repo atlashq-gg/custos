@@ -1,41 +1,55 @@
 ---
 title: Access to Optio
-description: Choose which roles can ask Optio, and which roles are moderators.
+description: Choose which roles can ask Optio, which roles are moderators, and which roles can change the shared memories.
 ---
 
 import { Steps } from '@astrojs/starlight/components';
 import { ArrowLink, Links } from 'site-theme/components';
+
+You keep these roles in the Optio settings document. It is not the records document. [First setup](/manage/#filled-settings-examples) shows both.
 
 ## Who can ask Optio
 
 A member can ask Optio only when all of these are true:
 
 - The member is in your regiment's Discord server.
-- The member has a role in the list of query roles, or is an admin.
+- The member has a role in `Access.QueryRoleIds`, or is an admin.
 - The member has no timeout, in Optio or in Discord.
 - The member is below each limit. See [Limits and usage](/manage/limits/).
 
-An empty list of query roles means that only admins can ask. A limit does not give access. [Who can do what](/manage/rights/) shows all rights.
+With no query role, only admins can ask. A limit never gives access. [Who can do what](/manage/rights/) lists all rights.
 
-## Set the query roles
+Optio reads and changes the records with the access of the member who asks. A member who can ask Optio, but has no read role in [Access to the records](/manage/records-access/), cannot read stockpiles through Optio either.
+
+### Set the query roles
 
 <Steps>
 
 1. Send `/optioadmin access add role:@R`. Select the role in the option `role`. Optio adds the role to the list and shows the result.
 
-2. To remove a role, use the command `access remove`. [Discord commands](/commands/) shows it.
+1. To remove a role, send `/optioadmin access remove`.
 
-3. Test with a member who is not an admin. [First setup](/manage/) shows how.
+1. Test with a member who is not an admin. [First setup](/manage/#first-check) shows how.
 
 </Steps>
 
-The list holds 25 roles at most. It is the part `Access.QueryRoleIds` of the Optio settings document. This document is not the records document. [First setup](/manage/#filled-settings-examples) shows both.
+The list holds 25 roles at most.
 
 ## Set the moderator roles
 
-A moderator can time out a member and manage the schedules of members. [Moderation](/manage/moderation/) tells what a moderator can and cannot do. An admin is always a moderator. A member with a moderator role is not an admin, so the member cannot change settings.
+A moderator can time out a member, and manage the schedules and the memories of members. [Moderation](/manage/moderation/) tells what a moderator can and cannot do. An admin is always a moderator. A moderator is not an admin, so a moderator cannot change settings.
 
-To add a role, use the command `moderators add`. To remove a role, use the command `moderators remove`. The list holds 25 roles at most. An empty list means that only admins are moderators. The list is the part `Access.ModeratorRoleIds` of the Optio settings document.
+Use `/optioadmin moderators add` and `/optioadmin moderators remove`. The list is `Access.ModeratorRoleIds`. It holds 25 roles at most, and with no role only admins are moderators.
+
+## Set the memory roles
+
+Optio can save short notes, called memories. A note can be for one member, for a role, or for your whole regiment. A member who can ask Optio always manages their own memories. [What Optio remembers](/players/memories/) tells how members use them.
+
+The roles in `Access.MemoryRoleIds` can change the shared memories: the memories of your regiment, and the memories of the roles that the member has. With no role in the list, only admins change shared memories. An admin can change every memory.
+
+Use `/optioadmin memories add` and `/optioadmin memories remove`. The list holds 25 roles at most. A role in this list does not let a member ask Optio, so give the same members a query role too.
+
+To delete the memory of another member, a moderator uses `/optiomod memories`. See [Moderation](/manage/moderation/).
 
 ## Related pages
 
@@ -44,5 +58,6 @@ To add a role, use the command `moderators add`. To remove a role, use the comma
 	<ArrowLink href="/manage/rights/">Who can do what</ArrowLink>
 	<ArrowLink href="/manage/limits/">Limits and usage</ArrowLink>
 	<ArrowLink href="/manage/moderation/">Moderation</ArrowLink>
+	<ArrowLink href="/players/memories/">What Optio remembers</ArrowLink>
 	<ArrowLink href="/commands/">Discord commands</ArrowLink>
 </Links>
