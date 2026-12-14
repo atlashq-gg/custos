@@ -6,25 +6,7 @@ description: Deploy Optio, Custos Server, and the NATS broker with Docker Compos
 import { Steps } from '@astrojs/starlight/components';
 import { ArrowLink, Links } from 'site-theme/components';
 
-## Known limits
-
-Read the reasons on the overview page.
-
-- One regiment for each Keycloak realm.
-- Keycloak with two experimental features.
-- PostgreSQL only.
-- One instance of each service.
-- Questions need a key of the Claude API.
-- Two Discord applications.
-- A reverse proxy that you supply.
-- A lost grant key ends all grants.
-- An event can be lost.
-- Old wars stay until you remove them.
-- Tested in one setup.
-
-<Links>
-	<ArrowLink href="/run/#known-limits">Known limits, with reasons</ArrowLink>
-</Links>
+Read the [known limits](/run/#known-limits) before you start. Each one can stop a plan.
 
 ## Before you start
 
@@ -39,11 +21,10 @@ This guide uses these example values. Replace them with your own.
 
 You need:
 
-- PostgreSQL, in the version that the deploy files name.
-- Keycloak, with the features `cimd` and `resource-indicators`.
-- NATS with JetStream.
+- PostgreSQL, Keycloak, and NATS in the versions that the README of the deploy folder names. Keycloak needs the features `cimd` and `resource-indicators`, and NATS needs JetStream.
 - A reverse proxy that ends TLS. Each service container serves HTTP on port 8080.
 - Two Discord applications, each with a bot.
+- Outgoing HTTPS from the hosts. Optio calls the Claude API, Discord, and the Foxhole War API (`WarApiBaseUrl`, for the war scope of the memories). Custos Server calls Discord and the War API, to find the current war.
 
 The files of the deployment are in the `deploy/` folder of the repository: the Compose file, the configuration of NATS, and the files of the Keycloak setup.
 
@@ -51,7 +32,7 @@ The files of the deployment are in the `deploy/` folder of the repository: the C
 	<ArrowLink href="https://github.com/atlashq-gg/custos/tree/main/deploy">The deploy folder, on GitHub</ArrowLink>
 </Links>
 
-Each setting of a service is in the settings reference. This guide names the key, and links to the reference.
+Each setting of a service is in the settings reference. This guide names the keys that a first deployment must set, and links to the reference for the rest.
 
 <Links>
 	<ArrowLink href="/run/configure/">Configure</ArrowLink>
@@ -61,7 +42,7 @@ Each setting of a service is in the settings reference. This guide names the key
 
 1. ### Prepare PostgreSQL
 
-	Create a role and a database for Custos Server, and a role and a database for Optio. Each service applies its migrations when it starts, so each role must create tables in its database. The roles need no other privilege.
+	Create a role and a database for Custos Server, and a role and a database for Optio. Each service applies its migrations when it starts, so each role must be able to create tables in its database. The roles need no other privilege.
 
 	```sql
 	CREATE ROLE custos LOGIN PASSWORD 'change-me';
@@ -70,11 +51,23 @@ Each setting of a service is in the settings reference. This guide names the key
 	CREATE DATABASE optio OWNER optio;
 	```
 
-	The database of Optio holds its settings for each Discord server, the operator limits, the token use, and the encrypted grants. Optio answers no question without it.
+	Optio keeps its own data in its database: the settings of each regiment, the operator limits, the token use of the questions, the schedules, the timeouts, the memories, and the encrypted grants of the users. Optio answers no question without it.
+
+	Make sure that the containers can reach PostgreSQL, for example through a shared Docker network (step 5).
 
 2. ### Prepare Keycloak
 
-	Do each step of the Keycloak setup. It sets up the features, the session lifetime, the user attribute `discord_id`, the client scopes, the client `optio`, the client policies, and the checks. Then copy the secret of the client `optio` to `OPTIO_CLIENT_SECRET` in the file `.env` (step 5).
+	Do each step of the Keycloak setup. It sets up these parts:
+
+	- The features `cimd` and `resource-indicators`.
+	- The session lifetime of the realm, and the time that an unused grant lasts.
+	- The user attribute `discord_id`.
+	- The client scopes `custos-discord`, `custos-guild`, `custos:client`, `custos:read`, and `custos:write`.
+	- The client `optio`, with the redirect URI `{PublicBaseUrl}/grant/callback` for the grant of a user. Copy its secret to `OPTIO_CLIENT_SECRET` in the file `.env` (step 5).
+	- The client policies for the login of Custos and of an AI app, and for PKCE.
+	- The registration policy for an AI app.
+	- The values of each user, and the scopes of each other MCP service.
+	- The checks.
 
 	The issuer of the realm is the value of `Authority` in the settings of each service.
 
@@ -87,15 +80,15 @@ Each setting of a service is in the settings reference. This guide names the key
 
 	Each service needs its own Discord application. Custos Server registers its commands when it starts, and a registration replaces all the commands of an application.
 
-	1. For Custos Server, make an application with a bot. Follow "The Discord application" in the README of Custos Server.
-	2. For Optio, make a second application with a bot. On the page **Bot**, set **Server Members Intent** to on. Keep the other privileged intents off.
-	3. Add the bot of Optio to the Discord server of each regiment that uses the stream, with the scopes `bot` and `applications.commands`. Add the bot of Custos Server too.
+	1. For Custos Server, make an application with a bot. Follow "The Discord application" in the README of Custos Server. Its bot needs no permission and no privileged intent.
+	1. For Optio, make a second application with a bot. On the page **Bot**, set **Server Members Intent** to on, because Optio reads the roles of the members with an open stream or a question. Keep the other privileged intents off.
+	1. Add the bot of Optio to the Discord server of each regiment that uses the stream, with the scopes `bot` and `applications.commands`. Add the bot of Custos Server too.
 
 	<Links>
 		<ArrowLink href="https://github.com/atlashq-gg/custos/blob/main/server/README.md#the-discord-application">The Discord application, on GitHub</ArrowLink>
 	</Links>
 
-	Optio registers `/optioadmin` when it starts. With `Optio:OperatorGuildId`, it also registers `/optioctl` in that Discord server. Until an administrator of the regiment adds a role that can ask, only the administrators can ask Optio.
+	Optio registers `/optioadmin`, `/optio`, and `/optiomod` when it starts. With `Optio:OperatorGuildId`, it also registers `/optioctl` in that Discord server. Until an administrator of the regiment adds a role that can ask, only the administrators can ask Optio.
 
 	<Links>
 		<ArrowLink href="/commands/">Discord commands</ArrowLink>
@@ -105,41 +98,49 @@ Each setting of a service is in the settings reference. This guide names the key
 
 	The broker carries the events of Custos Server to Optio, and holds the state of the open questions. You define only the broker users and their permissions. Optio makes the stream and the buckets when it starts.
 
-	1. Use the file `nats/nats.conf` of the deploy folder. It turns on JetStream, and defines the users `custos` and `optio` with their permissions.
-	2. Select a password for each user. Use only letters and digits, because the password is part of a URL in the configuration of each service.
-	3. Give the passwords to the NATS server in the environment variables `CUSTOS_PASSWORD` and `OPTIO_PASSWORD`.
+	1. Use the file `nats/nats.conf` of the deploy folder. It turns on JetStream, and defines the users `custos` and `optio` with their permissions. If you upgrade from an older deployment, compare your copy with this file: the permissions of the user `optio` can change between releases.
+	1. Select a password for each user. Use only letters and digits, because the password is part of a URL in the configuration of each service.
+	1. Put the passwords in `CUSTOS_BROKER_PASSWORD` and `OPTIO_BROKER_PASSWORD` in the file `.env` (step 5). The Compose file gives them to the NATS server and to the connection string of each service.
 
 	The broker needs no public route.
 
 5. ### Write the Compose file
 
 	1. Copy `compose.yaml`, `.env.example`, and `nats/nats.conf` with the same layout.
-	2. Copy `.env.example` to `.env`, and put the passwords and the secrets in it. Do not commit the file `.env`.
-	3. In `compose.yaml`, replace the example values: the image tags, the URLs in `server-settings` and `optio-settings`, and the network of PostgreSQL.
-	4. Make a key for the grants: `openssl rand -base64 32`. Put it in `OPTIO_GRANT_KEY` of the file `.env`, which Compose mounts as the secret `Optio__GrantKeys__0`. Keep a copy.
-	5. Make sure that the file is valid: `docker compose config --quiet`.
+	1. Copy `.env.example` to `.env`, and put the passwords and the secrets in it. Do not commit the file `.env`.
+	1. In `compose.yaml`, replace the example values: the image tags, the URLs in `server-settings` and `optio-settings`, and the network of PostgreSQL. If PostgreSQL runs on another host, remove that network, and use the host name in `Host=`.
+	1. Make a key for the grants: `openssl rand -base64 32`. Put it in `OPTIO_GRANT_KEY` of the file `.env`, which Compose mounts as the secret `Optio__GrantKeys__0`. Keep a copy.
+	1. Make sure that the file is valid: `docker compose config --quiet`.
 
-	The Compose file sets these keys. The settings reference has the full list.
+	The Compose file sets these keys. A first deployment must set them. The settings reference has the full list.
 
 	| Key | Value |
 	|---|---|
 	| `Optio:PublicBaseUrl` | The public URL of Optio. The client ID of Custos is `{PublicBaseUrl}/.well-known/custos-client`. |
-	| `Authority` | The issuer of the realm, exactly as the `iss` claim of a token has it. Each container must reach this URL. |
-	| `Custos:Resource` (Custos Server) | The public URL of the MCP endpoint. It is the audience of each token of Custos Server, also of a token that Optio gets by exchange. |
+	| `Optio:Authority`, `Custos:Authority` | The issuer of the realm, exactly as the `iss` claim of a token has it. Each container must reach this URL. |
+	| `Custos:Resource` | The public URL of the MCP endpoint of Custos Server. It is the audience of each token of Custos Server, also of a token that Optio gets by exchange. It stays the public URL when Optio calls Custos Server on the internal network. |
+	| `Mcp:Enabled` | `true` for Custos Server. Without it, Custos Server has no MCP endpoint. |
 	| `Optio:UploadApiUrl` | The internal URL of the upload API of Custos Server. It needs no public route. |
 	| `Optio:McpServices` | Custos Server as an MCP service, with its internal `Url`, `ReadScope`, and `WriteScope`. |
 	| `Optio:SystemPrompt` | The system prompt. Without it, Optio answers no question. |
-	| `Optio__ClaudeApiKey` | The key of the Claude API, as a secret. |
+	| `Optio__OptioClientSecret` | The secret of the client `optio`, as a secret. |
+	| `Optio__ClaudeApiKey` | The key of the Claude API, as a secret. Without it, Optio answers no question. |
+	| `Optio__GrantKeys__0` | The key of the grants, as a secret. Without a key, Optio has no grant, and no scheduled question. |
 	| `Optio__DiscordToken`, `Discord__Token` | The tokens of the two bots, as secrets. Without them, Optio has no stream and Custos Server has no Discord connection. |
 	| `ConnectionStrings__optio`, `ConnectionStrings__events` | The database and the broker of Optio. |
+	| `ConnectionStrings__custos`, `ConnectionStrings__events` | The database and the broker of Custos Server. Without the broker, Custos Server publishes no events. |
 	| `Optio:GuildTokensPerHour`, `Optio:UserTokensPerHour` | The default limits of tokens. Without a value, there is no limit. |
-	| `Optio:OperatorGuildId`, `Optio:OperatorRoleIds` | The Discord server and the roles of the operators. |
+	| `Optio:OperatorGuildId`, `Optio:OperatorRoleIds` | The Discord server and the roles of the operators. Without them, Optio has no `/optioctl`. |
 
 	Two values must be equal in the two services: `UploadMaxBytes` and `UploadMinIntervalSeconds`.
 
+	A prompt of many lines is easier in its own file. The folder `optio/docs` of the repository has an example of a system prompt and an example of an operator text.
+
+	Without a limit, a regiment can use as many tokens as its members ask for. Measure the use first with `/optioctl usage`, then set the limits. The README of the deploy folder gives example values for a small system.
+
 	Use a release tag (`X.Y.Z`) for each image. The tag `unstable` changes with each push to `main`.
 
-	Set `ASPNETCORE_FORWARDEDHEADERS_ENABLED`, so that each service applies the headers of the proxy. Only the proxy may reach the port of a service.
+	Set `ASPNETCORE_FORWARDEDHEADERS_ENABLED`, so that each service applies the headers of the proxy. A service then trusts these headers from each client that reaches its port, so only the proxy may reach it. The Compose file binds Optio to `127.0.0.1:8080` and Custos Server to `127.0.0.1:8081`.
 
 	To export traces, metrics, and logs, add `OTEL_EXPORTER_OTLP_ENDPOINT` to the environment of a service.
 
@@ -156,10 +157,19 @@ Each setting of a service is in the settings reference. This guide names the key
 
 	- Keep the `Host` header of the request, and send `X-Forwarded-Proto` and `X-Forwarded-For`.
 	- Keycloak gets `/.well-known/custos-client` through the proxy, so the certificate must be valid for Keycloak.
-	- The stream at `/api/v1/stream` is a long response with Server-Sent Events. Turn off the buffer of the response for this path. Let a response run for longer than the lifetime of an access token.
+	- `/oauth2callback` of Optio must be public. It is the page at the end of the login of Custos, and the discovery document names it as the redirect URI.
+	- The stream at `/api/v1/stream` is a long response with Server-Sent Events. Turn off the buffer of the response for this path. Let a response run for longer than the lifetime of an access token. Optio sends a comment 15 seconds after its last write, and closes the stream when the token expires.
 	- Give no public route to the other paths of Custos Server, and no route to the broker.
 
-	The Optio site shares the host of Optio, so the proxy must also serve the site files on this host. The Caddy example shows the host of Optio, the site files, and the host of the records.
+	The Optio site shares the host of Optio, so the proxy must also serve the site files on this host. Send only these paths to Optio, and all other paths to the site:
+
+	- `/.well-known/*`
+	- `/api/*`
+	- `/grant*`
+	- `/health/*`
+	- `/oauth2callback`
+
+	The Caddy example shows the host of Optio, the site files, and the host of the records. Make sure that the path list of your copy has `/oauth2callback`.
 
 	<Links>
 		<ArrowLink href="https://github.com/atlashq-gg/custos/blob/main/site/README.md#serving">Caddy example, on GitHub</ArrowLink>
@@ -171,28 +181,32 @@ Each setting of a service is in the settings reference. This guide names the key
 	docker compose up -d
 	docker compose logs -f optio server
 	curl https://optio.example.com/health/ready
+	curl http://127.0.0.1:8081/health/ready
 	curl https://optio.example.com/.well-known/custos-configuration
+	curl https://optio.example.com/.well-known/custos-client
 	curl https://records.example.com/.well-known/oauth-protected-resource
 	```
 
-	1. `/health/ready` of each service must give `Healthy`.
-	2. The log of Optio must show `The stream OPTIO of the events is ready`. A warning that the event broker is not available shows a wrong host, user, or password.
-	3. The discovery document must show the public URL in `upload_endpoint` and `client_id`. It lists `stream` in `features_supported` when the broker and the Discord token of Optio work. It lists `query` when the settings of the question are complete.
-	4. The metadata document of Custos Server must show `"resource": "https://records.example.com/mcp"`.
-	5. Set the URL of Optio in Custos, and sign in. Keycloak shows a consent page at the first sign-in.
-	6. Make an upload that changes a stockpile. The log of Custos Server must show no warning of the event broker.
-	7. Push the key of the question in Custos, and ask about a stockpile. The overlay shows the progress and the answer. The log of Optio has an audit line for each tool call.
-	8. In the Discord server of the regiment, `/custosadmin settings view` must work.
+	1. `/health/ready` of each service must give `Healthy`. The second command runs on the host, because the host of the records has no route to the health path of Custos Server. Each service checks its database. The check does not depend on the broker, because the upload works without it.
+	1. The log of Optio must show `The stream OPTIO of the events is ready`. A warning that the event broker is not available shows a wrong host, user, or password.
+	1. The discovery document must show the public URL in `upload_endpoint` and `client_id`, and `{PublicBaseUrl}/oauth2callback` in `redirect_uri`. It lists `stream` in `features_supported`, and has `stream_endpoint`, when the broker and the Discord token of Optio work. It also lists `query`, and has `query_endpoint`, when the key of the Claude API, the system prompt, one MCP service, and the database are set.
+	1. The client document must list `custos://oauth2callback` and `{PublicBaseUrl}/oauth2callback` as redirect URIs.
+	1. The metadata document of Custos Server must show `"resource": "https://records.example.com/mcp"`.
+	1. Set the URL of Optio in Custos, and sign in. Keycloak shows a consent page at the first sign-in.
+	1. Make an upload that changes a stockpile. The log of Custos Server must show no warning of the event broker.
+	1. Push the key of the question in Custos, and ask about a stockpile. The overlay shows the progress and the answer. The log of Optio has an audit line for each tool call.
+	1. In the Discord server of the regiment, `/custosadmin settings view` must work. The logs must show no warning about a Discord token.
 
 </Steps>
 
 ## Run the system
 
-- Run one instance of each service.
+- Run one instance of each service. The [known limits](/run/#known-limits) name the state that is in the memory of a process.
 - Each image has a `HEALTHCHECK` with the flag `--healthcheck`, because the images have no shell and no `curl`. The check uses `/health/alive`. Check `/health/ready` from the proxy or from a monitor.
 - Back up the databases of Custos Server and of Optio before you update an image. Each service applies new migrations when it starts.
 - The broker keeps the events of the replay window, 15 minutes by default. Optio keeps no events. After a restart of Optio, a client that connects again gets the events that it missed.
-- When the broker is not available, an upload still succeeds, and its event can be lost. A stream request or a question gets `503`, and Custos tries again later. The broker also holds the open questions. The volume `events-data` keeps them over a restart of the broker.
+- When the broker is not available, an upload still succeeds, but its event can be lost. A stream request or a question gets `503`, and Custos tries again later. The broker also holds the open questions and conversations. The volume `events-data` keeps them over a restart of the broker.
+- The archive and the purge of a war are manual.
 
 ## Related pages
 
