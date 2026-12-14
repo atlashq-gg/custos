@@ -4,49 +4,48 @@ description: Ask Optio to send a reminder at a time, or to ask a question for yo
 needs: [questions]
 ---
 
-import { ArrowLink, ClientBox, Links, Placeholder } from 'site-theme/components';
+import { ArrowLink, ClientBox, Links, Overlay } from 'site-theme/components';
 
-<ClientBox href="https://custos.atlashq.gg/guides/ask/" link="Ask a question, on the Custos site">Custos is the app that you use to ask Optio for a reminder. It shows a reminder in the overlay.</ClientBox>
+<ClientBox href="https://custos.atlashq.gg/guides/ask/" link="Ask a question in Custos">Custos is the app that you use to ask Optio for a reminder. It shows a reminder in the overlay.</ClientBox>
 
 You make a reminder or a scheduled question with a normal question to Optio. For example: "Remind me tomorrow at 18:00 to check the fuel depot." Optio shows you the plan, and you accept it. See [Ask Optio](/players/ask/) for the approval.
 
-Optio uses the time zone of your PC. If Custos cannot find it, Optio uses UTC. You can give a time zone in your question.
+Optio uses your time zone for the times in your question. If Custos cannot find the time zone of your PC, Optio uses UTC. You can also give a time zone in your question. A daily or weekly schedule keeps its local time when the clocks change.
 
 ## Reminder
 
-A reminder is a text that Optio sends at a time. It can run one time, or repeat each day, each week, or after some hours. A repeat has a shortest interval.
+A reminder is a text that Optio sends at a time. It can run one time, or repeat each day, each week, or after some hours. The operator of Optio sets the shortest repeat time and how many schedules you can have.
 
 A reminder goes to one or more targets:
 
-- You, as a line in the overlay. This is the default.
-- You, as a direct message in Discord.
+- You, as a direct message in Discord. This is the default.
+- You, as a line in the overlay.
 - A text channel or a public thread of your regiment's Discord server. You can name roles to notify, or send it silent.
 - Another member, or each member of your regiment, as a line in their overlay. To send to each member, you need the Discord permission to mention everyone.
 
-<Placeholder text="[SCREENSHOT PLACEHOLDER: A reminder in the overlay, and the same reminder as a direct message in Discord.]" />
+<Overlay lines={['Reminder: Check the fuel depot']} label="A reminder in the overlay" />
 
-A reminder checks your permissions again when it runs. If you can no longer send to a target, that target gets nothing, and you get a direct message that tells the cause. A reminder does not run while you are in a timeout.
+Optio checks your permissions again each time a reminder runs. If you can no longer send to a target, that target gets nothing, and you get a direct message with the cause. A reminder does not run while you are in a timeout.
 
 [Messages you see](/players/messages/) shows the texts of a reminder.
 
 ## Scheduled question
 
-A scheduled question is a question that Optio asks for you at a time, for example "Send me a direct message if a stockpile holds fewer than 10 rifles."
+A scheduled question is a question that Optio asks for you at a time. For example: "Send me a direct message if a stockpile holds fewer than 10 rifles."
 
 A scheduled question is silent by default:
 
-- Optio does not send the answer to you or to anyone.
-- Optio sends a message only when the question asks for a message, and when each condition of the question is true.
-- If no condition is true, Optio sends nothing.
-- If Optio has a problem, it sends you a direct message that tells the problem.
+- Optio sends no answer to you or to anyone.
+- Optio sends a message only when your question asks for one, and when each condition of the question is true. If no condition is true, Optio sends nothing.
+- If something goes wrong, Optio can always send you a direct message about the problem.
 
-To send a message to a channel or to other members, tell this in the question: what to send, where, and when. When you accept the plan, you also approve that Optio can send messages.
+To send a message to a channel or to other members, say in the question what to send, where, and when. When you accept the plan, you approve the tools that send these messages. Optio lists each tool in the plan.
 
-A scheduled question can change a record only when you approved that change when you made it. A scheduled question cannot make a new schedule.
+The tools that you approve run later with no new question. Your scheduled question can read the stockpile records and your memories. It cannot change a memory. A scheduled question can never make a new schedule.
 
 ## Permission to run while you are away
 
-A scheduled question runs when you are not at your PC. Optio needs a lasting permission from you for that. A reminder does not need it.
+A scheduled question runs when you are not at your PC. For this, Optio needs a lasting permission from you, which we call the grant. A reminder does not need it.
 
 1. Send this command in your regiment's Discord server:
 
@@ -54,18 +53,18 @@ A scheduled question runs when you are not at your PC. Optio needs a lasting per
    /optio grant
    ```
 
-2. Open the link in the reply. The link works for a short time.
+2. Open the link in the reply. The link works for 10 minutes.
 3. Sign in, and allow the permissions on the consent page.
 
-To end the permission, use the revoke command. Your schedules stay, but scheduled questions do not run until you give the permission again. If you do not use the permission for a long time, it ends by itself.
+If you ask for a scheduled question without a grant, Optio sends you the link in a direct message. Use the link, then ask again.
 
-If you ask for a scheduled question without this permission, Optio sends you the link in a direct message.
+To end the permission, use `/optio revoke`. Your schedules stay, but scheduled questions do not run until you give a new grant. The grant also ends if Optio cannot refresh it, for example when you did not use it for a long time. You then get one direct message.
 
 <ArrowLink href="/commands/">Discord commands</ArrowLink>
 
 ## List and cancel
 
-Ask Optio to list your schedules, or to cancel one. Each schedule has an ID of 8 characters. You can also list, view, and cancel your own schedules with the schedule commands in Discord. These commands also work while you are in a timeout.
+Ask Optio to list your schedules, or to cancel one. Each schedule has an ID of 8 characters. You can also list, view, and cancel your own schedules with `/optio schedules` in Discord. These commands work while you are in a timeout.
 
 A moderator of your regiment can also cancel your schedule. You then get a direct message with the schedule and the reason.
 
@@ -73,6 +72,7 @@ A moderator of your regiment can also cancel your schedule. You then get a direc
 
 <Links>
 	<ArrowLink href="/players/ask/">Ask Optio</ArrowLink>
+	<ArrowLink href="/players/memories/">What Optio remembers</ArrowLink>
 	<ArrowLink href="/players/messages/">Messages you see</ArrowLink>
 	<ArrowLink href="/players/limits/">How much you can ask</ArrowLink>
 	<ArrowLink href="/commands/">Discord commands</ArrowLink>

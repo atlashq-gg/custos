@@ -1,0 +1,90 @@
+---
+title: Production and MPF orders
+description: The stockpile records keep the batches that your regiment queues at factories. Your regiment can set MPF orders, which are goals of full queues, and Optio tells you how they progress.
+---
+
+import { ArrowLink, Links, Overlay } from 'site-theme/components';
+
+## What the records keep about production
+
+When a member has a Factory or a Mass Production Factory (MPF) pinned on the map, and refreshes the pin, Custos uploads the queues of that factory. The stockpile records then keep the batches of that member: the category, the items, the crates, and the estimated end. The records only see a factory through the upload of a member who has it pinned, so a batch shows after that member refreshes the pin.
+
+You can ask Optio about production. For example:
+
+- "How many crates of rifles did we queue this war?"
+- "Which member queued the most crates of Small Arms?"
+- "Which of my batches are still active?"
+
+Optio can give the crates by item, by category, or by member. For your own active batches, Optio gives the category, the items, the start, and the estimated end. See [Ask Optio](/players/ask/) for how to ask.
+
+## MPF orders
+
+An MPF order is a goal that your regiment sets for the Mass Production Factory: a number of full queues of one item. It can have a priority rank, where 1 comes first. An order can also have no goal. It then counts the full queues of the item until a member closes it.
+
+Your regiment has one open order for each item. If you make an order for an item that has an open order, the new goal and rank replace the old ones. An order belongs to the current war.
+
+The commands and the tools of the stockpile records call an MPF order a `request`.
+
+### What counts
+
+Only a full queue of one item at an MPF counts, and only when the records first see the batch after the order was made. A full queue is 9 crates of the item, or 5 crates for vehicles and structures. A smaller batch, a batch with more than one item, and a batch at a Factory do not count. Each full queue counts one time.
+
+An order ends in one of these ways:
+
+- The last queue of the goal counts.
+- A member sets a goal at or below the queues that are done.
+- A member closes the order. Its goal then becomes the queues that are done.
+- A member cancels the order. The queues that counted stay in the records.
+
+A member cannot close an order that has no done queues. Cancel it instead.
+
+### Who can set and see orders
+
+Your regiment gives a role for stock targets. A member with that role can make, change, close, and cancel an order. See [Name depots and set stock targets](/players/targets/). A member who can read the stockpile records can see the orders.
+
+## Make and change an order
+
+Ask Optio in plain language, for example "Set an MPF order for 3 queues of the Argenti r.II Rifle, rank 1." Optio asks you to accept the change before it makes it. You can also use the commands in Discord:
+
+| Command | What it does |
+|---|---|
+| `/custos requests view` | Shows the orders with their progress, rank, state, and contributors. |
+| `/custos requests set` | Makes an order, or changes the open order of the item. |
+| `/custos requests close` | Closes an open order as fulfilled. |
+| `/custos requests cancel` | Cancels an open order. |
+
+<ArrowLink href="/commands/">Discord commands</ArrowLink>
+
+## What you see
+
+Custos shows a message in the overlay for each event of an order. A new order gives a message that stays longer than the others. Each next message of an order replaces the one before it.
+
+<Overlay lines={['MPF Order Argenti r.II Rifle: 3 queues of 9 crates, rank 1']} label="A new MPF order" />
+
+<Overlay lines={['MPF Order Argenti r.II Rifle: 2/3 queues (+1 Alpha)']} label="A queue counted for an MPF order" />
+
+<Overlay lines={['MPF Order Argenti r.II Rifle: done, 3/3 queues (Alpha 2, Bravo 1)']} label="A fulfilled MPF order" />
+
+An order with no goal shows the queues that are done, for example `MPF Order BMS - Packmule Flatbed: 2 queues (+1 Alpha)`. A cancelled order shows `MPF Order Argenti r.II Rifle: cancelled at 1/3 queues`.
+
+Each time a member refreshes the pin of an MPF, Optio also tells you the free places in its queues, for each category that has free places.
+
+<Overlay lines={['Fort Barley Mass Production Factory: free places: Small Arms 23, Heavy Arms 24']} label="The free places of an MPF" />
+
+When no category has a free place, the message says `no free places`. [Messages you see](/players/messages/) gives the other messages.
+
+## Who gets the credit
+
+The records keep who queued each full queue that counted. A fulfilled order shows its contributors, with the most queues first. Each crate of a queue that counted also gives you one point on the requests board of the leaderboard. Each crate you queue at a factory gives one point on the production board. See [Leaderboard](/players/leaderboard/).
+
+A batch from an upload with no Discord user counts for the order, but it gives no member credit.
+
+## Related pages
+
+<Links>
+	<ArrowLink href="/players/ask/">Ask Optio</ArrowLink>
+	<ArrowLink href="/players/messages/">Messages you see</ArrowLink>
+	<ArrowLink href="/players/targets/">Name depots and set stock targets</ArrowLink>
+	<ArrowLink href="/players/leaderboard/">Leaderboard</ArrowLink>
+	<ArrowLink href="/commands/">Discord commands</ArrowLink>
+</Links>
