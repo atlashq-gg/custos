@@ -4,7 +4,7 @@ import { defineConfig } from 'astro/config';
 import siteTheme from 'site-theme';
 
 // This site shares its host with the Optio service. The reverse proxy sends /.well-known/, /api/,
-// /grant, and /health/ to Optio, so no page may use these paths.
+// /grant, /health/, and /oauth2callback to Optio, so no page may use these paths.
 //
 // The sidebar lists each page of the site map. A page with no content yet shows as WIP. Each
 // top-level group is one section of the site; the side menu shows the section of the page.
